@@ -5,4 +5,4 @@ app/dist
 
 serv/.env
 serv/backend/node_modules
-serv/backend/generated/prisma
+serv/backend/prisma/generated/prisma
