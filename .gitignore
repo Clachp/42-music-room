@@ -1,0 +1,7 @@
+app/.vscode
+app/.env
+app/node_modules
+app/dist
+
+serv/.env
+serv/backend/node_modules
