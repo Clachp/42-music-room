@@ -25,7 +25,7 @@ app.get("/", (req: Request, res: Response) => {
   res.json({ message: "Server is running 🚀" });
 });
 
-app.get("/prisma-test", async (_req, res) => {
+app.get("/prisma-test", async (_req: any, res: any) => {
   try {
     const user = await prisma.user.create({
       data: {
