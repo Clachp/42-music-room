@@ -1,8 +1,13 @@
+# App
 app/.vscode
 app/.env
 app/node_modules
 app/dist
 
+# Backend
 serv/.env
+serv/backend/.env
 serv/backend/node_modules
-serv/backend/prisma/generated/prisma
+serv/backend/prisma/generated
+
+comands.md

@@ -27,6 +27,8 @@ services:
     ports:
       - "4000:4000"
       - "5555:5555"
+    volumes:
+      - ./backend:/app
     networks:
       - backend_net
 

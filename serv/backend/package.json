@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "npx tsx src/index.ts",
-    "start:dev": "npx prisma migrate dev --name init && npx tsx watch src/index.ts",
+    "start:dev": "npx tsx watch src/index.ts",
     "db:deploy": "npx prisma migrate deploy && npx prisma generate"
   },
   "keywords": [],

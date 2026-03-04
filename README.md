@@ -2,7 +2,7 @@
 
 Francis
 Hugo
-Kenny
+Claire
 Mathias
 
 ## Stack
