@@ -9,4 +9,5 @@ rm -rf ./node_modules/.prisma/client
 # npx prisma migrate dev --name init
 
 echo "🚀 Starting backend..."
+npm run db:deploy
 npm run start:dev
