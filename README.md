@@ -2,7 +2,7 @@
 
 Francis
 Hugo
-Kenny
+Claire
 Mathias
 
 ## Stack
@@ -19,6 +19,7 @@ Music Track Vote
 Music Control Delegation
 Music Playlist Editor
 Login (classic and third party)
+Offline mode (bonus) -> service worker ?
 
 ## API
 
