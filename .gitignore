@@ -9,5 +9,3 @@ serv/.env
 serv/backend/.env
 serv/backend/node_modules
 serv/backend/prisma/generated
-
-comands.md
