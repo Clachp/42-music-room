@@ -1,13 +1,15 @@
 ## SETUP
 
-create .env
+1. create .env
+2. Ajouter la variable d'env DATABASE_URL dans le .bashrc (puis faire `source .bashrc`)
+    Commande a ajouter dans le .bashrc : 
+        export DATABASE_URL=postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@<container_name>:<db_port>/<POSTGRES_DB>?schema=public
 
-## Build server with Docker
+3. lancer `npm install` depuis serv/backend
+4. lancer `npx prisma generate` depuis serv/backend
+5. lancer `docker compose up --build` depuis serv
 
-- Mode dev
-
-```docker compose up --build -d```
-
+Le serveur sera lancé depuis
 http://localhost:4000
 
 ## After a change in schema.prisma
