@@ -1,15 +1,26 @@
+## SETUP
+
+create .env
+
 ## Build server with Docker
 
 - Mode dev
 
 ```docker compose up --build -d```
 
-- Mode prod
-
-```docker compose -f docker-compose.prod.yml up --build -d```
-
-
 http://localhost:4000
+
+## After a change in schema.prisma
+
+From host : 
+
+```npx prisma generate ```
+
+From backend service container run :
+
+```npx prisma generate ```
+```npx prisma db push ```
+
 
 ## Run Prisma Studio
 From backend service container run :

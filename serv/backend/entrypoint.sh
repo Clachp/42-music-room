@@ -2,6 +2,4 @@
 
 set -e
 
-npm run db:deploy
-
-npm run start        # node dist/index.js
+npm run start:dev    # tsx watch
