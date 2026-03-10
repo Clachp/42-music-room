@@ -12,6 +12,9 @@
 Le serveur sera lancé depuis
 http://localhost:4000
 
+6. creer un shell dans le container docker backend et lancer : 
+    `npx prisma db push`
+
 ## After a change in schema.prisma
 
 From host : 
@@ -20,7 +23,6 @@ From host :
 
 From backend service container run :
 
-```npx prisma generate ```
 ```npx prisma db push ```
 
 
