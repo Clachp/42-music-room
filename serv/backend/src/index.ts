@@ -7,7 +7,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../prisma/generated/prisma/client.js";
 
 dotenv.config({
-  path: path.resolve(process.cwd(), "../.env")
+  path: path.resolve(process.cwd(), "../../.env")
 });
 
 const connectionString = `${process.env.DATABASE_URL}`

@@ -1,5 +1,13 @@
 ## Build server with Docker
-```docker compose -f docker-compose.yml --env-file ./backend/.env up --build -d```
+
+- Mode dev
+
+```docker compose up --build -d```
+
+- Mode prod
+
+```docker compose -f docker-compose.prod.yml up --build -d```
+
 
 http://localhost:4000
 
