@@ -10,7 +10,7 @@
 # SETUP FRONTEND
 
 1. install dependencies : ``` bun install ```
-2. start frontend in dev mode : ``` bun start ```
+2. start frontend in dev mode : ``` bun dev ```
 
 Le serveur sera lancé depuis
 http://localhost:4000
