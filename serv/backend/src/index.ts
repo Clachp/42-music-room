@@ -1,44 +1,39 @@
-import express from "express";
-import type { Request, Response } from "express";
-
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../prisma/generated/prisma/client.js";
 
 const connectionString = `${Bun.env.DATABASE_URL}`;
 
-const adapter = new PrismaPg({ connectionString })
+const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
-const app = express();
 const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 3000;
 
-// Middleware
-app.use(express.json());
+Bun.serve({
+  port: PORT,
+  async fetch(req) {
+    const url = new URL(req.url);
 
-// Routes
-app.get("/", (req: Request, res: Response) => {
-  res.json({ message: "Server is running 🚀" });
-});
+    if (req.method === "GET" && url.pathname === "/") {
+      return Response.json({ message: "Server is running 🚀" });
+    }
 
-app.get("/prisma-test", async (_req: any, res: any) => {
-  try {
-    const user = await prisma.user.create({
-      data: {
-        email: `test${Date.now()}@example.com`,
-        name: "Prisma Test"
+    if (req.method === "GET" && url.pathname === "/prisma-test") {
+      try {
+        const user = await prisma.user.create({
+          data: {
+            email: `test${Date.now()}@example.com`,
+            name: "Prisma Test"
+          }
+        });
+
+        return Response.json({ success: true, user });
+      } catch (error) {
+        console.error(error);
+        return Response.json({ error: "Prisma test failed" }, { status: 500 });
       }
-    });
+    }
 
-    res.json({
-      success: true,
-      user
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Prisma test failed" });
+    return new Response("Not Found", { status: 404 });
   }
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+console.log(`Server running on http://localhost:${PORT}`);
