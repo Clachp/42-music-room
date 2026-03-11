@@ -1,21 +1,15 @@
 import express from "express";
 import type { Request, Response } from "express";
-import dotenv from "dotenv";
-import path from "path";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../prisma/generated/prisma/client.js";
 
-dotenv.config({
-  path: path.resolve(process.cwd(), "../../.env")
-});
-
-const connectionString = `${process.env.DATABASE_URL}`
+const connectionString = `${Bun.env.DATABASE_URL}`;
 
 const adapter = new PrismaPg({ connectionString })
 const prisma = new PrismaClient({ adapter });
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 3000;
 
 // Middleware
 app.use(express.json());

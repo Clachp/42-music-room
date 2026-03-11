@@ -1,5 +1,3 @@
 #!/bin/sh
 
-set -e
-
-npm run start:dev    # tsx watch
+bun run dev
