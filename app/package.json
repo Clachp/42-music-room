@@ -4,12 +4,12 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "test.e2e": "cypress run",
-    "test.unit": "vitest",
-    "lint": "eslint"
+    "dev": "bunx vite",
+    "build": "bunx tsc && bunx vite build",
+    "preview": "bunx vite preview",
+    "test.e2e": "bunx cypress run",
+    "test.unit": "bunx vitest",
+    "lint": "bunx eslint"
   },
   "dependencies": {
     "@capacitor/app": "8.0.0",

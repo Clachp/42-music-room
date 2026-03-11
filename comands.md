@@ -1,4 +1,4 @@
-## SETUP
+## SETUP BACKEND
 
 1. create .env
 2. install bun : ```curl -fsSL https://bun.com/install | bash```
@@ -6,6 +6,11 @@
 4. lancer `bun install` depuis serv/backend
 5. lancer `bunx prisma generate` depuis serv/backend
 5. lancer `docker compose up --build` depuis serv
+
+# SETUP FRONTEND
+
+1. install dependencies : ``` bun install ```
+2. start frontend in dev mode : ``` bun start ```
 
 Le serveur sera lancé depuis
 http://localhost:4000
