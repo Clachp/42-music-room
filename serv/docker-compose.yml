@@ -15,7 +15,9 @@ services:
       - backend_net
 
   backend:
-    build: ./backend
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
     container_name: prisma_backend
     restart: always
     depends_on:
@@ -27,6 +29,8 @@ services:
     ports:
       - "4000:4000"
       - "5555:5555"
+    volumes:
+      - ./backend:/app 
     networks:
       - backend_net
 
