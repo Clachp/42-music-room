@@ -1,6 +1,6 @@
-import { IonContent, IonHeader, IonButton, IonIcon, IonButtons, IonPage, IonTitle, IonToolbar, IonCard, IonCardTitle, IonCardHeader, IonCardSubtitle, IonCardContent, IonList, IonLabel, IonItem, IonSegment, IonSegmentButton, IonSegmentContent, IonSegmentView, IonSearchbar, IonPopover } from '@ionic/react';
+import { IonContent, IonButton, IonIcon, IonPage, IonCard, IonCardTitle, IonCardHeader, IonCardSubtitle, IonCardContent, IonList, IonLabel, IonItem, IonSegment, IonSegmentButton, IonSegmentContent, IonSegmentView, IonSearchbar } from '@ionic/react';
 import './Home.css';
-import { personCircleOutline, addOutline } from 'ionicons/icons';
+import { addOutline } from 'ionicons/icons';
 import { useHistory } from "react-router-dom";
 import Header from '../../shared/components/header/Header';
 
