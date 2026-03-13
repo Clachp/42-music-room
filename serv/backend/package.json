@@ -4,8 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "bun --env-file ../.env dist/index.js",
-    "dev": "bun --env-file ../.env --watch src/index.ts",
-    "prisma": "bunx --env-file ../.env prisma"
+    "dev": "bun --env-file ../.env --watch src/index.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.3.0",
