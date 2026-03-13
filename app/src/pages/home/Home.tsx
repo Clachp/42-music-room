@@ -1,9 +1,17 @@
 import { IonContent, IonHeader, IonButton, IonIcon, IonButtons, IonPage, IonTitle, IonToolbar, IonCard, IonCardTitle, IonCardHeader, IonCardSubtitle, IonCardContent, IonList, IonLabel, IonItem, IonSegment, IonSegmentButton, IonSegmentContent, IonSegmentView, IonSearchbar, IonPopover } from '@ionic/react';
 import './Home.css';
 import { personCircleOutline, addOutline } from 'ionicons/icons';
+import { useHistory } from "react-router-dom";
 
 
 const Home: React.FC = () => {
+
+  const history = useHistory();
+
+  const goToRoom = () => {
+    history.push("/room");
+  };
+
   return (
     <IonPage>
       <IonHeader>
@@ -31,7 +39,7 @@ const Home: React.FC = () => {
       <IonContent fullscreen className="ion-padding">
         <div className='home-container'>
           <div className='left-home-container'>
-            <IonCard>
+            <IonCard button={true} routerLink='/room'>
               <IonCardHeader>
                 <IonCardTitle>My Room</IonCardTitle>
               </IonCardHeader>
