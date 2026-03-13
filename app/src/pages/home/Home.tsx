@@ -2,6 +2,7 @@ import { IonContent, IonHeader, IonButton, IonIcon, IonButtons, IonPage, IonTitl
 import './Home.css';
 import { personCircleOutline, addOutline } from 'ionicons/icons';
 import { useHistory } from "react-router-dom";
+import Header from '../../shared/components/header/Header';
 
 
 const Home: React.FC = () => {
@@ -14,28 +15,7 @@ const Home: React.FC = () => {
 
   return (
     <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle slot='start'>Music Room</IonTitle>
-          <IonButtons slot='end'>
-            <IonButton id="popover-button">
-              <IonIcon size='large' icon={personCircleOutline} />
-            </IonButton>
-            <IonPopover trigger="popover-button" dismissOnSelect={true}>
-              <IonContent>
-                <IonList>
-                  <IonItem button={true}>
-                    User Settings
-                  </IonItem>
-                  <IonItem button={true}>
-                    Disconnect
-                  </IonItem>
-                </IonList>
-              </IonContent>
-            </IonPopover>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
+      <Header/>
       <IonContent fullscreen className="ion-padding">
         <div className='home-container'>
           <div className='left-home-container'>
