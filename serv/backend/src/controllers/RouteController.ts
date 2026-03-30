@@ -1,0 +1,76 @@
+import { RoomService } from "../services/RoomService.js";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
+
+const jsonResponse = (data: unknown, init?: ResponseInit) =>
+  Response.json(data, {
+    ...init,
+    headers: {
+      ...corsHeaders,
+      ...(init?.headers ?? {})
+    }
+  });
+
+export class RouteController {
+  static async createRoom(req: Request) {
+    try {
+      const body = await req.json();
+      const name = typeof body.name === "string" ? body.name : "";
+      const ownerId = Number(body.ownerId);
+      const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
+
+      if (!name || !ownerId) {
+        return jsonResponse({ error: "Missing fields" }, { status: 400 });
+      }
+
+      const room = await RoomService.createRoom({ name, ownerId, isPublic });
+      return jsonResponse(room);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to create room" }, { status: 500 });
+    }
+  }
+
+  static async getRooms(url: URL) {
+    try {
+      const userId = Number(url.searchParams.get("userId"));
+
+      if (!userId) {
+        return jsonResponse({ error: "Missing userId" }, { status: 400 });
+      }
+
+      const rooms = await RoomService.getRoomsForUser(userId);
+      return jsonResponse(rooms);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to fetch rooms" }, { status: 500 });
+    }
+  }
+
+  static async getRoom(url: URL) {
+    try {
+      const userId = Number(url.searchParams.get("userId"));
+      const rawRoomId = url.searchParams.get("roomId");
+      const roomId = rawRoomId ? Number(rawRoomId) : undefined;
+
+      if (!userId) {
+        return jsonResponse({ error: "Missing userId" }, { status: 400 });
+      }
+
+      const room = await RoomService.getRoomDetails(userId, roomId);
+
+      if (!room) {
+        return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
+      }
+
+      return jsonResponse(room);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to fetch room" }, { status: 500 });
+    }
+  }
+}
