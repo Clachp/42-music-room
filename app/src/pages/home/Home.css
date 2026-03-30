@@ -3,12 +3,14 @@
     flex-direction: row;
     width: 100%;
     height: 100%;
+    gap: 16px;
 }
 
 .left-home-container {
     display: flex;
     flex-direction: column;
     width: 100%;
+    gap: 16px;
 }
 
 .right-home-container {
@@ -28,4 +30,28 @@
     width: 100%;
     border-top: solid white 1px;
     padding-bottom: 4px;
+}
+
+.home-message {
+    margin: 12px 0;
+}
+
+.create-room-modal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+}
+
+.create-room-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+    .home-container {
+        flex-direction: column;
+    }
 }
