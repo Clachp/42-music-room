@@ -180,18 +180,53 @@ const Home: React.FC = () => {
       <IonContent fullscreen className="ion-padding">
         <div className='home-container'>
           <div className='left-home-container'>
-            <IonCard button={true} onClick={handleMyRoomCardClick}>
+            <IonCard>
               <IonCardHeader>
                 <IonCardTitle>My Room</IonCardTitle>
               </IonCardHeader>
               <IonCardContent>
                 {isLoadingOwnedRoom && 'Checking your room configuration...'}
-                {!isLoadingOwnedRoom && ownedRoom && ownedRoom.name}
-                {!isLoadingOwnedRoom && !ownedRoom && 'No room configured, click to create one'}
                 {!!ownedRoomError && (
                   <IonText color="danger">
                     <p className='home-message'>{ownedRoomError}</p>
                   </IonText>
+                )}
+                {!isLoadingOwnedRoom && !ownedRoomError && (
+                  <div className='room-card-shell'>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      className='room-card-action'
+                      onClick={handleMyRoomCardClick}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleMyRoomCardClick();
+                        }
+                      }}
+                    >
+                      <div className='room-card-action-copy'>
+                        <span className='room-card-action-title'>
+                          {ownedRoom ? ownedRoom.name : 'Create a room'}
+                        </span>
+                        <span className='room-card-action-subtitle'>
+                          {ownedRoom
+                            ? 'Jump into your shared queue.'
+                            : 'No room configured, click to create one.'}
+                        </span>
+                      </div>
+                      <div className='room-card-action-cta'>
+                        {ownedRoom ? (
+                          <span className='room-status-inline'>
+                            <span className='room-status-led' />
+                            <span>Online</span>
+                          </span>
+                        ) : (
+                          <IonIcon icon={addOutline} className='room-card-action-icon' />
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 )}
               </IonCardContent>
             </IonCard>
@@ -302,43 +337,44 @@ const Home: React.FC = () => {
             </IonCard>
           </div>
         </div>
-        <IonModal isOpen={isCreateModalOpen} onDidDismiss={() => setIsCreateModalOpen(false)}>
-          <IonContent className="ion-padding">
-            <div className='create-room-modal'>
-              <IonCard>
-                <IonCardHeader>
-                  <IonCardTitle>Create a Room</IonCardTitle>
-                  <IonCardSubtitle>Set up your room for user {USER_ID}</IonCardSubtitle>
-                </IonCardHeader>
-                <IonCardContent>
-                  <IonInput
-                    label="Room name"
-                    labelPlacement="stacked"
-                    placeholder="Enter a room name"
-                    value={newRoomName}
-                    onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
-                  />
-                  {!!createRoomError && (
-                    <IonText color="danger">
-                      <p className='home-message'>{createRoomError}</p>
-                    </IonText>
-                  )}
-                  <div className='create-room-actions'>
-                    <IonButton
-                      fill="outline"
-                      color="medium"
-                      onClick={() => setIsCreateModalOpen(false)}
-                    >
-                      Cancel
-                    </IonButton>
-                    <IonButton onClick={handleCreateRoom} disabled={isCreatingRoom}>
-                      {isCreatingRoom ? 'Creating...' : 'Create'}
-                    </IonButton>
-                  </div>
-                </IonCardContent>
-              </IonCard>
-            </div>
-          </IonContent>
+        <IonModal
+          isOpen={isCreateModalOpen}
+          onDidDismiss={() => setIsCreateModalOpen(false)}
+          initialBreakpoint={0.5} 
+          breakpoints={[0.5, 0.75, 1]}
+        >
+          <IonCard className='ion-margin'>
+            <IonCardHeader>
+              <IonCardTitle>Create a Room</IonCardTitle>
+              <IonCardSubtitle>Set up your room name</IonCardSubtitle>
+            </IonCardHeader>
+            <IonCardContent>
+              <IonInput
+                label="Room name"
+                labelPlacement="stacked"
+                placeholder="Enter a room name"
+                value={newRoomName}
+                onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
+              />
+              {!!createRoomError && (
+                <IonText color="danger">
+                  <p className='home-message'>{createRoomError}</p>
+                </IonText>
+              )}
+              <div>
+                <IonButton
+                  fill="outline"
+                  color="medium"
+                  onClick={() => setIsCreateModalOpen(false)}
+                >
+                  Cancel
+                </IonButton>
+                <IonButton onClick={handleCreateRoom} disabled={isCreatingRoom}>
+                  {isCreatingRoom ? 'Creating...' : 'Create'}
+                </IonButton>
+              </div>
+            </IonCardContent>
+          </IonCard>
         </IonModal>
       </IonContent>
     </IonPage>
