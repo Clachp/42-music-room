@@ -3,9 +3,11 @@ app/.vscode
 app/.env
 app/node_modules
 app/dist
+app/bun.lock
 
 # Backend
 serv/.env
 serv/backend/.env
 serv/backend/node_modules
 serv/backend/prisma/generated
+serv/backend/bun.lock
