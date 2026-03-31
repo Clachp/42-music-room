@@ -1,11 +1,13 @@
 import {
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
   IonCardSubtitle,
   IonCardTitle,
   IonContent,
+  IonHeader,
   IonIcon,
   IonInput,
   IonItem,
@@ -18,7 +20,9 @@ import {
   IonSegmentButton,
   IonSegmentContent,
   IonSegmentView,
-  IonText
+  IonText,
+  IonTitle,
+  IonToolbar
 } from '@ionic/react';
 import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
@@ -343,38 +347,37 @@ const Home: React.FC = () => {
           initialBreakpoint={0.5} 
           breakpoints={[0.5, 0.75, 1]}
         >
-          <IonCard className='ion-margin'>
-            <IonCardHeader>
-              <IonCardTitle>Create a Room</IonCardTitle>
-              <IonCardSubtitle>Set up your room name</IonCardSubtitle>
-            </IonCardHeader>
-            <IonCardContent>
-              <IonInput
-                label="Room name"
-                labelPlacement="stacked"
-                placeholder="Enter a room name"
-                value={newRoomName}
-                onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
-              />
-              {!!createRoomError && (
-                <IonText color="danger">
-                  <p className='home-message'>{createRoomError}</p>
-                </IonText>
-              )}
-              <div>
-                <IonButton
-                  fill="outline"
-                  color="medium"
-                  onClick={() => setIsCreateModalOpen(false)}
-                >
-                  Cancel
-                </IonButton>
-                <IonButton onClick={handleCreateRoom} disabled={isCreatingRoom}>
-                  {isCreatingRoom ? 'Creating...' : 'Create'}
-                </IonButton>
-              </div>
-            </IonCardContent>
-          </IonCard>
+          <IonHeader>
+              <IonToolbar>
+                <IonTitle>Create Room</IonTitle>
+                <IonButtons slot="end">
+                    <IonButton onClick={() => setIsCreateModalOpen(false)}>Close</IonButton>
+                </IonButtons>
+              </IonToolbar>
+          </IonHeader>
+          <IonContent className='ion-padding'>
+            <IonCard className='ion-margin'>
+              <IonCardContent>
+                <IonInput
+                  label="Room name"
+                  labelPlacement="stacked"
+                  placeholder="Enter a room name"
+                  value={newRoomName}
+                  onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
+                />
+                {!!createRoomError && (
+                  <IonText color="danger">
+                    <p className='home-message'>{createRoomError}</p>
+                  </IonText>
+                )}
+                <div className='create-room-button'>
+                  <IonButton onClick={handleCreateRoom} disabled={isCreatingRoom}>
+                    {isCreatingRoom ? 'Creating...' : 'Create'}
+                  </IonButton>
+                </div>
+              </IonCardContent>
+            </IonCard>
+          </IonContent>
         </IonModal>
       </IonContent>
     </IonPage>

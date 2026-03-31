@@ -1,4 +1,5 @@
 import { prisma } from "./lib/prisma.js";
+import { handleOauthRoutes } from "./routers/OauthRouter.js";
 import { handleRoomRoutes } from "./routers/RoomRouter.js";
 
 const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 4000;
@@ -53,6 +54,12 @@ Bun.serve({
 
     if (roomResponse) {
       return roomResponse;
+    }
+
+    const oauthResponse = await handleOauthRoutes(req, url);
+
+    if (oauthResponse) {
+      return oauthResponse;
     }
 
     return new Response("Not Found", {

@@ -14,3 +14,21 @@ export type OwnedRoomResponse = {
   name: string | null;
   queue: unknown[];
 };
+
+export type SpotifyOauthConfiguration = {
+  isConfigured: boolean;
+  provider: "spotify";
+  redirectUri: string;
+  scopes: string[];
+};
+
+export type SpotifySession = {
+  accessToken: string;
+  email?: string;
+  expiresAt: number;
+  expiresIn: number;
+  refreshToken?: string;
+  scope: string;
+  tokenType: string;
+  user: string;
+};

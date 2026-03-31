@@ -4,3 +4,66 @@
     justify-content: space-between;
     align-items: center;
 }
+
+.currently-playing-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(29, 185, 84, 0.12), rgba(17, 24, 39, 0.06));
+}
+
+.currently-playing-artwork {
+    width: 72px;
+    height: 72px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.currently-playing-copy {
+    min-width: 0;
+}
+
+.currently-playing-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ion-color-medium);
+    margin-bottom: 4px;
+}
+
+.currently-playing-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ion-color-dark);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.currently-playing-meta {
+    color: var(--ion-color-medium-shade);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.currently-playing-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--ion-color-success-shade);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.currently-playing-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 72px;
+    margin: 0;
+    text-align: center;
+}
