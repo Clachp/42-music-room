@@ -2,9 +2,7 @@ import {
   IonButton,
   IonCard,
   IonCardContent,
-  IonCardHeader,
   IonCardSubtitle,
-  IonCardTitle,
   IonContent,
   IonIcon,
   IonItem,
@@ -46,74 +44,117 @@ type CurrentlyPlayingResponse = {
   item: SpotifyTrackItem | null;
 };
 
+type SpotifyQueueResponse = {
+  queue: SpotifyTrackItem[];
+};
+
+const QUEUE_LIMIT = 10;
+
+const hasSpotifySessionExpired = (session: SpotifySession) =>
+  !session.expiresAt || Date.now() >= session.expiresAt;
+
+const readStoredSpotifySession = () => {
+  const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
+
+  if (!rawSession) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(rawSession) as SpotifySession;
+
+    if (hasSpotifySessionExpired(parsed)) {
+      window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
+      return null;
+    }
+
+    return parsed;
+  } catch (error) {
+    console.error(error);
+    window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
+    return null;
+  }
+};
+
 const Room: React.FC = () => {
   const [currentlyPlaying, setCurrentlyPlaying] = useState<SpotifyTrackItem | null>(null);
   const [isTrackLoading, setIsTrackLoading] = useState(true);
   const [trackError, setTrackError] = useState('');
+  const [queueTracks, setQueueTracks] = useState<SpotifyTrackItem[]>([]);
+  const [isQueueLoading, setIsQueueLoading] = useState(true);
+  const [queueError, setQueueError] = useState('');
 
-  let voteNb = 5;
-  let songName = 'The Anthem'
+  const voteNb = 5;
 
   useEffect(() => {
-    const fetchCurrentlyPlaying = async () => {
+    const fetchSpotifyPlayback = async () => {
       setIsTrackLoading(true);
+      setIsQueueLoading(true);
       setTrackError('');
+      setQueueError('');
 
-      const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
+      const session = readStoredSpotifySession();
 
-      if (!rawSession) {
+      if (!session) {
         setCurrentlyPlaying(null);
+        setQueueTracks([]);
+        setTrackError('Connect your Spotify account to view the current track.');
+        setQueueError('Connect your Spotify account to load the room queue.');
         setIsTrackLoading(false);
-        return;
-      }
-
-      let session: SpotifySession;
-
-      try {
-        session = JSON.parse(rawSession) as SpotifySession;
-      } catch (error) {
-        console.error(error);
-        window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-        setCurrentlyPlaying(null);
-        setTrackError('Spotify session is invalid. Please reconnect your account.');
-        setIsTrackLoading(false);
+        setIsQueueLoading(false);
         return;
       }
 
       try {
-        const response = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
-          headers: {
-            Authorization: `${session.tokenType} ${session.accessToken}`
-          }
-        });
+        const authorizationHeaders = {
+          Authorization: `${session.tokenType} ${session.accessToken}`
+        };
 
-        if (response.status === 204) {
+        const [currentlyPlayingResponse, queueResponse] = await Promise.all([
+          fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+            headers: authorizationHeaders
+          }),
+          fetch('https://api.spotify.com/v1/me/player/queue', {
+            headers: authorizationHeaders
+          })
+        ]);
+
+        if (currentlyPlayingResponse.status === 204) {
           setCurrentlyPlaying(null);
-          return;
-        }
-
-        if (response.status === 401) {
+        } else if (currentlyPlayingResponse.status === 401 || queueResponse.status === 401) {
           throw new Error('Spotify session expired. Please reconnect your account.');
+        } else {
+          if (!currentlyPlayingResponse.ok) {
+            throw new Error('Unable to load the current Spotify track.');
+          }
+
+          const currentlyPlayingPayload: CurrentlyPlayingResponse =
+            await currentlyPlayingResponse.json();
+          setCurrentlyPlaying(currentlyPlayingPayload.item);
         }
 
-        if (!response.ok) {
-          throw new Error('Unable to load the current Spotify track.');
+        if (!queueResponse.ok) {
+          throw new Error('Unable to load the Spotify queue.');
         }
 
-        const payload: CurrentlyPlayingResponse = await response.json();
-        setCurrentlyPlaying(payload.item);
+        const queuePayload: SpotifyQueueResponse = await queueResponse.json();
+        setQueueTracks(queuePayload.queue.slice(0, QUEUE_LIMIT));
       } catch (error) {
         console.error(error);
         setCurrentlyPlaying(null);
-        setTrackError(
-          error instanceof Error ? error.message : 'Unable to load the current Spotify track.'
-        );
+        setQueueTracks([]);
+
+        const message =
+          error instanceof Error ? error.message : 'Unable to load Spotify playback details.';
+        setTrackError(message);
+        setQueueError(message);
       } finally {
         setIsTrackLoading(false);
+        setIsQueueLoading(false);
       }
     };
 
-    void fetchCurrentlyPlaying();
+    void fetchSpotifyPlayback();
   }, []);
 
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
@@ -132,12 +173,9 @@ const Room: React.FC = () => {
           </IonButton>
         </div>
         <IonCard>
-          <IonCardSubtitle className='ion-padding'>
+          <IonCardSubtitle className='ion-padding-top ion-padding-start'>
             Currently playing : 
           </IonCardSubtitle>
-          <IonCardHeader>
-            <IonCardTitle>My Room</IonCardTitle>
-          </IonCardHeader>
           <IonCardContent>
             {isTrackLoading && (
               <div className='currently-playing-state'>
@@ -155,19 +193,20 @@ const Room: React.FC = () => {
               </p>
             )}
             {!isTrackLoading && !trackError && currentlyPlaying && (
-              <div className='currently-playing-card'>
-                {coverArtUrl && (
-                  <img
-                    src={coverArtUrl}
-                    alt={`Cover art for ${currentlyPlaying.name}`}
-                    className='currently-playing-artwork'
-                  />
-                )}
-                <div className='currently-playing-copy'>
-                  <div className='currently-playing-label'>Now playing</div>
-                  <div className='currently-playing-title'>{currentlyPlaying.name}</div>
-                  <div className='currently-playing-meta'>{artistNames}</div>
-                  <div className='currently-playing-meta'>{currentlyPlaying.album.name}</div>
+              <div>
+                <div className='currently-playing-card'>
+                  {coverArtUrl && (
+                    <img
+                      src={coverArtUrl}
+                      alt={`Cover art for ${currentlyPlaying.name}`}
+                      className='currently-playing-artwork'
+                    />
+                  )}
+                  <div className='currently-playing-copy'>
+                    <div className='currently-playing-title'>{currentlyPlaying.name}</div>
+                    <div className='currently-playing-meta'>{artistNames}</div>
+                    <div className='currently-playing-meta'>{currentlyPlaying.album.name}</div>
+                  </div>
                   {trackUrl && (
                     <a
                       href={trackUrl}
@@ -179,38 +218,71 @@ const Room: React.FC = () => {
                     </a>
                   )}
                 </div>
+                <div className='next-track-container'>
+                  Next track : 
+                  <div className='next-track-label'>
+                    {
+                      queueTracks[0].name + " - " + 
+                      queueTracks[0].artists.map(artist => artist.name)
+                    }
+                  </div>
+                </div>
               </div>
             )}
           </IonCardContent>
         </IonCard>
         <IonList>
-          <IonItem>
-            <IonLabel>
-              <div className='list-item'>
-                {songName}
-                <div>
-                  <IonButton color='dark'>
-                    <IonIcon icon={arrowUpOutline} />
-                  </IonButton>
-                  <IonButton color='dark'>
-                    <IonIcon icon={arrowDownOutline} />
-                  </IonButton>
-                </div>
-              </div>
-            </IonLabel>
-          </IonItem>
-          <IonItem>
-            <IonLabel>Mega Man X</IonLabel>
-          </IonItem>
-          <IonItem>
-            <IonLabel>The Legend of Zelda</IonLabel>
-          </IonItem>
-          <IonItem>
-            <IonLabel>Pac-Man</IonLabel>
-          </IonItem>
-          <IonItem>
-            <IonLabel>Super Mario World</IonLabel>
-          </IonItem>
+          {isQueueLoading && (
+            <IonItem lines='none'>
+              <IonLabel className='queue-state'>
+                <IonSpinner name='crescent' />
+              </IonLabel>
+            </IonItem>
+          )}
+          {!isQueueLoading && !!queueError && (
+            <IonItem lines='none'>
+              <IonLabel className='queue-state ion-text-wrap'>
+                <IonText color='danger'>{queueError}</IonText>
+              </IonLabel>
+            </IonItem>
+          )}
+          {!isQueueLoading && !queueError && queueTracks.length === 0 && (
+            <IonItem lines='none'>
+              <IonLabel className='queue-state ion-text-wrap'>
+                No upcoming tracks were found in the connected Spotify queue.
+              </IonLabel>
+            </IonItem>
+          )}
+          {!isQueueLoading &&
+            !queueError &&
+            queueTracks.map((track, index) => {
+              const queueArtistNames = track.artists.map((artist) => artist.name).join(', ');
+
+              return (
+                <IonItem key={`${track.name}-${index}`}>
+                  <IonLabel>
+                    <div className='list-item'>
+                      <div className='queue-track-copy'>
+                        <div className='queue-track-title'>{track.name}</div>
+                        <div className='queue-track-artist'>{queueArtistNames}</div>
+                      </div>
+                      <div className='queue-track-actions'>
+                        <IonButton color='dark' fill='clear' aria-label={`Vote ${track.name} up`}>
+                          <IonIcon icon={arrowUpOutline} />
+                        </IonButton>
+                        <IonButton
+                          color='dark'
+                          fill='clear'
+                          aria-label={`Vote ${track.name} down`}
+                        >
+                          <IonIcon icon={arrowDownOutline} />
+                        </IonButton>
+                      </div>
+                    </div>
+                  </IonLabel>
+                </IonItem>
+              );
+            })}
         </IonList>
       </IonContent>
     </IonPage>

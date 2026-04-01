@@ -3,6 +3,41 @@
     width: 100%;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+}
+
+.queue-track-copy {
+    min-width: 0;
+}
+
+.queue-track-title {
+    font-weight: 600;
+    color: var(--ion-color-dark);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.queue-track-artist {
+    color: var(--ion-color-medium-shade);
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.queue-track-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.queue-state {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 72px;
+    text-align: center;
 }
 
 .currently-playing-card {
@@ -23,16 +58,18 @@
 }
 
 .currently-playing-copy {
-    min-width: 0;
+    width: 100%;
 }
 
-.currently-playing-label {
-    font-size: 0.75rem;
+.next-track-container {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.next-track-label {
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ion-color-medium);
-    margin-bottom: 4px;
 }
 
 .currently-playing-title {
@@ -57,6 +94,9 @@
     color: var(--ion-color-success-shade);
     font-weight: 600;
     text-decoration: none;
+    width: 100%;
+    display: flex;
+    justify-content: end;
 }
 
 .currently-playing-state {

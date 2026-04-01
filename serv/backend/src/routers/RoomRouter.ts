@@ -1,4 +1,4 @@
-import { RouteController } from "../controllers/RouteController.js";
+import { RouteController } from "../controllers/RoomController.js";
 
 export const handleRoomRoutes = async (req: Request, url: URL) => {
   if (req.method === "POST" && url.pathname === "/room") {
