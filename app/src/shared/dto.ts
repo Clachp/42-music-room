@@ -32,3 +32,48 @@ export type SpotifySession = {
   tokenType: string;
   user: string;
 };
+
+export type SpotifyImage = {
+  url: string;
+};
+
+export type SpotifyArtistSummary = {
+  id: string;
+  images: SpotifyImage[];
+  name: string;
+};
+
+export type SpotifyAlbumSummary = {
+  artists: SpotifyArtistSummary[];
+  id: string;
+  images: SpotifyImage[];
+  name: string;
+};
+
+export type SpotifyTrackSummary = {
+  album: SpotifyAlbumSummary;
+  artists: SpotifyArtistSummary[];
+  external_urls?: {
+    spotify?: string;
+  };
+  id: string;
+  name: string;
+  uri: string;
+};
+
+export type SpotifySearchResults = {
+  albums: SpotifyAlbumSummary[];
+  artists: SpotifyArtistSummary[];
+  tracks: SpotifyTrackSummary[];
+};
+
+export type QueueTrackRequest = {
+  roomId: number;
+  track: {
+    album: string;
+    artist: string;
+    name: string;
+    path: string;
+  };
+  userId: number;
+};

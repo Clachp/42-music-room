@@ -14,11 +14,14 @@ import {
 } from '@ionic/react';
 import { arrowUpOutline, arrowDownOutline, addOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import './Room.css';
 import Header from '../../shared/components/header/Header';
 import { SpotifySession } from '../../shared/dto';
+import SongSearch from '../../shared/components/song-search/SongSearch';
 
 const SPOTIFY_SESSION_STORAGE_KEY = 'spotify_oauth_session';
+const USER_ID = 1;
 
 type SpotifyTrackArtist = {
   name: string;
@@ -77,14 +80,18 @@ const readStoredSpotifySession = () => {
 };
 
 const Room: React.FC = () => {
+  const location = useLocation();
   const [currentlyPlaying, setCurrentlyPlaying] = useState<SpotifyTrackItem | null>(null);
   const [isTrackLoading, setIsTrackLoading] = useState(true);
   const [trackError, setTrackError] = useState('');
   const [queueTracks, setQueueTracks] = useState<SpotifyTrackItem[]>([]);
   const [isQueueLoading, setIsQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState('');
+  const [isSongSearchOpen, setIsSongSearchOpen] = useState(false);
 
   const voteNb = 5;
+  const roomId = Number(new URLSearchParams(location.search).get('id'));
+  const spotifySession = readStoredSpotifySession();
 
   useEffect(() => {
     const fetchSpotifyPlayback = async () => {
@@ -167,11 +174,21 @@ const Room: React.FC = () => {
       <IonContent fullscreen className="ion-padding">
         <div className='ion-padding'>You have {voteNb} votes remaining</div>
         <div className='ion-display-flex ion-justify-content-center'>
-          <IonButton className='ion-padding' color='warning'>
+          <IonButton
+            className='ion-padding'
+            color='warning'
+            onClick={() => setIsSongSearchOpen(true)}
+            disabled={!roomId}
+          >
             <IonIcon icon={addOutline} className='ion-padding-end'/>
             Propose a song
           </IonButton>
         </div>
+        {!roomId && (
+          <IonText color='warning'>
+            <p className='room-banner-message'>Open a room from the room list to propose songs.</p>
+          </IonText>
+        )}
         <IonCard>
           <IonCardSubtitle className='ion-padding-top ion-padding-start'>
             Currently playing : 
@@ -285,6 +302,13 @@ const Room: React.FC = () => {
             })}
         </IonList>
       </IonContent>
+      <SongSearch
+        isOpen={isSongSearchOpen}
+        onClose={() => setIsSongSearchOpen(false)}
+        roomId={roomId}
+        session={spotifySession}
+        userId={USER_ID}
+      />
     </IonPage>
   );
 };

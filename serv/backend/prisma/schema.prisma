@@ -34,7 +34,10 @@ model Room {
 
 model QueueItem {
   id        Int   @id @default(autoincrement())
-  voteCount Int
+  upvote    Int
+  downvote  Int
+
+  position  Float
 
   trackId Int
   track   Track @relation(fields: [trackId], references: [id])

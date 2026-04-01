@@ -107,3 +107,8 @@
     margin: 0;
     text-align: center;
 }
+
+.room-banner-message {
+    margin: 0 16px 16px;
+    text-align: center;
+}

@@ -73,4 +73,41 @@ export class RouteController {
       return jsonResponse({ error: "Failed to fetch room" }, { status: 500 });
     }
   }
+
+  static async addTrackToQueue(req: Request) {
+    try {
+      const body = await req.json();
+      const roomId = Number(body.roomId);
+      const userId = Number(body.userId);
+      const track = body.track;
+
+      if (
+        !roomId ||
+        !userId ||
+        !track ||
+        typeof track.name !== "string" ||
+        typeof track.artist !== "string" ||
+        typeof track.album !== "string" ||
+        typeof track.path !== "string"
+      ) {
+        return jsonResponse({ error: "Missing fields" }, { status: 400 });
+      }
+
+      const queueItem = await RoomService.addTrackToQueue({
+        roomId,
+        track: {
+          album: track.album,
+          artist: track.artist,
+          name: track.name,
+          path: track.path
+        },
+        userId
+      });
+
+      return jsonResponse(queueItem, { status: 201 });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to add track to queue" }, { status: 500 });
+    }
+  }
 }

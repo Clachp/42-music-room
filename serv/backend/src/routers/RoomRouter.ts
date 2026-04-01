@@ -13,5 +13,9 @@ export const handleRoomRoutes = async (req: Request, url: URL) => {
     return RouteController.getRoom(url);
   }
 
+  if (req.method === "POST" && url.pathname === "/queue") {
+    return RouteController.addTrackToQueue(req);
+  }
+
   return null;
 };
