@@ -38,6 +38,7 @@ type SongSearchProps = {
   session: SpotifySession | null;
   userId: number;
   onClose: () => void;
+  onTrackQueued?: () => void;
 };
 
 const emptySearchResults: SpotifySearchResults = {
@@ -91,7 +92,14 @@ const readResponse = async <T,>(response: Response): Promise<T> => {
   return response.json() as Promise<T>;
 };
 
-const SongSearch: React.FC<SongSearchProps> = ({ isOpen, onClose, roomId, session, userId }) => {
+const SongSearch: React.FC<SongSearchProps> = ({
+  isOpen,
+  onClose,
+  roomId,
+  session,
+  userId,
+  onTrackQueued
+}) => {
   const [presentToast] = useIonToast();
   const [query, setQuery] = useState('');
   const [generalSearchQuery, setGeneralSearchQuery] = useState('');
@@ -300,6 +308,8 @@ const SongSearch: React.FC<SongSearchProps> = ({ isOpen, onClose, roomId, sessio
       if (!response.ok) {
         throw new Error('Failed to queue track.');
       }
+
+      onTrackQueued?.();
 
       await presentToast({
         duration: 1800,

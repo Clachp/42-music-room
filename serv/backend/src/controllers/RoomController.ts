@@ -110,4 +110,52 @@ export class RouteController {
       return jsonResponse({ error: "Failed to add track to queue" }, { status: 500 });
     }
   }
+
+  static async getQueue(url: URL) {
+    try {
+      const roomId = Number(url.searchParams.get("roomId"));
+      const userId = Number(url.searchParams.get("userId"));
+
+      if (!roomId || !userId) {
+        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      const queue = await RoomService.getQueue(roomId, userId);
+
+      if (!queue) {
+        return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
+      }
+
+      return jsonResponse(queue);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to fetch queue" }, { status: 500 });
+    }
+  }
+
+  static async voteOnQueueItem(req: Request) {
+    try {
+      const body = await req.json();
+      const queueItemId = Number(body.queueItemId);
+      const voteStatus = body.voteStatus;
+
+      if (!queueItemId || (voteStatus !== "upvote" && voteStatus !== "downvote")) {
+        return jsonResponse({ error: "Missing fields" }, { status: 400 });
+      }
+
+      const queue = await RoomService.voteOnQueueItem({
+        queueItemId,
+        voteStatus
+      });
+
+      if (!queue) {
+        return jsonResponse({ error: "Queue item not found" }, { status: 404 });
+      }
+
+      return jsonResponse(queue);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to vote on queue item" }, { status: 500 });
+    }
+  }
 }

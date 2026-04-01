@@ -12,7 +12,23 @@ export type RoomSummary = {
 export type OwnedRoomResponse = {
   roomId: number | null;
   name: string | null;
-  queue: unknown[];
+  queue: RoomQueueItem[];
+};
+
+export type RoomQueueItem = {
+  id: number;
+  upvote: number;
+  downvote: number;
+  position: number;
+  roomId: number;
+  trackId: number;
+  track: {
+    id: number;
+    name: string;
+    artist: string;
+    album: string;
+    path: string;
+  };
 };
 
 export type SpotifyOauthConfiguration = {
@@ -76,4 +92,9 @@ export type QueueTrackRequest = {
     path: string;
   };
   userId: number;
+};
+
+export type QueueVoteRequest = {
+  queueItemId: number;
+  voteStatus: "upvote" | "downvote";
 };
