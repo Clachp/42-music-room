@@ -8,7 +8,8 @@ const DEFAULT_SCOPES = [
   "playlist-modify-private",
   "playlist-modify-public", 
   "user-read-currently-playing",
-  "user-read-playback-state"
+  "user-read-playback-state",
+  "user-modify-playback-state"
 ].join(" ");
 const DEFAULT_FRONTEND_REDIRECT_URI = "http://localhost:5173/home?modal=user-settings";
 

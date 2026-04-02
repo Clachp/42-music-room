@@ -326,7 +326,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
         album: track.album.name,
         artist: track.artists.map((artist) => artist.name).join(', '),
         name: track.name,
-        path: track.external_urls?.spotify ?? track.uri
+        path: track.uri
       },
       userId
     };

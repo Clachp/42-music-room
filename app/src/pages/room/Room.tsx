@@ -13,7 +13,7 @@ import {
   IonText
 } from '@ionic/react';
 import { arrowDownOutline, arrowUpOutline, addOutline } from 'ionicons/icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import './Room.css';
 import Header from '../../shared/components/header/Header';
@@ -38,26 +38,47 @@ type SpotifyTrackImage = {
 
 type SpotifyTrackItem = {
   album: {
+    duration_ms?: number;
     images: SpotifyTrackImage[];
     name: string;
   };
   artists: SpotifyTrackArtist[];
+  duration_ms?: number;
   external_urls?: {
     spotify?: string;
   };
   name: string;
+  uri: string;
 };
 
 type CurrentlyPlayingResponse = {
   item: SpotifyTrackItem | null;
-};
-
-type SpotifyQueueResponse = {
-  queue: SpotifyTrackItem[];
+  progress_ms?: number;
 };
 
 const hasSpotifySessionExpired = (session: SpotifySession) =>
   !session.expiresAt || Date.now() >= session.expiresAt;
+const PLAYBACK_SYNC_BUFFER_MS = 1200;
+const PLAYBACK_REFRESH_BUFFER_MS = 1500;
+
+const spotifyTrackPathToUri = (path: string) => {
+  if (path.startsWith('spotify:track:')) {
+    return path;
+  }
+
+  try {
+    const url = new URL(path);
+    const trackMatch = url.pathname.match(/^\/track\/([A-Za-z0-9]+)$/);
+
+    if (!trackMatch) {
+      return null;
+    }
+
+    return `spotify:track:${trackMatch[1]}`;
+  } catch {
+    return null;
+  }
+};
 
 const readStoredSpotifySession = () => {
   const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
@@ -85,7 +106,8 @@ const readStoredSpotifySession = () => {
 const Room: React.FC = () => {
   const location = useLocation();
   const [currentlyPlaying, setCurrentlyPlaying] = useState<SpotifyTrackItem | null>(null);
-  const [nextSpotifyTrack, setNextSpotifyTrack] = useState<SpotifyTrackItem | null>(null);
+  const [currentTrackProgressMs, setCurrentTrackProgressMs] = useState(0);
+  const [hasLoadedSpotifyPlayback, setHasLoadedSpotifyPlayback] = useState(false);
   const [isTrackLoading, setIsTrackLoading] = useState(true);
   const [trackError, setTrackError] = useState('');
   const [queueTracks, setQueueTracks] = useState<RoomQueueItem[]>([]);
@@ -97,6 +119,22 @@ const Room: React.FC = () => {
   const voteNb = 5;
   const roomId = Number(new URLSearchParams(location.search).get('id'));
   const spotifySession = readStoredSpotifySession();
+  const lastSyncedPlaybackSignature = useRef('');
+  const pendingPlaybackSignature = useRef('');
+  const playbackSyncTimeoutRef = useRef<number | null>(null);
+  const playbackRefreshTimeoutRef = useRef<number | null>(null);
+
+  const clearPlaybackTimers = () => {
+    if (playbackSyncTimeoutRef.current !== null) {
+      window.clearTimeout(playbackSyncTimeoutRef.current);
+      playbackSyncTimeoutRef.current = null;
+    }
+
+    if (playbackRefreshTimeoutRef.current !== null) {
+      window.clearTimeout(playbackRefreshTimeoutRef.current);
+      playbackRefreshTimeoutRef.current = null;
+    }
+  };
 
   const fetchRoomQueue = async () => {
     if (!roomId) {
@@ -127,73 +165,211 @@ const Room: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    const fetchSpotifyPlayback = async () => {
-      setIsTrackLoading(true);
-      setTrackError('');
+  const fetchSpotifyPlayback = async () => {
+    setIsTrackLoading(true);
+    setTrackError('');
 
-      const session = readStoredSpotifySession();
+    const session = readStoredSpotifySession();
 
-      if (!session) {
-        setCurrentlyPlaying(null);
-        setNextSpotifyTrack(null);
-        setTrackError('Connect your Spotify account to view the current track.');
-        setIsTrackLoading(false);
-        return;
-      }
+    if (!session) {
+      setCurrentlyPlaying(null);
+      setCurrentTrackProgressMs(0);
+      setTrackError('Connect your Spotify account to view the current track.');
+      setHasLoadedSpotifyPlayback(true);
+      setIsTrackLoading(false);
+      return;
+    }
 
-      try {
-        const authorizationHeaders = {
-          Authorization: `${session.tokenType} ${session.accessToken}`
-        };
-
-        const [currentlyPlayingResponse, queueResponse] = await Promise.all([
-          fetch('https://api.spotify.com/v1/me/player/currently-playing', {
-            headers: authorizationHeaders
-          }),
-          fetch('https://api.spotify.com/v1/me/player/queue', {
-            headers: authorizationHeaders
-          })
-        ]);
-
-        if (currentlyPlayingResponse.status === 204) {
-          setCurrentlyPlaying(null);
-        } else if (currentlyPlayingResponse.status === 401 || queueResponse.status === 401) {
-          throw new Error('Spotify session expired. Please reconnect your account.');
-        } else {
-          if (!currentlyPlayingResponse.ok) {
-            throw new Error('Unable to load the current Spotify track.');
+    try {
+      const currentlyPlayingResponse = await fetch(
+        'https://api.spotify.com/v1/me/player/currently-playing',
+        {
+          headers: {
+            Authorization: `${session.tokenType} ${session.accessToken}`
           }
-
-          const currentlyPlayingPayload: CurrentlyPlayingResponse =
-            await currentlyPlayingResponse.json();
-          setCurrentlyPlaying(currentlyPlayingPayload.item);
         }
+      );
 
-        if (!queueResponse.ok) {
-          throw new Error('Unable to load the Spotify queue.');
-        }
-
-        const queuePayload: SpotifyQueueResponse = await queueResponse.json();
-        setNextSpotifyTrack(queuePayload.queue[0] ?? null);
-      } catch (error) {
-        console.error(error);
+      if (currentlyPlayingResponse.status === 204) {
         setCurrentlyPlaying(null);
-        setNextSpotifyTrack(null);
-        setTrackError(
-          error instanceof Error ? error.message : 'Unable to load Spotify playback details.'
-        );
-      } finally {
-        setIsTrackLoading(false);
-      }
-    };
+        setCurrentTrackProgressMs(0);
+      } else if (currentlyPlayingResponse.status === 401) {
+        throw new Error('Spotify session expired. Please reconnect your account.');
+      } else {
+        if (!currentlyPlayingResponse.ok) {
+          throw new Error('Unable to load the current Spotify track.');
+        }
 
+        const currentlyPlayingPayload: CurrentlyPlayingResponse =
+          await currentlyPlayingResponse.json();
+        setCurrentlyPlaying(currentlyPlayingPayload.item);
+        setCurrentTrackProgressMs(currentlyPlayingPayload.progress_ms ?? 0);
+      }
+    } catch (error) {
+      console.error(error);
+      setCurrentlyPlaying(null);
+      setCurrentTrackProgressMs(0);
+      setTrackError(
+        error instanceof Error ? error.message : 'Unable to load Spotify playback details.'
+      );
+    } finally {
+      setHasLoadedSpotifyPlayback(true);
+      setIsTrackLoading(false);
+    }
+  };
+
+  useEffect(() => {
     void fetchSpotifyPlayback();
+    return () => {
+      clearPlaybackTimers();
+    };
   }, []);
 
   useEffect(() => {
     void fetchRoomQueue();
   }, [roomId]);
+
+  useEffect(() => {
+    const syncBackendQueueToSpotify = async () => {
+      if (!spotifySession || hasSpotifySessionExpired(spotifySession) || !hasLoadedSpotifyPlayback) {
+        return;
+      }
+
+      const queuedUris = queueTracks
+        .map((queueItem) => spotifyTrackPathToUri(queueItem.track.path))
+        .filter((uri): uri is string => Boolean(uri));
+
+      const currentTrackUri = currentlyPlaying?.uri;
+      const nextPlaybackUris = currentTrackUri
+        ? [currentTrackUri, ...queuedUris.filter((uri) => uri !== currentTrackUri)]
+        : queuedUris;
+
+      if (nextPlaybackUris.length === 0) {
+        clearPlaybackTimers();
+        pendingPlaybackSignature.current = '';
+        lastSyncedPlaybackSignature.current = '';
+        return;
+      }
+
+      const nextSignature = nextPlaybackUris.join('|');
+
+      if (nextSignature === lastSyncedPlaybackSignature.current) {
+        return;
+      }
+
+      const syncPlayback = async () => {
+        try {
+          const response = await fetch('https://api.spotify.com/v1/me/player/play', {
+            method: 'PUT',
+            headers: {
+              Authorization: `${spotifySession.tokenType} ${spotifySession.accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              uris: nextPlaybackUris,
+              ...(currentTrackUri
+                ? {
+                    position_ms: currentTrackProgressMs
+                  }
+                : {})
+            })
+          });
+
+          if (response.status === 401) {
+            throw new Error('Spotify session expired. Please reconnect your account.');
+          }
+
+          if (!response.ok) {
+            throw new Error('Unable to sync the room queue to Spotify playback.');
+          }
+
+          lastSyncedPlaybackSignature.current = nextSignature;
+          pendingPlaybackSignature.current = '';
+          setTrackError('');
+
+          playbackRefreshTimeoutRef.current = window.setTimeout(() => {
+            void fetchSpotifyPlayback();
+          }, PLAYBACK_REFRESH_BUFFER_MS);
+        } catch (error) {
+          console.error(error);
+          pendingPlaybackSignature.current = '';
+          setTrackError(
+            error instanceof Error ? error.message : 'Unable to sync the room queue to Spotify.'
+          );
+        } finally {
+          playbackSyncTimeoutRef.current = null;
+        }
+      };
+
+      clearPlaybackTimers();
+
+      if (!currentTrackUri) {
+        await syncPlayback();
+        return;
+      }
+
+      const currentTrackDurationMs =
+        currentlyPlaying?.duration_ms ?? currentlyPlaying?.album.duration_ms ?? 0;
+      const remainingMs = Math.max(currentTrackDurationMs - currentTrackProgressMs, 0);
+      const syncDelayMs = Math.max(remainingMs - PLAYBACK_SYNC_BUFFER_MS, 0);
+
+      pendingPlaybackSignature.current = nextSignature;
+
+      playbackSyncTimeoutRef.current = window.setTimeout(() => {
+        void syncPlayback();
+      }, syncDelayMs);
+    };
+
+    void syncBackendQueueToSpotify();
+  }, [
+    currentTrackProgressMs,
+    currentlyPlaying?.album.duration_ms,
+    currentlyPlaying?.duration_ms,
+    currentlyPlaying?.uri,
+    hasLoadedSpotifyPlayback,
+    queueTracks,
+    spotifySession
+  ]);
+
+  useEffect(() => {
+    if (!spotifySession || hasSpotifySessionExpired(spotifySession) || !hasLoadedSpotifyPlayback) {
+      return;
+    }
+
+    if (!currentlyPlaying?.uri) {
+      return;
+    }
+
+    if (pendingPlaybackSignature.current) {
+      return;
+    }
+
+    const currentTrackDurationMs =
+      currentlyPlaying.duration_ms ?? currentlyPlaying.album.duration_ms ?? 0;
+
+    if (currentTrackDurationMs <= currentTrackProgressMs) {
+      void fetchSpotifyPlayback();
+      return;
+    }
+
+    playbackRefreshTimeoutRef.current = window.setTimeout(() => {
+      void fetchSpotifyPlayback();
+    }, Math.max(currentTrackDurationMs - currentTrackProgressMs + PLAYBACK_REFRESH_BUFFER_MS, 0));
+
+    return () => {
+      if (playbackRefreshTimeoutRef.current !== null) {
+        window.clearTimeout(playbackRefreshTimeoutRef.current);
+        playbackRefreshTimeoutRef.current = null;
+      }
+    };
+  }, [
+    currentTrackProgressMs,
+    currentlyPlaying?.album.duration_ms,
+    currentlyPlaying?.duration_ms,
+    currentlyPlaying?.uri,
+    hasLoadedSpotifyPlayback,
+    spotifySession
+  ]);
 
   const voteOnQueueItem = async (
     queueItemId: number,
@@ -231,8 +407,8 @@ const Room: React.FC = () => {
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
   const coverArtUrl = currentlyPlaying?.album.images[0]?.url;
   const trackUrl = currentlyPlaying?.external_urls?.spotify;
-  const nextTrackLabel = nextSpotifyTrack
-    ? `${nextSpotifyTrack.name} - ${nextSpotifyTrack.artists.map((artist) => artist.name).join(', ')}`
+  const nextTrackLabel = queueTracks[0]
+    ? `${queueTracks[0].track.name} - ${queueTracks[0].track.artist}`
     : 'No next Spotify track found.';
 
   return (
