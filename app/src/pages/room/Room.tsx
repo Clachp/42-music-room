@@ -19,7 +19,7 @@ import './Room.css';
 import Header from '../../shared/components/header/Header';
 import {
   OwnedRoomResponse,
-  QueueRemoveRequest,
+  RoomPlaybackResponse,
   QueueVoteRequest,
   RoomQueueItem,
   SpotifySession
@@ -62,7 +62,6 @@ type CurrentlyPlayingResponse = {
 
 const hasSpotifySessionExpired = (session: SpotifySession) =>
   !session.expiresAt || Date.now() >= session.expiresAt;
-const PLAYBACK_SYNC_BUFFER_MS = 1200;
 const PLAYBACK_REFRESH_BUFFER_MS = 1500;
 
 const spotifyTrackPathToUri = (path: string) => {
@@ -118,6 +117,7 @@ const Room: React.FC = () => {
   const [queueTracks, setQueueTracks] = useState<RoomQueueItem[]>([]);
   const [isQueueLoading, setIsQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState('');
+  const [roomPlayback, setRoomPlayback] = useState<RoomPlaybackResponse | null>(null);
   const [isRoomOwner, setIsRoomOwner] = useState(false);
   const [isRoomDetailsLoading, setIsRoomDetailsLoading] = useState(true);
   const [roomDetailsError, setRoomDetailsError] = useState('');
@@ -134,8 +134,6 @@ const Room: React.FC = () => {
   const pendingPlaybackSignature = useRef('');
   const playbackSyncTimeoutRef = useRef<number | null>(null);
   const playbackRefreshTimeoutRef = useRef<number | null>(null);
-  const removingPlayedQueueItemIdRef = useRef<number | null>(null);
-  const lastRemovedPlayedQueueItemIdRef = useRef<number | null>(null);
 
   const clearPlaybackTimers = () => {
     if (playbackSyncTimeoutRef.current !== null) {
@@ -209,6 +207,30 @@ const Room: React.FC = () => {
     }
   };
 
+  const fetchRoomPlayback = async () => {
+    if (!roomId) {
+      setRoomPlayback(null);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/playback?roomId=${roomId}&userId=${USER_ID}`);
+
+      if (!response.ok) {
+        throw new Error('Unable to load the room playback state.');
+      }
+
+      const payload: RoomPlaybackResponse = await response.json();
+      setRoomPlayback(payload);
+    } catch (error) {
+      console.error(error);
+      setRoomPlayback(null);
+      setTrackError(
+        error instanceof Error ? error.message : 'Unable to load the room playback state.'
+      );
+    }
+  };
+
   const fetchSpotifyPlayback = async () => {
     setIsTrackLoading(true);
     setTrackError('');
@@ -279,64 +301,8 @@ const Room: React.FC = () => {
 
   useEffect(() => {
     void fetchRoomQueue();
+    void fetchRoomPlayback();
   }, [roomId]);
-
-  useEffect(() => {
-    const firstQueueItem = queueTracks[0];
-    const currentTrackUri = currentlyPlaying?.uri;
-
-    if (!roomId || !currentTrackUri || !firstQueueItem) {
-      return;
-    }
-
-    const firstQueueItemUri = spotifyTrackPathToUri(firstQueueItem.track.path);
-
-    if (!firstQueueItemUri || firstQueueItemUri !== currentTrackUri) {
-      return;
-    }
-
-    if (
-      removingPlayedQueueItemIdRef.current === firstQueueItem.id ||
-      lastRemovedPlayedQueueItemIdRef.current === firstQueueItem.id
-    ) {
-      return;
-    }
-
-    const removePlayedQueueItem = async () => {
-      removingPlayedQueueItemIdRef.current = firstQueueItem.id;
-
-      try {
-        const response = await fetch(`${API_BASE_URL}/queue/remove`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            queueItemId: firstQueueItem.id,
-            userId: USER_ID
-          } satisfies QueueRemoveRequest)
-        });
-
-        if (!response.ok) {
-          throw new Error('Unable to update the room queue.');
-        }
-
-        const payload: RoomQueueItem[] = await response.json();
-        lastRemovedPlayedQueueItemIdRef.current = firstQueueItem.id;
-        setQueueTracks(payload);
-        setQueueError('');
-      } catch (error) {
-        console.error(error);
-        setQueueError(error instanceof Error ? error.message : 'Unable to update the room queue.');
-      } finally {
-        if (removingPlayedQueueItemIdRef.current === firstQueueItem.id) {
-          removingPlayedQueueItemIdRef.current = null;
-        }
-      }
-    };
-
-    void removePlayedQueueItem();
-  }, [currentTrackProgressMs, currentlyPlaying?.uri, queueTracks, roomId]);
 
   useEffect(() => {
     const syncBackendQueueToSpotify = async () => {
@@ -344,19 +310,32 @@ const Room: React.FC = () => {
         return;
       }
 
-      const queuedUris = queueTracks
-        .map((queueItem) => spotifyTrackPathToUri(queueItem.track.path))
-        .filter((uri): uri is string => Boolean(uri));
+      if (!roomPlayback?.hasCustomQueue) {
+        clearPlaybackTimers();
+        pendingPlaybackSignature.current = '';
+        lastSyncedPlaybackSignature.current = '';
+        return;
+      }
 
-      const currentTrackUri = currentlyPlaying?.uri;
-      const nextPlaybackUris = currentTrackUri
-        ? [currentTrackUri, ...queuedUris.filter((uri) => uri !== currentTrackUri)]
-        : queuedUris;
+      const nextPlaybackUris = [
+        roomPlayback.currentTrack?.path ?? null,
+        ...roomPlayback.upcomingTracks.map((track) => track.path)
+      ]
+        .filter((path): path is string => Boolean(path))
+        .map((path) => spotifyTrackPathToUri(path))
+        .filter((uri): uri is string => Boolean(uri));
+      const desiredCurrentTrackUri = nextPlaybackUris[0];
 
       if (nextPlaybackUris.length === 0) {
         clearPlaybackTimers();
         pendingPlaybackSignature.current = '';
         lastSyncedPlaybackSignature.current = '';
+        return;
+      }
+
+      if (desiredCurrentTrackUri && currentlyPlaying?.uri === desiredCurrentTrackUri) {
+        lastSyncedPlaybackSignature.current = nextPlaybackUris.join('|');
+        pendingPlaybackSignature.current = '';
         return;
       }
 
@@ -376,11 +355,7 @@ const Room: React.FC = () => {
             },
             body: JSON.stringify({
               uris: nextPlaybackUris,
-              ...(currentTrackUri
-                ? {
-                    position_ms: currentTrackProgressMs
-                  }
-                : {})
+              position_ms: 0
             })
           });
 
@@ -412,31 +387,15 @@ const Room: React.FC = () => {
 
       clearPlaybackTimers();
 
-      if (!currentTrackUri) {
-        await syncPlayback();
-        return;
-      }
-
-      const currentTrackDurationMs =
-        currentlyPlaying?.duration_ms ?? currentlyPlaying?.album.duration_ms ?? 0;
-      const remainingMs = Math.max(currentTrackDurationMs - currentTrackProgressMs, 0);
-      const syncDelayMs = Math.max(remainingMs - PLAYBACK_SYNC_BUFFER_MS, 0);
-
       pendingPlaybackSignature.current = nextSignature;
-
-      playbackSyncTimeoutRef.current = window.setTimeout(() => {
-        void syncPlayback();
-      }, syncDelayMs);
+      await syncPlayback();
     };
 
     void syncBackendQueueToSpotify();
   }, [
-    currentTrackProgressMs,
-    currentlyPlaying?.album.duration_ms,
-    currentlyPlaying?.duration_ms,
-    currentlyPlaying?.uri,
     hasLoadedSpotifyPlayback,
-    queueTracks,
+    currentlyPlaying?.uri,
+    roomPlayback,
     spotifySession
   ]);
 
@@ -505,11 +464,104 @@ const Room: React.FC = () => {
       const payload: RoomQueueItem[] = await response.json();
       setQueueTracks(payload);
       setQueueError('');
+      void fetchRoomPlayback();
     } catch (error) {
       console.error(error);
       setQueueError(error instanceof Error ? error.message : 'Unable to update the vote.');
     } finally {
       setIsVotingQueueItemId(null);
+    }
+  };
+
+  const syncBackendPlaybackToSpotify = async (playback: RoomPlaybackResponse | null) => {
+    const session = readStoredSpotifySession();
+
+    if (!session) {
+      setTrackError('Connect your Spotify account to control Spotify playback.');
+      return;
+    }
+
+    if (!playback?.hasCustomQueue) {
+      return;
+    }
+
+    const uris = [
+      playback.currentTrack?.path ?? null,
+      ...playback.upcomingTracks.map((track) => track.path)
+    ]
+      .filter((path): path is string => Boolean(path))
+      .map((path) => spotifyTrackPathToUri(path))
+      .filter((uri): uri is string => Boolean(uri));
+
+    if (uris.length === 0) {
+      return;
+    }
+
+    const desiredCurrentTrackUri = uris[0];
+    const shouldPreserveProgress = Boolean(
+      desiredCurrentTrackUri && desiredCurrentTrackUri === currentlyPlaying?.uri
+    );
+
+    const response = await fetch('https://api.spotify.com/v1/me/player/play', {
+      method: 'PUT',
+      headers: {
+        Authorization: `${session.tokenType} ${session.accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        uris,
+        position_ms: shouldPreserveProgress ? currentTrackProgressMs : 0
+      })
+    });
+
+    if (response.status === 401) {
+      throw new Error('Spotify session expired. Please reconnect your account.');
+    }
+
+    if (!response.ok) {
+      throw new Error('Unable to sync room playback to Spotify.');
+    }
+
+    setIsCurrentTrackPlaying(true);
+    setTrackError('');
+
+    window.setTimeout(() => {
+      void fetchSpotifyPlayback();
+    }, PLAYBACK_REFRESH_BUFFER_MS);
+  };
+
+  const callRoomPlaybackEndpoint = async (
+    action: 'next' | 'play' | 'previous',
+    endpoint: 'next' | 'play' | 'previous'
+  ) => {
+    setActivePlayerAction(action);
+    setTrackError('');
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/playback/${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          roomId,
+          userId: USER_ID
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Unable to update the room playback state.');
+      }
+
+      const payload: RoomPlaybackResponse = await response.json();
+      setRoomPlayback(payload);
+      await fetchRoomQueue();
+      await syncBackendPlaybackToSpotify(payload);
+    } catch (error) {
+      console.error(error);
+      setTrackError(error instanceof Error ? error.message : 'Unable to update room playback.');
+    } finally {
+      setActivePlayerAction(null);
     }
   };
 
@@ -566,8 +618,8 @@ const Room: React.FC = () => {
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
   const coverArtUrl = currentlyPlaying?.album.images[0]?.url;
   const trackUrl = currentlyPlaying?.external_urls?.spotify;
-  const nextTrackLabel = queueTracks[0]
-    ? `${queueTracks[0].track.name} - ${queueTracks[0].track.artist}`
+  const nextTrackLabel = roomPlayback?.upcomingTracks[0]
+    ? `${roomPlayback.upcomingTracks[0].name} - ${roomPlayback.upcomingTracks[0].artist}`
     : 'No next Spotify track found.';
 
   return (
@@ -716,13 +768,27 @@ const Room: React.FC = () => {
           activeAction={activePlayerAction}
           disabled={!spotifySession}
           isPlaying={isCurrentTrackPlaying}
-          onNext={() => void callSpotifyPlayerEndpoint('next', 'next', 'POST')}
-          onPrevious={() => void callSpotifyPlayerEndpoint('previous', 'previous', 'POST')}
+          onNext={() =>
+            void (
+              roomPlayback?.hasCustomQueue
+                ? callRoomPlaybackEndpoint('next', 'next')
+                : callSpotifyPlayerEndpoint('next', 'next', 'POST')
+            )
+          }
+          onPrevious={() =>
+            void (
+              roomPlayback?.hasCustomQueue
+                ? callRoomPlaybackEndpoint('previous', 'previous')
+                : callSpotifyPlayerEndpoint('previous', 'previous', 'POST')
+            )
+          }
           onTogglePlayback={() =>
-            void callSpotifyPlayerEndpoint(
-              isCurrentTrackPlaying ? 'pause' : 'play',
-              isCurrentTrackPlaying ? 'pause' : 'play',
-              'PUT'
+            void (
+              isCurrentTrackPlaying
+                ? callSpotifyPlayerEndpoint('pause', 'pause', 'PUT')
+                : roomPlayback?.hasCustomQueue
+                  ? callRoomPlaybackEndpoint('play', 'play')
+                  : callSpotifyPlayerEndpoint('play', 'play', 'PUT')
             )
           }
         />
@@ -737,6 +803,7 @@ const Room: React.FC = () => {
         onClose={() => setIsSongSearchOpen(false)}
         onTrackQueued={() => {
           void fetchRoomQueue();
+          void fetchRoomPlayback();
         }}
         roomId={roomId}
         session={spotifySession}

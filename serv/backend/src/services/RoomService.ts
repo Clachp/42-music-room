@@ -29,6 +29,23 @@ type RemoveQueueItemInput = {
   userId: number;
 };
 
+type RoomPlaybackInput = {
+  roomId: number;
+  userId: number;
+};
+
+type RoomPlaybackTrack = {
+  album: string;
+  artist: string;
+  name: string;
+  path: string;
+};
+
+type RoomPlaybackState = {
+  currentTrack: RoomPlaybackTrack | null;
+  history: RoomPlaybackTrack[];
+};
+
 const accessibleRoomWhere = (roomId: number, userId: number) => ({
   id: roomId,
   OR: [
@@ -64,6 +81,157 @@ const sortQueueItems = <
   });
 
 export class RoomService {
+  private static roomPlaybackStates = new Map<number, RoomPlaybackState>();
+
+  private static getPlaybackState(roomId: number) {
+    const existingState = this.roomPlaybackStates.get(roomId);
+
+    if (existingState) {
+      return existingState;
+    }
+
+    const nextState: RoomPlaybackState = {
+      currentTrack: null,
+      history: []
+    };
+
+    this.roomPlaybackStates.set(roomId, nextState);
+    return nextState;
+  }
+
+  private static toPlaybackTrack(track: {
+    album: string;
+    artist: string;
+    name: string;
+    path: string;
+  }): RoomPlaybackTrack {
+    return {
+      album: track.album,
+      artist: track.artist,
+      name: track.name,
+      path: track.path
+    };
+  }
+
+  private static async ensureRoomAccess(roomId: number, userId: number) {
+    return prisma.room.findFirst({
+      where: accessibleRoomWhere(roomId, userId),
+      select: { id: true }
+    });
+  }
+
+  private static async normalizeQueuePositions(
+    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+    roomId: number
+  ) {
+    const queueItems = await tx.queueItem.findMany({
+      where: { roomId },
+      include: {
+        track: true
+      },
+      orderBy: [{ position: "asc" }, { id: "asc" }]
+    });
+
+    const orderedQueueItems = sortQueueItems(queueItems);
+
+    await Promise.all(
+      orderedQueueItems.map((item, index) => {
+        const nextPosition = index + 1;
+
+        if (item.position === nextPosition) {
+          return Promise.resolve(item);
+        }
+
+        return tx.queueItem.update({
+          where: { id: item.id },
+          data: { position: nextPosition }
+        });
+      })
+    );
+
+    return orderedQueueItems.map((item, index) => ({
+      ...item,
+      position: index + 1
+    }));
+  }
+
+  private static async consumeNextQueueTrack(roomId: number) {
+    return prisma.$transaction(async (tx) => {
+      const nextQueueItem = await tx.queueItem.findFirst({
+        where: { roomId },
+        include: {
+          track: true
+        },
+        orderBy: [{ position: "asc" }, { id: "asc" }]
+      });
+
+      if (!nextQueueItem) {
+        return null;
+      }
+
+      await tx.queueItem.delete({
+        where: { id: nextQueueItem.id }
+      });
+
+      await tx.track.delete({
+        where: { id: nextQueueItem.trackId }
+      });
+
+      await this.normalizeQueuePositions(tx, roomId);
+      return this.toPlaybackTrack(nextQueueItem.track);
+    });
+  }
+
+  private static async prependTrackToQueue(roomId: number, track: RoomPlaybackTrack) {
+    await prisma.$transaction(async (tx) => {
+      await tx.queueItem.updateMany({
+        where: { roomId },
+        data: {
+          position: {
+            increment: 1
+          }
+        }
+      });
+
+      const createdTrack = await tx.track.create({
+        data: {
+          album: track.album,
+          artist: track.artist,
+          name: track.name,
+          path: track.path
+        }
+      });
+
+      await tx.queueItem.create({
+        data: {
+          downvote: 0,
+          position: 1,
+          roomId,
+          trackId: createdTrack.id,
+          upvote: 0
+        }
+      });
+    });
+  }
+
+  private static async buildRoomPlaybackResponse(roomId: number, userId: number) {
+    const queue = await this.getQueue(roomId, userId);
+
+    if (!queue) {
+      return null;
+    }
+
+    const playbackState = this.getPlaybackState(roomId);
+    const upcomingTracks = queue.map((queueItem) => this.toPlaybackTrack(queueItem.track));
+
+    return {
+      currentTrack: playbackState.currentTrack,
+      hasCustomQueue: Boolean(playbackState.currentTrack || upcomingTracks.length > 0),
+      historyLength: playbackState.history.length,
+      upcomingTracks
+    };
+  }
+
   static createRoom({ name, ownerId, isPublic = true }: CreateRoomInput) {
     return prisma.room.create({
       data: {
@@ -243,38 +411,7 @@ export class RoomService {
               }
       });
 
-      const queueItems = await tx.queueItem.findMany({
-        where: { roomId: queueItem.roomId },
-        include: {
-          track: true
-        },
-        orderBy: [
-          { position: "asc" },
-          { id: "asc" }
-        ]
-      });
-
-      const orderedQueueItems = sortQueueItems(queueItems);
-
-      await Promise.all(
-        orderedQueueItems.map((item, index) => {
-          const nextPosition = index + 1;
-
-          if (item.position === nextPosition) {
-            return Promise.resolve(item);
-          }
-
-          return tx.queueItem.update({
-            where: { id: item.id },
-            data: { position: nextPosition }
-          });
-        })
-      );
-
-      return orderedQueueItems.map((item, index) => ({
-        ...item,
-        position: index + 1
-      }));
+      return this.normalizeQueuePositions(tx, queueItem.roomId);
     });
   }
 
@@ -310,38 +447,75 @@ export class RoomService {
         where: { id: queueItem.trackId }
       });
 
-      const queueItems = await tx.queueItem.findMany({
-        where: { roomId: queueItem.roomId },
-        include: {
-          track: true
-        },
-        orderBy: [
-          { position: "asc" },
-          { id: "asc" }
-        ]
-      });
-
-      const orderedQueueItems = sortQueueItems(queueItems);
-
-      await Promise.all(
-        orderedQueueItems.map((item, index) => {
-          const nextPosition = index + 1;
-
-          if (item.position === nextPosition) {
-            return Promise.resolve(item);
-          }
-
-          return tx.queueItem.update({
-            where: { id: item.id },
-            data: { position: nextPosition }
-          });
-        })
-      );
-
-      return orderedQueueItems.map((item, index) => ({
-        ...item,
-        position: index + 1
-      }));
+      return this.normalizeQueuePositions(tx, queueItem.roomId);
     });
+  }
+
+  static async getRoomPlayback({ roomId, userId }: RoomPlaybackInput) {
+    const room = await this.ensureRoomAccess(roomId, userId);
+
+    if (!room) {
+      return null;
+    }
+
+    return this.buildRoomPlaybackResponse(roomId, userId);
+  }
+
+  static async startRoomPlayback({ roomId, userId }: RoomPlaybackInput) {
+    const room = await this.ensureRoomAccess(roomId, userId);
+
+    if (!room) {
+      return null;
+    }
+
+    const playbackState = this.getPlaybackState(roomId);
+
+    if (!playbackState.currentTrack) {
+      playbackState.currentTrack = await this.consumeNextQueueTrack(roomId);
+    }
+
+    return this.buildRoomPlaybackResponse(roomId, userId);
+  }
+
+  static async playNextRoomTrack({ roomId, userId }: RoomPlaybackInput) {
+    const room = await this.ensureRoomAccess(roomId, userId);
+
+    if (!room) {
+      return null;
+    }
+
+    const playbackState = this.getPlaybackState(roomId);
+    const nextTrack = await this.consumeNextQueueTrack(roomId);
+
+    if (nextTrack) {
+      if (playbackState.currentTrack) {
+        playbackState.history.push(playbackState.currentTrack);
+      }
+
+      playbackState.currentTrack = nextTrack;
+    }
+
+    return this.buildRoomPlaybackResponse(roomId, userId);
+  }
+
+  static async playPreviousRoomTrack({ roomId, userId }: RoomPlaybackInput) {
+    const room = await this.ensureRoomAccess(roomId, userId);
+
+    if (!room) {
+      return null;
+    }
+
+    const playbackState = this.getPlaybackState(roomId);
+    const previousTrack = playbackState.history.pop();
+
+    if (previousTrack) {
+      if (playbackState.currentTrack) {
+        await this.prependTrackToQueue(roomId, playbackState.currentTrack);
+      }
+
+      playbackState.currentTrack = previousTrack;
+    }
+
+    return this.buildRoomPlaybackResponse(roomId, userId);
   }
 }

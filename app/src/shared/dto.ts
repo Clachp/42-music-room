@@ -104,3 +104,17 @@ export type QueueRemoveRequest = {
   queueItemId: number;
   userId: number;
 };
+
+export type RoomPlaybackTrack = {
+  album: string;
+  artist: string;
+  name: string;
+  path: string;
+};
+
+export type RoomPlaybackResponse = {
+  currentTrack: RoomPlaybackTrack | null;
+  hasCustomQueue: boolean;
+  historyLength: number;
+  upcomingTracks: RoomPlaybackTrack[];
+};

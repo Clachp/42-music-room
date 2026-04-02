@@ -21,6 +21,22 @@ export const handleRoomRoutes = async (req: Request, url: URL) => {
     return RouteController.getQueue(url);
   }
 
+  if (req.method === "GET" && url.pathname === "/playback") {
+    return RouteController.getRoomPlayback(url);
+  }
+
+  if (req.method === "POST" && url.pathname === "/playback/play") {
+    return RouteController.startRoomPlayback(req);
+  }
+
+  if (req.method === "POST" && url.pathname === "/playback/next") {
+    return RouteController.playNextRoomTrack(req);
+  }
+
+  if (req.method === "POST" && url.pathname === "/playback/previous") {
+    return RouteController.playPreviousRoomTrack(req);
+  }
+
   if (req.method === "POST" && url.pathname === "/queue/remove") {
     return RouteController.removeQueueItem(req);
   }
