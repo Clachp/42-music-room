@@ -21,6 +21,10 @@ export const handleRoomRoutes = async (req: Request, url: URL) => {
     return RouteController.getQueue(url);
   }
 
+  if (req.method === "POST" && url.pathname === "/queue/remove") {
+    return RouteController.removeQueueItem(req);
+  }
+
   if (req.method === "POST" && url.pathname === "/vote") {
     return RouteController.voteOnQueueItem(req);
   }

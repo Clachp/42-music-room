@@ -19,6 +19,7 @@ import './Room.css';
 import Header from '../../shared/components/header/Header';
 import {
   OwnedRoomResponse,
+  QueueRemoveRequest,
   QueueVoteRequest,
   RoomQueueItem,
   SpotifySession
@@ -133,6 +134,8 @@ const Room: React.FC = () => {
   const pendingPlaybackSignature = useRef('');
   const playbackSyncTimeoutRef = useRef<number | null>(null);
   const playbackRefreshTimeoutRef = useRef<number | null>(null);
+  const removingPlayedQueueItemIdRef = useRef<number | null>(null);
+  const lastRemovedPlayedQueueItemIdRef = useRef<number | null>(null);
 
   const clearPlaybackTimers = () => {
     if (playbackSyncTimeoutRef.current !== null) {
@@ -277,6 +280,63 @@ const Room: React.FC = () => {
   useEffect(() => {
     void fetchRoomQueue();
   }, [roomId]);
+
+  useEffect(() => {
+    const firstQueueItem = queueTracks[0];
+    const currentTrackUri = currentlyPlaying?.uri;
+
+    if (!roomId || !currentTrackUri || !firstQueueItem) {
+      return;
+    }
+
+    const firstQueueItemUri = spotifyTrackPathToUri(firstQueueItem.track.path);
+
+    if (!firstQueueItemUri || firstQueueItemUri !== currentTrackUri) {
+      return;
+    }
+
+    if (
+      removingPlayedQueueItemIdRef.current === firstQueueItem.id ||
+      lastRemovedPlayedQueueItemIdRef.current === firstQueueItem.id
+    ) {
+      return;
+    }
+
+    const removePlayedQueueItem = async () => {
+      removingPlayedQueueItemIdRef.current = firstQueueItem.id;
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/queue/remove`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            queueItemId: firstQueueItem.id,
+            userId: USER_ID
+          } satisfies QueueRemoveRequest)
+        });
+
+        if (!response.ok) {
+          throw new Error('Unable to update the room queue.');
+        }
+
+        const payload: RoomQueueItem[] = await response.json();
+        lastRemovedPlayedQueueItemIdRef.current = firstQueueItem.id;
+        setQueueTracks(payload);
+        setQueueError('');
+      } catch (error) {
+        console.error(error);
+        setQueueError(error instanceof Error ? error.message : 'Unable to update the room queue.');
+      } finally {
+        if (removingPlayedQueueItemIdRef.current === firstQueueItem.id) {
+          removingPlayedQueueItemIdRef.current = null;
+        }
+      }
+    };
+
+    void removePlayedQueueItem();
+  }, [currentTrackProgressMs, currentlyPlaying?.uri, queueTracks, roomId]);
 
   useEffect(() => {
     const syncBackendQueueToSpotify = async () => {

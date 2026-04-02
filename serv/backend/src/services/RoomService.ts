@@ -24,6 +24,11 @@ type VoteOnQueueItemInput = {
   voteStatus: VoteStatus;
 };
 
+type RemoveQueueItemInput = {
+  queueItemId: number;
+  userId: number;
+};
+
 const accessibleRoomWhere = (roomId: number, userId: number) => ({
   id: roomId,
   OR: [
@@ -236,6 +241,73 @@ export class RoomService {
                   increment: 1
                 }
               }
+      });
+
+      const queueItems = await tx.queueItem.findMany({
+        where: { roomId: queueItem.roomId },
+        include: {
+          track: true
+        },
+        orderBy: [
+          { position: "asc" },
+          { id: "asc" }
+        ]
+      });
+
+      const orderedQueueItems = sortQueueItems(queueItems);
+
+      await Promise.all(
+        orderedQueueItems.map((item, index) => {
+          const nextPosition = index + 1;
+
+          if (item.position === nextPosition) {
+            return Promise.resolve(item);
+          }
+
+          return tx.queueItem.update({
+            where: { id: item.id },
+            data: { position: nextPosition }
+          });
+        })
+      );
+
+      return orderedQueueItems.map((item, index) => ({
+        ...item,
+        position: index + 1
+      }));
+    });
+  }
+
+  static async removeQueueItem({ queueItemId, userId }: RemoveQueueItemInput) {
+    return prisma.$transaction(async (tx) => {
+      const queueItem = await tx.queueItem.findUnique({
+        where: { id: queueItemId },
+        select: {
+          id: true,
+          roomId: true,
+          trackId: true
+        }
+      });
+
+      if (!queueItem) {
+        return null;
+      }
+
+      const room = await tx.room.findFirst({
+        where: accessibleRoomWhere(queueItem.roomId, userId),
+        select: { id: true }
+      });
+
+      if (!room) {
+        return null;
+      }
+
+      await tx.queueItem.delete({
+        where: { id: queueItemId }
+      });
+
+      await tx.track.delete({
+        where: { id: queueItem.trackId }
       });
 
       const queueItems = await tx.queueItem.findMany({

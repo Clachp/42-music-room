@@ -158,4 +158,30 @@ export class RouteController {
       return jsonResponse({ error: "Failed to vote on queue item" }, { status: 500 });
     }
   }
+
+  static async removeQueueItem(req: Request) {
+    try {
+      const body = await req.json();
+      const queueItemId = Number(body.queueItemId);
+      const userId = Number(body.userId);
+
+      if (!queueItemId || !userId) {
+        return jsonResponse({ error: "Missing fields" }, { status: 400 });
+      }
+
+      const queue = await RoomService.removeQueueItem({
+        queueItemId,
+        userId
+      });
+
+      if (!queue) {
+        return jsonResponse({ error: "Queue item not found" }, { status: 404 });
+      }
+
+      return jsonResponse(queue);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to remove queue item" }, { status: 500 });
+    }
+  }
 }

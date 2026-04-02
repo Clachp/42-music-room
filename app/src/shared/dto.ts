@@ -99,3 +99,8 @@ export type QueueVoteRequest = {
   queueItemId: number;
   voteStatus: "upvote" | "downvote";
 };
+
+export type QueueRemoveRequest = {
+  queueItemId: number;
+  userId: number;
+};
