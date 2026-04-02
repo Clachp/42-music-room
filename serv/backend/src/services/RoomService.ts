@@ -94,11 +94,12 @@ export class RoomService {
     if (!resolvedRoomId) {
       const ownedRoom = await prisma.room.findUnique({
         where: { ownerId: userId },
-        select: { id: true }
+        select: { id: true, ownerId: true }
       });
 
       if (!ownedRoom) {
         return {
+          ownerId: null,
           roomId: null,
           name: null,
           queue: []
@@ -112,7 +113,8 @@ export class RoomService {
       where: accessibleRoomWhere(resolvedRoomId, userId),
       select: {
         id: true,
-        name: true
+        name: true,
+        ownerId: true
       }
     });
 
@@ -121,6 +123,7 @@ export class RoomService {
     }
 
     return {
+      ownerId: room.ownerId,
       roomId: room.id,
       name: room.name,
       queue: await this.getQueue(resolvedRoomId, userId)

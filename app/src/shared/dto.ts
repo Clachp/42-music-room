@@ -10,6 +10,7 @@ export type RoomSummary = {
 };
 
 export type OwnedRoomResponse = {
+  ownerId: number | null;
   roomId: number | null;
   name: string | null;
   queue: RoomQueueItem[];

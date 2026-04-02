@@ -18,10 +18,12 @@ import { useLocation } from 'react-router-dom';
 import './Room.css';
 import Header from '../../shared/components/header/Header';
 import {
+  OwnedRoomResponse,
   QueueVoteRequest,
   RoomQueueItem,
   SpotifySession
 } from '../../shared/dto';
+import PlayerController from '../../shared/components/player-controller/PlayerController';
 import SongSearch from '../../shared/components/song-search/SongSearch';
 
 const API_BASE_URL = 'http://localhost:4000';
@@ -52,6 +54,7 @@ type SpotifyTrackItem = {
 };
 
 type CurrentlyPlayingResponse = {
+  is_playing?: boolean;
   item: SpotifyTrackItem | null;
   progress_ms?: number;
 };
@@ -107,14 +110,21 @@ const Room: React.FC = () => {
   const location = useLocation();
   const [currentlyPlaying, setCurrentlyPlaying] = useState<SpotifyTrackItem | null>(null);
   const [currentTrackProgressMs, setCurrentTrackProgressMs] = useState(0);
+  const [isCurrentTrackPlaying, setIsCurrentTrackPlaying] = useState(false);
   const [hasLoadedSpotifyPlayback, setHasLoadedSpotifyPlayback] = useState(false);
   const [isTrackLoading, setIsTrackLoading] = useState(true);
   const [trackError, setTrackError] = useState('');
   const [queueTracks, setQueueTracks] = useState<RoomQueueItem[]>([]);
   const [isQueueLoading, setIsQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState('');
+  const [isRoomOwner, setIsRoomOwner] = useState(false);
+  const [isRoomDetailsLoading, setIsRoomDetailsLoading] = useState(true);
+  const [roomDetailsError, setRoomDetailsError] = useState('');
   const [isSongSearchOpen, setIsSongSearchOpen] = useState(false);
   const [isVotingQueueItemId, setIsVotingQueueItemId] = useState<number | null>(null);
+  const [activePlayerAction, setActivePlayerAction] = useState<
+    'next' | 'pause' | 'play' | 'previous' | null
+  >(null);
 
   const voteNb = 5;
   const roomId = Number(new URLSearchParams(location.search).get('id'));
@@ -133,6 +143,37 @@ const Room: React.FC = () => {
     if (playbackRefreshTimeoutRef.current !== null) {
       window.clearTimeout(playbackRefreshTimeoutRef.current);
       playbackRefreshTimeoutRef.current = null;
+    }
+  };
+
+  const fetchRoomDetails = async () => {
+    if (!roomId) {
+      setIsRoomOwner(false);
+      setRoomDetailsError('Open a room from the room list to load its details.');
+      setIsRoomDetailsLoading(false);
+      return;
+    }
+
+    setIsRoomDetailsLoading(true);
+    setRoomDetailsError('');
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/room?roomId=${roomId}&userId=${USER_ID}`);
+
+      if (!response.ok) {
+        throw new Error('Unable to load the room details.');
+      }
+
+      const payload: OwnedRoomResponse = await response.json();
+      setIsRoomOwner(payload.ownerId === USER_ID);
+    } catch (error) {
+      console.error(error);
+      setIsRoomOwner(false);
+      setRoomDetailsError(
+        error instanceof Error ? error.message : 'Unable to load the room details.'
+      );
+    } finally {
+      setIsRoomDetailsLoading(false);
     }
   };
 
@@ -174,6 +215,7 @@ const Room: React.FC = () => {
     if (!session) {
       setCurrentlyPlaying(null);
       setCurrentTrackProgressMs(0);
+      setIsCurrentTrackPlaying(false);
       setTrackError('Connect your Spotify account to view the current track.');
       setHasLoadedSpotifyPlayback(true);
       setIsTrackLoading(false);
@@ -193,6 +235,7 @@ const Room: React.FC = () => {
       if (currentlyPlayingResponse.status === 204) {
         setCurrentlyPlaying(null);
         setCurrentTrackProgressMs(0);
+        setIsCurrentTrackPlaying(false);
       } else if (currentlyPlayingResponse.status === 401) {
         throw new Error('Spotify session expired. Please reconnect your account.');
       } else {
@@ -204,11 +247,13 @@ const Room: React.FC = () => {
           await currentlyPlayingResponse.json();
         setCurrentlyPlaying(currentlyPlayingPayload.item);
         setCurrentTrackProgressMs(currentlyPlayingPayload.progress_ms ?? 0);
+        setIsCurrentTrackPlaying(Boolean(currentlyPlayingPayload.is_playing));
       }
     } catch (error) {
       console.error(error);
       setCurrentlyPlaying(null);
       setCurrentTrackProgressMs(0);
+      setIsCurrentTrackPlaying(false);
       setTrackError(
         error instanceof Error ? error.message : 'Unable to load Spotify playback details.'
       );
@@ -224,6 +269,10 @@ const Room: React.FC = () => {
       clearPlaybackTimers();
     };
   }, []);
+
+  useEffect(() => {
+    void fetchRoomDetails();
+  }, [roomId]);
 
   useEffect(() => {
     void fetchRoomQueue();
@@ -404,6 +453,56 @@ const Room: React.FC = () => {
     }
   };
 
+  const callSpotifyPlayerEndpoint = async (
+    action: 'next' | 'pause' | 'play' | 'previous',
+    endpoint: string,
+    method: 'POST' | 'PUT'
+  ) => {
+    const session = readStoredSpotifySession();
+
+    if (!session) {
+      setTrackError('Connect your Spotify account to control Spotify playback.');
+      return;
+    }
+
+    setActivePlayerAction(action);
+    setTrackError('');
+
+    try {
+      const response = await fetch(`https://api.spotify.com/v1/me/player/${endpoint}`, {
+        method,
+        headers: {
+          Authorization: `${session.tokenType} ${session.accessToken}`
+        }
+      });
+
+      if (response.status === 401) {
+        throw new Error('Spotify session expired. Please reconnect your account.');
+      }
+
+      if (!response.ok) {
+        throw new Error('Unable to update Spotify playback.');
+      }
+
+      if (action === 'pause') {
+        setIsCurrentTrackPlaying(false);
+      }
+
+      if (action === 'play') {
+        setIsCurrentTrackPlaying(true);
+      }
+
+      window.setTimeout(() => {
+        void fetchSpotifyPlayback();
+      }, PLAYBACK_REFRESH_BUFFER_MS);
+    } catch (error) {
+      console.error(error);
+      setTrackError(error instanceof Error ? error.message : 'Unable to update Spotify playback.');
+    } finally {
+      setActivePlayerAction(null);
+    }
+  };
+
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
   const coverArtUrl = currentlyPlaying?.album.images[0]?.url;
   const trackUrl = currentlyPlaying?.external_urls?.spotify;
@@ -415,6 +514,7 @@ const Room: React.FC = () => {
     <IonPage>
       <Header />
       <IonContent fullscreen className="ion-padding">
+        <div className={`room-page-content ${isRoomOwner ? 'room-page-content-with-player' : ''}`}>
         <div className='ion-padding'>You have {voteNb} votes remaining</div>
         <div className='ion-display-flex ion-justify-content-center'>
           <IonButton
@@ -549,7 +649,29 @@ const Room: React.FC = () => {
               );
             })}
         </IonList>
+        </div>
       </IonContent>
+      {!isRoomDetailsLoading && isRoomOwner && (
+        <PlayerController
+          activeAction={activePlayerAction}
+          disabled={!spotifySession}
+          isPlaying={isCurrentTrackPlaying}
+          onNext={() => void callSpotifyPlayerEndpoint('next', 'next', 'POST')}
+          onPrevious={() => void callSpotifyPlayerEndpoint('previous', 'previous', 'POST')}
+          onTogglePlayback={() =>
+            void callSpotifyPlayerEndpoint(
+              isCurrentTrackPlaying ? 'pause' : 'play',
+              isCurrentTrackPlaying ? 'pause' : 'play',
+              'PUT'
+            )
+          }
+        />
+      )}
+      {!isRoomDetailsLoading && !!roomDetailsError && (
+        <IonText color='danger'>
+          <p className='room-banner-message'>{roomDetailsError}</p>
+        </IonText>
+      )}
       <SongSearch
         isOpen={isSongSearchOpen}
         onClose={() => setIsSongSearchOpen(false)}
