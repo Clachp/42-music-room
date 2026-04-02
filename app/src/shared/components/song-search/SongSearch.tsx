@@ -17,7 +17,7 @@ import {
   IonToolbar,
   useIonToast
 } from '@ionic/react';
-import { startTransition, useEffect, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import {
   QueueTrackRequest,
   SpotifyAlbumSummary,
@@ -84,6 +84,9 @@ const normalizeTrack = (
   uri: track.uri
 });
 
+const matchesArtist = (track: SpotifyTrackSummary, artistId: string) =>
+  track.artists.some((artist) => artist.id === artistId);
+
 const readResponse = async <T,>(response: Response): Promise<T> => {
   if (!response.ok) {
     throw new Error('Spotify request failed.');
@@ -109,6 +112,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const latestSearchRequestId = useRef(0);
 
   useEffect(() => {
     if (!isOpen) {
@@ -140,6 +144,16 @@ const SongSearch: React.FC<SongSearchProps> = ({
 
     const controller = new AbortController();
     const trimmedQuery = query.trim();
+    const requestId = ++latestSearchRequestId.current;
+    const applyIfCurrent = (nextResults: SpotifySearchResults) => {
+      if (controller.signal.aborted || requestId !== latestSearchRequestId.current) {
+        return;
+      }
+
+      startTransition(() => {
+        setResults(nextResults);
+      });
+    };
 
     const loadResults = async () => {
       setIsLoading(true);
@@ -151,34 +165,57 @@ const SongSearch: React.FC<SongSearchProps> = ({
         };
 
         if (selectedArtist) {
-          const endpoint = trimmedQuery
-            ? `https://api.spotify.com/v1/search?q=${encodeURIComponent(
+          if (trimmedQuery) {
+            const response = await fetch(
+              `https://api.spotify.com/v1/search?q=${encodeURIComponent(
                 `track:${trimmedQuery} artist:${selectedArtist.name}`
-              )}&type=track&market=US&limit=${SEARCH_RESULT_LIMIT}`
-            : `https://api.spotify.com/v1/search?q=${encodeURIComponent(
-                `artist:${selectedArtist.name}`
-              )}&type=track&market=US&limit=${SEARCH_RESULT_LIMIT}`;
+              )}&type=track&market=US&limit=${SEARCH_RESULT_LIMIT}`,
+              {
+                headers: authorizationHeaders,
+                signal: controller.signal
+              }
+            );
 
-          const response = await fetch(endpoint, {
-            headers: authorizationHeaders,
-            signal: controller.signal
-          });
+            const payload = await readResponse<{
+              tracks: { items: SpotifyTrackSummary[] };
+            }>(response);
 
-          const payload = await readResponse<{ tracks: SpotifyTrackSummary[] }>(response);
-
-          startTransition(() => {
-            setResults({
+            applyIfCurrent({
               albums: [],
               artists: [],
-              tracks: (payload.tracks ?? []).map(normalizeTrack)
+              tracks: (payload.tracks?.items ?? [])
+                .map(normalizeTrack)
+                .filter((track) => matchesArtist(track, selectedArtist.id))
             });
-          });
+          } else {
+            const response = await fetch(
+              `https://api.spotify.com/v1/search?q=${encodeURIComponent(
+                `artist:${selectedArtist.name}`
+              )}&type=track&market=US&limit=${SEARCH_RESULT_LIMIT}`,
+              {
+                headers: authorizationHeaders,
+                signal: controller.signal
+              }
+            );
+
+            const payload = await readResponse<{
+              tracks: { items: SpotifyTrackSummary[] };
+            }>(response);
+
+            applyIfCurrent({
+              albums: [],
+              artists: [],
+              tracks: (payload.tracks?.items ?? [])
+                .map(normalizeTrack)
+                .filter((track) => matchesArtist(track, selectedArtist.id))
+            });
+          }
 
           return;
         }
 
         if (!trimmedQuery) {
-          setResults(emptySearchResults);
+          applyIfCurrent(emptySearchResults);
           return;
         }
 
@@ -198,15 +235,13 @@ const SongSearch: React.FC<SongSearchProps> = ({
           tracks: { items: SpotifyTrackSummary[] };
         }>(response);
 
-        startTransition(() => {
-          setResults({
-            albums: (payload.albums?.items ?? []).map(normalizeAlbum),
-            artists: (payload.artists?.items ?? []).map(normalizeArtist),
-            tracks: (payload.tracks?.items ?? []).map(normalizeTrack)
-          });
+        applyIfCurrent({
+          albums: (payload.albums?.items ?? []).map(normalizeAlbum),
+          artists: (payload.artists?.items ?? []).map(normalizeArtist),
+          tracks: (payload.tracks?.items ?? []).map(normalizeTrack)
         });
       } catch (error) {
-        if (controller.signal.aborted) {
+        if (controller.signal.aborted || requestId !== latestSearchRequestId.current) {
           return;
         }
 
@@ -214,7 +249,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
         setResults(emptySearchResults);
         setErrorMessage('Unable to search Spotify right now.');
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestId === latestSearchRequestId.current) {
           setIsLoading(false);
         }
       }
@@ -310,6 +345,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
       }
 
       onTrackQueued?.();
+      onClose();
 
       await presentToast({
         duration: 1800,
