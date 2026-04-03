@@ -33,10 +33,6 @@ export const handleRoomRoutes = async (req: Request, url: URL) => {
     return RouteController.playNextRoomTrack(req);
   }
 
-  if (req.method === "POST" && url.pathname === "/playback/previous") {
-    return RouteController.playPreviousRoomTrack(req);
-  }
-
   if (req.method === "POST" && url.pathname === "/queue/remove") {
     return RouteController.removeQueueItem(req);
   }

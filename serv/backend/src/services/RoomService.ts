@@ -44,7 +44,6 @@ type RoomPlaybackTrack = {
 
 type RoomPlaybackState = {
   currentTrack: RoomPlaybackTrack | null;
-  history: RoomPlaybackTrack[];
 };
 
 const accessibleRoomWhere = (roomId: number, userId: number) => ({
@@ -105,8 +104,7 @@ export class RoomService {
     }
 
     const nextState: RoomPlaybackState = {
-      currentTrack: null,
-      history: []
+      currentTrack: null
     };
 
     this.roomPlaybackStates.set(roomId, nextState);
@@ -200,38 +198,6 @@ export class RoomService {
     });
   }
 
-  private static async prependTrackToQueue(roomId: number, track: RoomPlaybackTrack) {
-    await prisma.$transaction(async (tx) => {
-      await tx.queueItem.updateMany({
-        where: { roomId },
-        data: {
-          position: {
-            increment: 1
-          }
-        }
-      });
-
-      const createdTrack = await tx.track.create({
-        data: {
-          album: track.album,
-          artist: track.artist,
-          name: track.name,
-          path: track.path
-        }
-      });
-
-      await tx.queueItem.create({
-        data: {
-          downvote: 0,
-          position: 1,
-          roomId,
-          trackId: createdTrack.id,
-          upvote: 0
-        }
-      });
-    });
-  }
-
   private static async buildRoomPlaybackResponse(roomId: number, userId: number) {
     const queue = await this.getQueue(roomId, userId);
 
@@ -245,7 +211,6 @@ export class RoomService {
     return {
       currentTrack: playbackState.currentTrack,
       hasCustomQueue: Boolean(playbackState.currentTrack || upcomingTracks.length > 0),
-      historyLength: playbackState.history.length,
       upcomingTracks
     };
   }
@@ -622,32 +587,7 @@ export class RoomService {
     const nextTrack = await this.consumeNextQueueTrack(roomId);
 
     if (nextTrack) {
-      if (playbackState.currentTrack) {
-        playbackState.history.push(playbackState.currentTrack);
-      }
-
       playbackState.currentTrack = nextTrack;
-    }
-
-    return this.buildRoomPlaybackResponse(roomId, userId);
-  }
-
-  static async playPreviousRoomTrack({ roomId, userId }: RoomPlaybackInput) {
-    const room = await this.ensureRoomAccess(roomId, userId);
-
-    if (!room) {
-      return null;
-    }
-
-    const playbackState = this.getPlaybackState(roomId);
-    const previousTrack = playbackState.history.pop();
-
-    if (previousTrack) {
-      if (playbackState.currentTrack) {
-        await this.prependTrackToQueue(roomId, playbackState.currentTrack);
-      }
-
-      playbackState.currentTrack = previousTrack;
     }
 
     return this.buildRoomPlaybackResponse(roomId, userId);

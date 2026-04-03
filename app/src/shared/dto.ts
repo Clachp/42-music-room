@@ -119,6 +119,5 @@ export type RoomPlaybackTrack = {
 export type RoomPlaybackResponse = {
   currentTrack: RoomPlaybackTrack | null;
   hasCustomQueue: boolean;
-  historyLength: number;
   upcomingTracks: RoomPlaybackTrack[];
 };

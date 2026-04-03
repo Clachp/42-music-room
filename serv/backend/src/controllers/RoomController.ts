@@ -210,32 +210,6 @@ export class RouteController {
     }
   }
 
-  static async playPreviousRoomTrack(req: Request) {
-    try {
-      const body = await req.json();
-      const roomId = Number(body.roomId);
-      const userId = Number(body.userId);
-
-      if (!roomId || !userId) {
-        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
-      }
-
-      const playback = await RoomService.playPreviousRoomTrack({
-        roomId,
-        userId
-      });
-
-      if (!playback) {
-        return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
-      }
-
-      return jsonResponse(playback);
-    } catch (error) {
-      console.error(error);
-      return jsonResponse({ error: "Failed to rewind room playback" }, { status: 500 });
-    }
-  }
-
   static async voteOnQueueItem(req: Request) {
     try {
       const body = await req.json();
