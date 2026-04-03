@@ -1,3 +1,5 @@
+export type QueueVoteStatus = "upvote" | "downvote";
+
 export type RoomSummary = {
   id: number;
   name: string;
@@ -20,6 +22,7 @@ export type RoomQueueItem = {
   id: number;
   upvote: number;
   downvote: number;
+  userVote: QueueVoteStatus | null;
   position: number;
   roomId: number;
   trackId: number;
@@ -97,7 +100,8 @@ export type QueueTrackRequest = {
 
 export type QueueVoteRequest = {
   queueItemId: number;
-  voteStatus: "upvote" | "downvote";
+  userId: number;
+  voteStatus: QueueVoteStatus;
 };
 
 export type QueueRemoveRequest = {

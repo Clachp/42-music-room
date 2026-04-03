@@ -30,6 +30,7 @@ model Room {
   invitedUsers User[] @relation("RoomInvitedUsers")
 
   queue QueueItem[]
+  votes Vote[]
 }
 
 model QueueItem {
@@ -44,6 +45,28 @@ model QueueItem {
 
   roomId Int
   room   Room @relation(fields: [roomId], references: [id])
+
+  votes Vote[]
+}
+
+enum VoteType {
+  upvote
+  downvote
+}
+
+model Vote {
+  id         Int      @id @default(autoincrement())
+  voteStatus VoteType
+  createdAt  DateTime @default(now())
+
+  queueItemId Int
+  queueItem   QueueItem @relation(fields: [queueItemId], references: [id])
+
+  roomId Int
+  room   Room @relation(fields: [roomId], references: [id])
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
 }
 
 model User {
@@ -55,4 +78,5 @@ model User {
   ownedRoom Room?
 
   invitedRooms Room[] @relation("RoomInvitedUsers")
+  votes        Vote[]
 }

@@ -21,6 +21,7 @@ type VoteStatus = "upvote" | "downvote";
 
 type VoteOnQueueItemInput = {
   queueItemId: number;
+  userId: number;
   voteStatus: VoteStatus;
 };
 
@@ -82,6 +83,19 @@ const sortQueueItems = <
 
 export class RoomService {
   private static roomPlaybackStates = new Map<number, RoomPlaybackState>();
+
+  private static withUserVote<
+    T extends {
+      votes?: Array<{
+        voteStatus: VoteStatus;
+      }>;
+    }
+  >(queueItems: T[]) {
+    return queueItems.map(({ votes, ...queueItem }) => ({
+      ...queueItem,
+      userVote: votes?.[0]?.voteStatus ?? null
+    }));
+  }
 
   private static getPlaybackState(roomId: number) {
     const existingState = this.roomPlaybackStates.get(roomId);
@@ -168,6 +182,10 @@ export class RoomService {
       if (!nextQueueItem) {
         return null;
       }
+
+      await tx.vote.deleteMany({
+        where: { queueItemId: nextQueueItem.id }
+      });
 
       await tx.queueItem.delete({
         where: { id: nextQueueItem.id }
@@ -316,7 +334,14 @@ export class RoomService {
     const queueItems = await prisma.queueItem.findMany({
       where: { roomId },
       include: {
-        track: true
+        track: true,
+        votes: {
+          where: { userId },
+          select: {
+            voteStatus: true
+          },
+          take: 1
+        }
       },
       orderBy: [
         { position: "asc" },
@@ -324,7 +349,7 @@ export class RoomService {
       ]
     });
 
-    return sortQueueItems(queueItems);
+    return sortQueueItems(this.withUserVote(queueItems));
   }
 
   static async addTrackToQueue({ roomId, track, userId }: AddTrackToQueueInput) {
@@ -381,37 +406,142 @@ export class RoomService {
     });
   }
 
-  static async voteOnQueueItem({ queueItemId, voteStatus }: VoteOnQueueItemInput) {
+  static async voteOnQueueItem({ queueItemId, userId, voteStatus }: VoteOnQueueItemInput) {
     return prisma.$transaction(async (tx) => {
-      const queueItem = await tx.queueItem.findUnique({
-        where: { id: queueItemId },
-        select: {
-          id: true,
-          roomId: true
-        }
-      });
+      const [user, queueItem] = await Promise.all([
+        tx.user.findUnique({
+          where: { id: userId },
+          select: { id: true }
+        }),
+        tx.queueItem.findUnique({
+          where: { id: queueItemId },
+          select: {
+            id: true,
+            roomId: true
+          }
+        })
+      ]);
 
-      if (!queueItem) {
+      if (!user || !queueItem) {
         return null;
       }
 
-      await tx.queueItem.update({
-        where: { id: queueItemId },
-        data:
-          voteStatus === "upvote"
-            ? {
-                upvote: {
-                  increment: 1
-                }
-              }
-            : {
-                downvote: {
-                  increment: 1
-                }
-              }
+      const room = await tx.room.findFirst({
+        where: accessibleRoomWhere(queueItem.roomId, userId),
+        select: { id: true }
       });
 
-      return this.normalizeQueuePositions(tx, queueItem.roomId);
+      if (!room) {
+        return null;
+      }
+
+      const existingVote = await tx.vote.findFirst({
+        where: {
+          queueItemId,
+          roomId: queueItem.roomId,
+          userId
+        },
+        select: {
+          id: true,
+          voteStatus: true
+        }
+      });
+
+      if (existingVote?.voteStatus === voteStatus) {
+        await Promise.all([
+          tx.vote.delete({
+            where: { id: existingVote.id }
+          }),
+          tx.queueItem.update({
+            where: { id: queueItemId },
+            data:
+              voteStatus === "upvote"
+                ? {
+                    upvote: {
+                      decrement: 1
+                    }
+                  }
+                : {
+                    downvote: {
+                      decrement: 1
+                    }
+                  }
+          })
+        ]);
+      } else if (existingVote) {
+        await Promise.all([
+          tx.vote.update({
+            where: { id: existingVote.id },
+            data: { voteStatus }
+          }),
+          tx.queueItem.update({
+            where: { id: queueItemId },
+            data:
+              voteStatus === "upvote"
+                ? {
+                    upvote: {
+                      increment: 1
+                    },
+                    downvote: {
+                      decrement: 1
+                    }
+                  }
+                : {
+                    upvote: {
+                      decrement: 1
+                    },
+                    downvote: {
+                      increment: 1
+                    }
+                  }
+          })
+        ]);
+      } else {
+        await Promise.all([
+          tx.vote.create({
+            data: {
+              queueItemId,
+              roomId: queueItem.roomId,
+              userId,
+              voteStatus
+            }
+          }),
+          tx.queueItem.update({
+            where: { id: queueItemId },
+            data:
+              voteStatus === "upvote"
+                ? {
+                    upvote: {
+                      increment: 1
+                    }
+                  }
+                : {
+                    downvote: {
+                      increment: 1
+                    }
+                  }
+          })
+        ]);
+      }
+
+      await this.normalizeQueuePositions(tx, queueItem.roomId);
+
+      const updatedQueueItems = await tx.queueItem.findMany({
+        where: { roomId: queueItem.roomId },
+        include: {
+          track: true,
+          votes: {
+            where: { userId },
+            select: {
+              voteStatus: true
+            },
+            take: 1
+          }
+        },
+        orderBy: [{ position: "asc" }, { id: "asc" }]
+      });
+
+      return sortQueueItems(this.withUserVote(updatedQueueItems));
     });
   }
 
@@ -438,6 +568,10 @@ export class RoomService {
       if (!room) {
         return null;
       }
+
+      await tx.vote.deleteMany({
+        where: { queueItemId }
+      });
 
       await tx.queueItem.delete({
         where: { id: queueItemId }

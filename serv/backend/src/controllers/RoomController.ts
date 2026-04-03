@@ -240,14 +240,16 @@ export class RouteController {
     try {
       const body = await req.json();
       const queueItemId = Number(body.queueItemId);
+      const userId = Number(body.userId);
       const voteStatus = body.voteStatus;
 
-      if (!queueItemId || (voteStatus !== "upvote" && voteStatus !== "downvote")) {
+      if (!queueItemId || !userId || (voteStatus !== "upvote" && voteStatus !== "downvote")) {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
       }
 
       const queue = await RoomService.voteOnQueueItem({
         queueItemId,
+        userId,
         voteStatus
       });
 

@@ -21,6 +21,7 @@ import {
   OwnedRoomResponse,
   RoomPlaybackResponse,
   QueueVoteRequest,
+  QueueVoteStatus,
   RoomQueueItem,
   SpotifySession
 } from '../../shared/dto';
@@ -83,6 +84,17 @@ const spotifyTrackPathToUri = (path: string) => {
   }
 };
 
+const getVoteButtonColor = (
+  userVote: QueueVoteStatus | null,
+  voteStatus: QueueVoteStatus
+) => {
+  if (userVote !== voteStatus) {
+    return 'medium';
+  }
+
+  return voteStatus === 'upvote' ? 'success' : 'danger';
+};
+
 const readStoredSpotifySession = () => {
   const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
 
@@ -127,7 +139,6 @@ const Room: React.FC = () => {
     'next' | 'pause' | 'play' | 'previous' | null
   >(null);
 
-  const voteNb = 5;
   const roomId = Number(new URLSearchParams(location.search).get('id'));
   const spotifySession = readStoredSpotifySession();
   const lastSyncedPlaybackSignature = useRef('');
@@ -453,6 +464,7 @@ const Room: React.FC = () => {
         },
         body: JSON.stringify({
           queueItemId,
+          userId: USER_ID,
           voteStatus
         } satisfies QueueVoteRequest)
       });
@@ -627,7 +639,6 @@ const Room: React.FC = () => {
       <Header />
       <IonContent fullscreen className="ion-padding">
         <div className={`room-page-content ${isRoomOwner ? 'room-page-content-with-player' : ''}`}>
-        <div className='ion-padding'>You have {voteNb} votes remaining</div>
         <div className='ion-display-flex ion-justify-content-center'>
           <IonButton
             className='ion-padding'
@@ -723,7 +734,8 @@ const Room: React.FC = () => {
           {!isQueueLoading &&
             !queueError &&
             queueTracks.map((queueItem) => {
-              const score = queueItem.upvote - queueItem.downvote;
+              const upvoteColor = getVoteButtonColor(queueItem.userVote, 'upvote');
+              const downvoteColor = getVoteButtonColor(queueItem.userVote, 'downvote');
 
               return (
                 <IonItem key={queueItem.id}>
@@ -735,7 +747,7 @@ const Room: React.FC = () => {
                       </div>
                       <div className='queue-track-actions'>
                         <IonButton
-                          color='dark'
+                          color={upvoteColor}
                           fill='clear'
                           aria-label={`Vote ${queueItem.track.name} up`}
                           disabled={isVotingQueueItemId === queueItem.id}
@@ -745,7 +757,7 @@ const Room: React.FC = () => {
                           <div className='ion-padding-start'>{queueItem.upvote}</div>
                         </IonButton>
                         <IonButton
-                          color='dark'
+                          color={downvoteColor}
                           fill='clear'
                           aria-label={`Vote ${queueItem.track.name} down`}
                           disabled={isVotingQueueItemId === queueItem.id}
