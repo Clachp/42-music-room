@@ -27,6 +27,10 @@ Offline mode (bonus) -> service worker ?
 
 **Music Track Vote**
 
+0. POST /room
+
+    Creates a new room with the user as owner
+
 1. GET /rooms
 
     Returns the list of public rooms and the private room the user has been invited to

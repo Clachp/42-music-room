@@ -1,0 +1,50 @@
+.player-controller {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: -18px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 18px 20px 34px;
+    border-radius: 28px 28px 0 0;
+    background:
+        linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(10, 14, 22, 0.98));
+    box-shadow: 0 -14px 32px rgba(15, 23, 42, 0.28);
+}
+
+.player-controller-button {
+    --border-radius: 999px;
+    margin: 0;
+    min-width: 56px;
+    min-height: 56px;
+}
+
+.player-controller-button::part(native) {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+}
+
+.player-controller-button-secondary {
+    --background: rgba(255, 255, 255, 0.14);
+    --background-activated: rgba(255, 255, 255, 0.2);
+    --background-hover: rgba(255, 255, 255, 0.18);
+    --color: #f8fafc;
+}
+
+.player-controller-button-primary {
+    --background: #1db954;
+    --background-activated: #18a449;
+    --background-hover: #1ed760;
+    --color: #04130a;
+    min-width: 72px;
+    min-height: 72px;
+}
+
+.player-controller-button-primary::part(native) {
+    width: 72px;
+    height: 72px;
+}

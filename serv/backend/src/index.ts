@@ -1,22 +1,40 @@
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../prisma/generated/prisma/client.js";
+import { prisma } from "./lib/prisma.js";
+import { handleOauthRoutes } from "./routers/OauthRouter.js";
+import { handleRoomRoutes } from "./routers/RoomRouter.js";
 
-const connectionString = `${Bun.env.DATABASE_URL}`;
+const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 4000;
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
 
-const adapter = new PrismaPg({ connectionString });
-const prisma = new PrismaClient({ adapter });
-const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 3000;
+const jsonResponse = (data: unknown, init?: ResponseInit) =>
+  Response.json(data, {
+    ...init,
+    headers: {
+      ...corsHeaders,
+      ...(init?.headers ?? {})
+    }
+  });
 
 Bun.serve({
   port: PORT,
   async fetch(req) {
     const url = new URL(req.url);
 
-    if (req.method === "GET" && url.pathname === "/") {
-      return Response.json({ message: "Server is running 🚀" });
+    if (req.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders
+      });
     }
 
-    if (req.method === "GET" && url.pathname === "/prisma-test") {
+    if (req.method === "GET" && url.pathname === "/") {
+      return jsonResponse({ message: "Server is running 🚀" });
+    }
+
+    if (req.method === "GET" && url.pathname === "/test-prisma") {
       try {
         const user = await prisma.user.create({
           data: {
@@ -25,14 +43,29 @@ Bun.serve({
           }
         });
 
-        return Response.json({ success: true, user });
+        return jsonResponse({ success: true, user });
       } catch (error) {
         console.error(error);
-        return Response.json({ error: "Prisma test failed" }, { status: 500 });
+        return jsonResponse({ error: "Prisma test failed" }, { status: 500 });
       }
     }
 
-    return new Response("Not Found", { status: 404 });
+    const roomResponse = await handleRoomRoutes(req, url);
+
+    if (roomResponse) {
+      return roomResponse;
+    }
+
+    const oauthResponse = await handleOauthRoutes(req, url);
+
+    if (oauthResponse) {
+      return oauthResponse;
+    }
+
+    return new Response("Not Found", {
+      status: 404,
+      headers: corsHeaders
+    });
   }
 });
 

@@ -1,6 +1,128 @@
+.room-page-content {
+    padding-bottom: 16px;
+}
+
+.room-page-content-with-player {
+    padding-bottom: 124px;
+}
+
 .list-item {
     display: flex;
     width: 100%;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+}
+
+.queue-track-copy {
+    min-width: 0;
+}
+
+.queue-track-title {
+    font-weight: 600;
+    color: var(--ion-color-dark);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.queue-track-artist {
+    color: var(--ion-color-medium-shade);
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.queue-track-votes {
+    color: var(--ion-color-medium);
+    font-size: 0.82rem;
+    margin-top: 4px;
+}
+
+.queue-track-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.queue-state {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 72px;
+    text-align: center;
+}
+
+.currently-playing-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(29, 185, 84, 0.12), rgba(17, 24, 39, 0.06));
+}
+
+.currently-playing-artwork {
+    width: 72px;
+    height: 72px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.currently-playing-copy {
+    width: 100%;
+}
+
+.next-track-container {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.next-track-label {
+    font-weight: 700;
+}
+
+.currently-playing-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ion-color-dark);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.currently-playing-meta {
+    color: var(--ion-color-medium-shade);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.currently-playing-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--ion-color-success-shade);
+    font-weight: 600;
+    text-decoration: none;
+    width: 100%;
+    display: flex;
+    justify-content: end;
+}
+
+.currently-playing-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 72px;
+    margin: 0;
+    text-align: center;
+}
+
+.room-banner-message {
+    margin: 0 16px 16px;
+    text-align: center;
 }
