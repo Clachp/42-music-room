@@ -22,12 +22,12 @@ import {
   IonSegmentView,
   IonText,
   IonTitle,
-  IonToolbar
+  IonToolbar,
+  useIonRouter
 } from '@ionic/react';
 import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
-import { useHistory } from "react-router-dom";
 import Header from '../../shared/components/header/Header';
 import { OwnedRoomResponse, RoomSummary } from '../../shared/dto';
 
@@ -35,7 +35,7 @@ const API_BASE_URL = 'http://localhost:4000';
 const USER_ID = 1;
 
 const Home: React.FC = () => {
-  const history = useHistory();
+  const router = useIonRouter();
   const [ownedRoom, setOwnedRoom] = useState<RoomSummary | null>(null);
   const [availableRooms, setAvailableRooms] = useState<RoomSummary[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -61,7 +61,7 @@ const Home: React.FC = () => {
   }, [availableRooms, roomSearchTerm]);
 
   const goToRoom = (roomId: number) => {
-    history.push(`/room?id=${roomId}`);
+    router.push(`/room/${roomId}`, 'forward');
   };
 
   useEffect(() => {

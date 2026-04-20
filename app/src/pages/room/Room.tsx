@@ -13,8 +13,8 @@ import {
   IonText
 } from '@ionic/react';
 import { arrowDownOutline, arrowUpOutline, addOutline } from 'ionicons/icons';
-import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import './Room.css';
 import Header from '../../shared/components/header/Header';
 import {
@@ -119,7 +119,6 @@ const readStoredSpotifySession = () => {
 };
 
 const Room: React.FC = () => {
-  const location = useLocation();
   const [currentlyPlaying, setCurrentlyPlaying] = useState<SpotifyTrackItem | null>(null);
   const [currentTrackProgressMs, setCurrentTrackProgressMs] = useState(0);
   const [isCurrentTrackPlaying, setIsCurrentTrackPlaying] = useState(false);
@@ -139,7 +138,8 @@ const Room: React.FC = () => {
     null
   );
 
-  const roomId = Number(new URLSearchParams(location.search).get('id'));
+  const { roomId: roomIdParam } = useParams<{ roomId?: string }>();
+  const roomId = Number(roomIdParam);
   const spotifySession = readStoredSpotifySession();
   const lastSyncedPlaybackSignature = useRef('');
   const pendingPlaybackSignature = useRef('');
@@ -158,7 +158,7 @@ const Room: React.FC = () => {
     }
   };
 
-  const fetchRoomDetails = async () => {
+  const fetchRoomDetails = useCallback(async () => {
     if (!roomId) {
       setIsRoomOwner(false);
       setRoomDetailsError('Open a room from the room list to load its details.');
@@ -187,9 +187,9 @@ const Room: React.FC = () => {
     } finally {
       setIsRoomDetailsLoading(false);
     }
-  };
+  }, [roomId]);
 
-  const fetchRoomQueue = async () => {
+  const fetchRoomQueue = useCallback(async () => {
     if (!roomId) {
       setQueueTracks([]);
       setQueueError('Open a room from the room list to load its queue.');
@@ -216,9 +216,9 @@ const Room: React.FC = () => {
     } finally {
       setIsQueueLoading(false);
     }
-  };
+  }, [roomId]);
 
-  const fetchRoomPlayback = async () => {
+  const fetchRoomPlayback = useCallback(async () => {
     if (!roomId) {
       setRoomPlayback(null);
       return;
@@ -240,7 +240,7 @@ const Room: React.FC = () => {
         error instanceof Error ? error.message : 'Unable to load the room playback state.'
       );
     }
-  };
+  }, [roomId]);
 
   const fetchSpotifyPlayback = async () => {
     setIsTrackLoading(true);
@@ -308,12 +308,12 @@ const Room: React.FC = () => {
 
   useEffect(() => {
     void fetchRoomDetails();
-  }, [roomId]);
+  }, [fetchRoomDetails]);
 
   useEffect(() => {
     void fetchRoomQueue();
     void fetchRoomPlayback();
-  }, [roomId]);
+  }, [fetchRoomPlayback, fetchRoomQueue]);
 
   useEffect(() => {
     const syncBackendQueueToSpotify = async () => {
@@ -651,7 +651,7 @@ const Room: React.FC = () => {
 
   return (
     <IonPage>
-      <Header />
+      <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
         <div className={`room-page-content ${isRoomOwner ? 'room-page-content-with-player' : ''}`}>
         <div className='ion-display-flex ion-justify-content-center'>

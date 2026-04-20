@@ -1,7 +1,21 @@
-import { IonContent, IonHeader, IonButton, IonIcon, IonButtons, IonTitle, IonToolbar, IonPopover, IonList, IonItem, IonModal } from '@ionic/react';
+import {
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonItem,
+  IonList,
+  IonModal,
+  IonPopover,
+  IonTitle,
+  IonToolbar
+} from '@ionic/react';
 import { personCircleOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import SpotifyOauthSettings from '../oauth/SpotifyOauthSettings';
 import { SpotifySession } from '../../dto';
 import "./Header.css";
@@ -67,11 +81,23 @@ const persistSpotifySession = (session: SpotifySession) => {
   window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 };
 
-const Header: React.FC = () => {
+type HeaderProps = {
+  backHref?: string;
+  showBackButton?: boolean;
+  title?: string;
+};
+
+const Header: React.FC<HeaderProps> = ({
+  backHref = '/home',
+  showBackButton = false,
+  title = 'Music Room'
+}) => {
   const history = useHistory();
   const location = useLocation();
 
   const [isUserSettingsModalOpen, setIsUserSettingsModalOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [userMenuEvent, setUserMenuEvent] = useState<Event | undefined>(undefined);
   const [spotifySession, setSpotifySession] = useState<SpotifySession | null>(() => readStoredSpotifySession());
   const [authError, setAuthError] = useState('');
 
@@ -154,6 +180,7 @@ const Header: React.FC = () => {
   };
 
   const openUserSettingsModal = () => {
+    setIsUserMenuOpen(false);
     setIsUserSettingsModalOpen(true);
     syncModalQueryParam(true);
   };
@@ -164,60 +191,84 @@ const Header: React.FC = () => {
   };
 
   const handleDisconnectSpotify = () => {
+    setIsUserMenuOpen(false);
     clearStoredSpotifySession();
     setSpotifySession(null);
     setAuthError('');
   };
+
+  const openUserMenu = (event: ReactMouseEvent<HTMLIonButtonElement>) => {
+    setUserMenuEvent(event.nativeEvent);
+    setIsUserMenuOpen(true);
+  };
+
+  const closeUserMenu = (event?: CustomEvent<any>) => {
+    if (!event || event.detail.role !== 'backdrop') {
+      setUserMenuEvent(undefined);
+    }
+
+    setIsUserMenuOpen(false);
+  };
     
   return (
-    <div>
+    <>
+      <IonHeader>
+        <IonToolbar>
+          {showBackButton && (
+            <IonButtons slot="start">
+              <IonBackButton defaultHref={backHref} />
+            </IonButtons>
+          )}
+          <IonTitle>{title}</IonTitle>
+          <IonButtons slot='end'>
+            <IonButton onClick={openUserMenu}>
+              <IonIcon size='large' icon={personCircleOutline} />
+            </IonButton>
+            <IonPopover
+              event={userMenuEvent}
+              isOpen={isUserMenuOpen}
+              onDidDismiss={closeUserMenu}
+              dismissOnSelect={true}
+            >
+              <IonContent>
+                <IonList>
+                  <IonItem button={true} onClick={openUserSettingsModal}>
+                    User Settings
+                  </IonItem>
+                  <IonItem button={true} onClick={handleDisconnectSpotify}>
+                    Disconnect
+                  </IonItem>
+                </IonList>
+              </IonContent>
+            </IonPopover>
+          </IonButtons>
+        </IonToolbar>
+      </IonHeader>
+      <IonModal
+        isOpen={isUserSettingsModalOpen}
+        onDidDismiss={closeUserSettingsModal}
+        initialBreakpoint={0.5}
+        breakpoints={[0.5, 0.75, 1]}
+      >
         <IonHeader>
-            <IonToolbar>
-                <IonTitle slot='start'>Music Room</IonTitle>
-                <IonButtons slot='end'>
-                <IonButton id="popover-button">
-                    <IonIcon size='large' icon={personCircleOutline} />
-                </IonButton>
-                <IonPopover trigger="popover-button" dismissOnSelect={true}>
-                    <IonContent>
-                    <IonList>
-                        <IonItem button={true} onClick={openUserSettingsModal}>
-                        User Settings
-                        </IonItem>
-                        <IonItem button={true}>
-                        Disconnect
-                        </IonItem>
-                    </IonList>
-                    </IonContent>
-                </IonPopover>
-                </IonButtons>
-            </IonToolbar>
+          <IonToolbar>
+            <IonTitle>User Settings</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={closeUserSettingsModal}>Close</IonButton>
+            </IonButtons>
+          </IonToolbar>
         </IonHeader>
-        <IonModal
-            isOpen={isUserSettingsModalOpen}
-            onDidDismiss={closeUserSettingsModal}
-            initialBreakpoint={0.5} 
-            breakpoints={[0.5, 0.75, 1]}
-        >
-            <IonHeader>
-                <IonToolbar>
-                <IonTitle>User Settings</IonTitle>
-                <IonButtons slot="end">
-                    <IonButton onClick={closeUserSettingsModal}>Close</IonButton>
-                </IonButtons>
-                </IonToolbar>
-            </IonHeader>
-            <IonContent>
-                <div className="user-settings-container">
-                    <SpotifyOauthSettings
-                      authError={authError}
-                      onDisconnect={handleDisconnectSpotify}
-                      session={spotifySession}
-                    />
-                </div>
-            </IonContent>
-        </IonModal>
-    </div>
+        <IonContent>
+          <div className="user-settings-container">
+            <SpotifyOauthSettings
+              authError={authError}
+              onDisconnect={handleDisconnectSpotify}
+              session={spotifySession}
+            />
+          </div>
+        </IonContent>
+      </IonModal>
+    </>
   );
 };
 
