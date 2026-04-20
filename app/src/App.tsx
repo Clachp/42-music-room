@@ -43,8 +43,11 @@ const App: React.FC = () => (
         <Route exact path="/home">
           <Home />
         </Route>
-        <Route exact path="/room">
+        <Route exact path="/room/:roomId">
           <Room />
+        </Route>
+        <Route exact path="/">
+          <Redirect to="/home" />
         </Route>
       </IonRouterOutlet>
     </IonReactRouter>

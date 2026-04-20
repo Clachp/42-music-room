@@ -1,9 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client"
   output   = "./generated/prisma"
@@ -13,9 +7,76 @@ datasource db {
   provider = "postgresql"
 }
 
+model Track {
+  id     Int    @id @default(autoincrement())
+  name   String
+  artist String
+  album  String
+  path   String
+
+  queueItems QueueItem[]
+}
+
+model Room {
+  id   Int    @id @default(autoincrement())
+  name String
+
+  isPublic Boolean @default(true)
+
+
+  ownerId Int  @unique
+  owner   User @relation(fields: [ownerId], references: [id])
+
+  invitedUsers User[] @relation("RoomInvitedUsers")
+
+  queue QueueItem[]
+  votes Vote[]
+}
+
+model QueueItem {
+  id        Int   @id @default(autoincrement())
+  upvote    Int
+  downvote  Int
+
+  position  Float
+
+  trackId Int
+  track   Track @relation(fields: [trackId], references: [id])
+
+  roomId Int
+  room   Room @relation(fields: [roomId], references: [id])
+
+  votes Vote[]
+}
+
+enum VoteType {
+  upvote
+  downvote
+}
+
+model Vote {
+  id         Int      @id @default(autoincrement())
+  voteStatus VoteType
+  createdAt  DateTime @default(now())
+
+  queueItemId Int
+  queueItem   QueueItem @relation(fields: [queueItemId], references: [id])
+
+  roomId Int
+  room   Room @relation(fields: [roomId], references: [id])
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+}
+
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
   name      String?
   createdAt DateTime @default(now())
+
+  ownedRoom Room?
+
+  invitedRooms Room[] @relation("RoomInvitedUsers")
+  votes        Vote[]
 }

@@ -1,0 +1,6 @@
+.user-settings-container {
+    width: min(720px, 100%);
+    margin: 0 auto;
+    margin: 12px;
+    padding: 12px;
+}
