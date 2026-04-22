@@ -15,7 +15,7 @@ const jsonResponse = (data: unknown, init?: ResponseInit) =>
     }
   });
 
-export class OauthController {
+export class OauthHandler {
   static getSpotifyConfiguration() {
     try {
       return jsonResponse(OauthService.getSpotifyPublicConfiguration());

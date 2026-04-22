@@ -1,0 +1,31 @@
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1em
+}
+
+.auth-page ion-header,
+.auth-page .auth-form,
+.auth-page p.auth-switch {
+  width: 100%;
+  max-width: 400px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.auth-form ion-input,
+.auth-form ion-button,
+.auth-form div {
+  width: 100%;
+}
+
+p.auth-switch {
+  display: flex;
+  align-items: center;
+}

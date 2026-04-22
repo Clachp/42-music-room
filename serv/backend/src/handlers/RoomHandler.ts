@@ -15,7 +15,7 @@ const jsonResponse = (data: unknown, init?: ResponseInit) =>
     }
   });
 
-export class RouteController {
+export class RoomHandler {
   static async createRoom(req: Request) {
     try {
       const body = await req.json();

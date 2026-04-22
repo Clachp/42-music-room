@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import '@ionic/react/css/core.css'
 import App from './App';
 
 const container = document.getElementById('root');
