@@ -16,17 +16,18 @@ const jsonResponse = (data: unknown, init?: ResponseInit) =>
   });
 
 export class OauthHandler {
-  static getSpotifyConfiguration() {
+  static getSpotifyConfiguration = async (_request: Request, _params: Record<string, string>) => {
     try {
       return jsonResponse(OauthService.getSpotifyPublicConfiguration());
     } catch (error) {
       console.error(error);
       return jsonResponse({ error: "Failed to load Spotify OAuth configuration" }, { status: 500 });
     }
-  }
+  };
 
-  static startSpotifyOauth(url: URL) {
+  static startSpotifyOauth = async (request: Request, _params: Record<string, string>) => {
     try {
+      const url = new URL(request.url);
       const redirectTo = url.searchParams.get("redirectTo") ?? undefined;
       const authorizationUrl = OauthService.buildSpotifyAuthorizationUrl(redirectTo);
 
@@ -35,9 +36,10 @@ export class OauthHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to start Spotify OAuth flow" }, { status: 500 });
     }
-  }
+  };
 
-  static async handleSpotifyCallback(url: URL) {
+  static handleSpotifyCallback = async (request: Request, _params: Record<string, string>) => {
+    const url = new URL(request.url);
     const { redirectTo } = OauthService.decodeState(url.searchParams.get("state"));
     const error = url.searchParams.get("error");
     const code = url.searchParams.get("code");
@@ -71,5 +73,5 @@ export class OauthHandler {
         302
       );
     }
-  }
+  };
 }

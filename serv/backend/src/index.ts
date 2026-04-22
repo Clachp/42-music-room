@@ -1,5 +1,7 @@
 import '@routes/UserRouter';
 import '@routes/AuthRouter'; // enregistre les routes sur le router (side-effect)
+import '@routes/RoomRouter';
+import '@routes/OauthRouter';
 import { middlewareChain } from '@middlewares/middleware.chain';
 import { router } from '@routes/router';
 import { createCorsMiddleware } from '@middlewares/cors';

@@ -16,9 +16,9 @@ const jsonResponse = (data: unknown, init?: ResponseInit) =>
   });
 
 export class RoomHandler {
-  static async createRoom(req: Request) {
+  static createRoom = async (req: Request, _params: Record<string, string>) => {
     try {
-      const body = await req.json();
+      const body = await req.json() as Record<string, unknown>;
       const name = typeof body.name === "string" ? body.name : "";
       const ownerId = Number(body.ownerId);
       const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
@@ -33,10 +33,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to create room" }, { status: 500 });
     }
-  }
+  };
 
-  static async getRooms(url: URL) {
+  static getRooms = async (req: Request, _params: Record<string, string>) => {
     try {
+      const url = new URL(req.url);
       const userId = Number(url.searchParams.get("userId"));
 
       if (!userId) {
@@ -49,10 +50,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to fetch rooms" }, { status: 500 });
     }
-  }
+  };
 
-  static async getRoom(url: URL) {
+  static getRoom = async (req: Request, _params: Record<string, string>) => {
     try {
+      const url = new URL(req.url);
       const userId = Number(url.searchParams.get("userId"));
       const rawRoomId = url.searchParams.get("roomId");
       const roomId = rawRoomId ? Number(rawRoomId) : undefined;
@@ -72,14 +74,14 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to fetch room" }, { status: 500 });
     }
-  }
+  };
 
-  static async addTrackToQueue(req: Request) {
+  static addTrackToQueue = async (req: Request, _params: Record<string, string>) => {
     try {
-      const body = await req.json();
+      const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
       const userId = Number(body.userId);
-      const track = body.track;
+      const track = body.track as Record<string, unknown> | undefined;
 
       if (
         !roomId ||
@@ -109,10 +111,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to add track to queue" }, { status: 500 });
     }
-  }
+  };
 
-  static async getQueue(url: URL) {
+  static getQueue = async (req: Request, _params: Record<string, string>) => {
     try {
+      const url = new URL(req.url);
       const roomId = Number(url.searchParams.get("roomId"));
       const userId = Number(url.searchParams.get("userId"));
 
@@ -131,10 +134,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to fetch queue" }, { status: 500 });
     }
-  }
+  };
 
-  static async getRoomPlayback(url: URL) {
+  static getRoomPlayback = async (req: Request, _params: Record<string, string>) => {
     try {
+      const url = new URL(req.url);
       const roomId = Number(url.searchParams.get("roomId"));
       const userId = Number(url.searchParams.get("userId"));
 
@@ -156,11 +160,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to fetch room playback" }, { status: 500 });
     }
-  }
+  };
 
-  static async startRoomPlayback(req: Request) {
+  static startRoomPlayback = async (req: Request, _params: Record<string, string>) => {
     try {
-      const body = await req.json();
+      const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
       const userId = Number(body.userId);
 
@@ -182,11 +186,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to start room playback" }, { status: 500 });
     }
-  }
+  };
 
-  static async playNextRoomTrack(req: Request) {
+  static playNextRoomTrack = async (req: Request, _params: Record<string, string>) => {
     try {
-      const body = await req.json();
+      const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
       const userId = Number(body.userId);
 
@@ -208,11 +212,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to advance room playback" }, { status: 500 });
     }
-  }
+  };
 
-  static async voteOnQueueItem(req: Request) {
+  static voteOnQueueItem = async (req: Request, _params: Record<string, string>) => {
     try {
-      const body = await req.json();
+      const body = await req.json() as Record<string, unknown>;
       const queueItemId = Number(body.queueItemId);
       const userId = Number(body.userId);
       const voteStatus = body.voteStatus;
@@ -236,11 +240,11 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to vote on queue item" }, { status: 500 });
     }
-  }
+  };
 
-  static async removeQueueItem(req: Request) {
+  static removeQueueItem = async (req: Request, _params: Record<string, string>) => {
     try {
-      const body = await req.json();
+      const body = await req.json() as Record<string, unknown>;
       const queueItemId = Number(body.queueItemId);
       const userId = Number(body.userId);
 
@@ -262,5 +266,5 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse({ error: "Failed to remove queue item" }, { status: 500 });
     }
-  }
+  };
 }
