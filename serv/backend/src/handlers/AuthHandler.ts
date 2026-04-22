@@ -7,8 +7,11 @@ import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { UserService } from '@services/UserService';
 import { json } from '@lib/response';
 import { handleError } from '@lib/errors';
+import { AuthService } from '@services/AuthService';
+import { getUser } from '@middlewares/auth.middleware';
 
 const userService = new UserService();
+const authService = new AuthService();
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;           // 15 minutes (seconds)
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
@@ -22,6 +25,15 @@ function getCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
+function setHeader(accessToken: string, refreshToken: string): Headers {
+  const headers =  new Headers({ 'Content-Type': 'application/json' });
+  
+  headers.append('Set-Cookie', `accessToken=${accessToken}; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_TOKEN_MAX_AGE}; Path=/`);
+  headers.append('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; SameSite=Strict; Max-Age=${REFRESH_TOKEN_MAX_AGE}; Path=/`);
+
+  return headers;
+}
+
 export class AuthHandler {
 
   static login = withBody(
@@ -32,35 +44,18 @@ export class AuthHandler {
         if (!user) throw new NotFoundError('User');
 
         const valid = await Bun.password.verify(body.password, user.passwordHash);
-        if (!valid) throw new AuthenticationError('Invalid credentials');
+        if (!valid) 
+          throw new AuthenticationError('Invalid credentials');
 
-        const accessToken = jwt.sign(
-          { userId: user.id },
-          authConfig.secret,
-          { expiresIn: ACCESS_TOKEN_MAX_AGE }
-        );
-        const refreshToken = jwt.sign(
-          { userId: user.id },
-          authConfig.refresh_secret,
-          { expiresIn: REFRESH_TOKEN_MAX_AGE }
-        );
-
-        await prisma.refreshToken.create({
-          data: {
-            token: refreshToken,
-            userId: user.id,
-            expiresAt: new Date(Date.now() + REFRESH_TOKEN_MAX_AGE * 1000),
-          },
-        });
-
-        const headers = new Headers({ 'Content-Type': 'application/json' });
-        headers.append('Set-Cookie', `accessToken=${accessToken}; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_TOKEN_MAX_AGE}; Path=/`);
-        headers.append('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; SameSite=Strict; Max-Age=${REFRESH_TOKEN_MAX_AGE}; Path=/`);
+        const accessToken = authService.createAccessToken(user.id);
+        const refreshToken = await authService.createRefreshToken(user.id);
+        const headers = setHeader(accessToken, refreshToken);
 
         return new Response(
           JSON.stringify({ id: user.id, email: user.email, name: user.name }),
           { status: 200, headers }
         );
+
       } catch (err) {
         return handleError(err);
       }
@@ -79,12 +74,35 @@ export class AuthHandler {
           name: body.username,
           password: body.password,
         });
-        return json(user, 201);
+
+        const accessToken = authService.createAccessToken(user.id);
+        const refreshToken = await authService.createRefreshToken(user.id);
+        const headers = setHeader(accessToken, refreshToken);
+
+
+        return new Response(
+          JSON.stringify({ id: user.id, email: user.email, name: user.name }),
+          { status: 201, headers }
+        );
       } catch (err) {
         return handleError(err);
       }
     }
   );
+
+  static me = async (req: Request, _params: Record<string, string>): Promise<Response> => {
+    try {
+      const authUser = getUser(req);
+      if (!authUser) throw new AuthenticationError('Unauthorized');
+
+      const user = await userService.getUser(authUser.id);
+      if (!user) throw new NotFoundError('User');
+
+      return json(user);
+    } catch (err) {
+      return handleError(err);
+    }
+  };
 
   static logout = async (req: Request, _params: Record<string, string>): Promise<Response> => {
     try {

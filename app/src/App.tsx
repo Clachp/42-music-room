@@ -1,5 +1,4 @@
 import { Route } from 'react-router-dom';
-import { useState } from 'react';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import Home from './pages/home/Home';
@@ -35,47 +34,28 @@ import '@ionic/react/css/palettes/dark.system.css';
 
 /* Theme variables */
 import './theme/variables.css';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 setupIonicReact();
 
-function useToken() {
-  const getToken = () => {
-    const tokenString = sessionStorage.getItem('token');
-    if (!tokenString) {
-      return null;
-    }
-    const userToken = JSON.parse(tokenString);
-    return userToken?.token;
-  };
 
-  const [token, setToken] = useState(getToken());
+function AppContent() {
+ const { user, setUser, loading } = useAuth();
+  if (loading) return null;
 
-  const saveToken = (userToken: any) => {
-    sessionStorage.setItem('token', JSON.stringify(userToken));
-    setToken(userToken.token);
-  };
-
-  return {
-    setToken: saveToken,
-    token
-  }
-}
-
-const App: React.FC = () => {
-  const { token, setToken } = useToken();;
   return (
     <IonApp>
-      {!token ? <Login initialMode="login" setToken={setToken} /> :
+      {!user ? <Login initialMode="login" setUser={setUser} /> :
         <IonReactRouter>
           <IonRouterOutlet>
             <Route exact path="/home">
               <Home />
             </Route>
             <Route exact path="/login">
-              <Login initialMode="login" setToken={setToken}/>
+              <Login initialMode="login" setUser={setUser} />
             </Route>
             <Route exact path="/signup">
-              <Login initialMode="signup" setToken={setToken} />
+              <Login initialMode="signup" setUser={setUser} />
             </Route>
             <Route exact path="/room/:roomId">
               <Room />
@@ -86,5 +66,11 @@ const App: React.FC = () => {
     </IonApp>
   )
 };
+
+const App: React.FC = () => (
+  <AuthProvider>
+    <AppContent />
+  </AuthProvider>
+);
 
 export default App;

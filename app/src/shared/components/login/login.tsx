@@ -13,6 +13,7 @@ import * as yup from "yup"
 import "./Auth.css"
 import { loginUser, signupUser } from '../../../services/Authentication.service';
 
+
 type FieldName = 'email' | 'password' | 'password_confirmation' | 'username';
 const LOGIN_STEPS:  FieldName[] = ['email', 'password'];
 const SIGNUP_STEPS: FieldName[] = ['email', 'password', 'password_confirmation', 'username'];
@@ -45,9 +46,12 @@ const signupSchema = yup.object({
 type LoginData = yup.InferType<typeof loginSchema>;
 type SignupData = yup.InferType<typeof signupSchema>;
 
-export default function Login({ initialMode = "login", setToken }: {
+type User = { id: string; email: string; name: string | null };
+
+export default function Login({ initialMode = "login", setUser }: {
   initialMode?: "login" | "signup";
-  setToken: (token: string) => void;
+  setUser: (user: User) => void;
+  
 }) {
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [step, setStep] = useState(0);
@@ -82,11 +86,11 @@ export default function Login({ initialMode = "login", setToken }: {
 
   const onSubmit = async (data: LoginData | SignupData) => {
     if (isLogin) {
-      const token = await loginUser(data as LoginData);
-      setToken(token);
+      const user = await loginUser(data as LoginData);
+      setUser(user);
     } else {
-      const token = await signupUser(data as SignupData);
-      setToken(token);
+      const user= await signupUser(data as SignupData);
+      setUser(user);
     }
   };
 

@@ -11,7 +11,7 @@ const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 3000;
 
 middlewareChain.use(
   createCorsMiddleware({
-    origins: ["http://localhost:5173", "https://example.com"],
+    origins: [Bun.env.APP_URL || "http://localhost:5173", "https://example.com"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     headers: ["Content-Type", "Authorization"],
   })

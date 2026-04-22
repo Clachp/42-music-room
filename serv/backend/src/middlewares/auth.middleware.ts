@@ -5,8 +5,6 @@ import authConfig from '@lib/auth.config';
 
 interface AuthUser {
   id: string;
-  email: string;
-  role: string;
 }
 
 const requestUserMap = new WeakMap<Request, AuthUser>();
@@ -19,19 +17,28 @@ export function withAuth(handler: RouteHandler): RouteHandler {
   return (request, params) => authMiddleware(request, async () => handler(request, params));
 }
 
+function getCookieValue(request: Request, name: string): string | undefined {
+  const header = request.headers.get('Cookie') ?? '';
+  for (const part of header.split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key?.trim() === name) return rest.join('=').trim();
+  }
+  return undefined;
+}
+
 export const authMiddleware: MiddlewareHandler = async (request, next): Promise<Response> => {
-  const authHeader = request.headers.get("Authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  const token = getCookieValue(request, 'accessToken');
+
+  if (!token) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  const token = authHeader.substring(7);
-
   try {
-    jwt.verify(token, authConfig.secret) as JwtPayload;
+    const payload = jwt.verify(token, authConfig.secret) as JwtPayload;
+    requestUserMap.set(request, { id: payload['userId'] });
     return await next();
   } catch {
     return new Response(JSON.stringify({ error: "Invalid token" }), {

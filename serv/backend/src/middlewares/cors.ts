@@ -19,7 +19,8 @@ export function createCorsMiddleware(options: CorsOptions): MiddlewareHandler {
             : options.origins[0],
           "Access-Control-Allow-Methods": options.methods.join(", "),
           "Access-Control-Allow-Headers": options.headers.join(", "),
-          "Access-Control-Max-Age": "86400",
+          "Access-Control-Allow-Credentials": "true",
+          "Access-Control-Max-Age": "86400"
         },
       });
     }
@@ -32,6 +33,7 @@ export function createCorsMiddleware(options: CorsOptions): MiddlewareHandler {
       "Access-Control-Allow-Origin",
       options.origins.includes(origin || "") ? origin! : options.origins[0]
     );
+    newHeaders.set("Access-Control-Allow-Credentials", "true");
 
     return new Response(response.body, {
       status: response.status,

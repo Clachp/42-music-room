@@ -19,6 +19,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import SpotifyOauthSettings from '../oauth/SpotifyOauthSettings';
 import { SpotifySession } from '../../dto';
 import "./Header.css";
+import { useAuth } from '../../../context/AuthContext';
 
 const SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const USER_SETTINGS_MODAL = 'user-settings';
@@ -209,7 +210,15 @@ const Header: React.FC<HeaderProps> = ({
 
     setIsUserMenuOpen(false);
   };
-    
+
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+    setIsUserMenuOpen(false);
+    handleDisconnectSpotify();
+    await logout();
+  };
+      
   return (
     <>
       <IonHeader>
@@ -235,7 +244,7 @@ const Header: React.FC<HeaderProps> = ({
                   <IonItem button={true} onClick={openUserSettingsModal}>
                     User Settings
                   </IonItem>
-                  <IonItem button={true} onClick={handleDisconnectSpotify}>
+                  <IonItem button={true} onClick={handleLogout}>
                     Disconnect
                   </IonItem>
                 </IonList>
