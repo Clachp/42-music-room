@@ -59,7 +59,7 @@ export default function Login({ initialMode = "login", setUser }: {
 
   const isLogin = mode === "login";
   const steps = isLogin ? LOGIN_STEPS : SIGNUP_STEPS;
-  const isValid = step >= steps.length;
+  const isValid = step >= steps.length -1;
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
