@@ -36,7 +36,7 @@ type SongSearchProps = {
   isOpen: boolean;
   roomId: number;
   session: SpotifySession | null;
-  userId: number;
+  userId: string;
   onClose: () => void;
   onTrackQueued?: () => void;
 };

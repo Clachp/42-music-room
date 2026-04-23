@@ -12,7 +12,7 @@ export type RoomSummary = {
 };
 
 export type OwnedRoomResponse = {
-  ownerId: number | null;
+  ownerId: string | null;
   roomId: number | null;
   name: string | null;
   queue: RoomQueueItem[];
@@ -95,18 +95,18 @@ export type QueueTrackRequest = {
     name: string;
     path: string;
   };
-  userId: number;
+  userId: string;
 };
 
 export type QueueVoteRequest = {
   queueItemId: number;
-  userId: number;
+  userId: string;
   voteStatus: QueueVoteStatus;
 };
 
 export type QueueRemoveRequest = {
   queueItemId: number;
-  userId: number;
+  userId: string;
 };
 
 export type RoomPlaybackTrack = {

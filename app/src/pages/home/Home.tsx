@@ -32,7 +32,7 @@ import Header from '@components/header/Header';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
 
 const API_BASE_URL = 'http://localhost:4000';
-const USER_ID = 1;
+const USER_ID = "2093e622-2789-4832-8611-65cf4850d26e";
 
 const Home: React.FC = () => {
   const router = useIonRouter();

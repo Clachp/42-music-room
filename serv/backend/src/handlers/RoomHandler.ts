@@ -20,7 +20,7 @@ export class RoomHandler {
     try {
       const body = await req.json() as Record<string, unknown>;
       const name = typeof body.name === "string" ? body.name : "";
-      const ownerId = Number(body.ownerId);
+      const ownerId = String(body.ownerId);
       const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
 
       if (!name || !ownerId) {
@@ -38,7 +38,7 @@ export class RoomHandler {
   static getRooms = async (req: Request, _params: Record<string, string>) => {
     try {
       const url = new URL(req.url);
-      const userId = Number(url.searchParams.get("userId"));
+      const userId = url.searchParams.get("userId");
 
       if (!userId) {
         return jsonResponse({ error: "Missing userId" }, { status: 400 });
@@ -55,7 +55,7 @@ export class RoomHandler {
   static getRoom = async (req: Request, _params: Record<string, string>) => {
     try {
       const url = new URL(req.url);
-      const userId = Number(url.searchParams.get("userId"));
+      const userId = url.searchParams.get("userId");
       const rawRoomId = url.searchParams.get("roomId");
       const roomId = rawRoomId ? Number(rawRoomId) : undefined;
 
@@ -80,7 +80,7 @@ export class RoomHandler {
     try {
       const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
-      const userId = Number(body.userId);
+      const userId = String(body.userId);
       const track = body.track as Record<string, unknown> | undefined;
 
       if (
@@ -116,8 +116,8 @@ export class RoomHandler {
   static getQueue = async (req: Request, _params: Record<string, string>) => {
     try {
       const url = new URL(req.url);
-      const roomId = Number(url.searchParams.get("roomId"));
-      const userId = Number(url.searchParams.get("userId"));
+      const roomId = url.searchParams.get("roomId");
+      const userId = url.searchParams.get("userId");
 
       if (!roomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
@@ -140,7 +140,7 @@ export class RoomHandler {
     try {
       const url = new URL(req.url);
       const roomId = Number(url.searchParams.get("roomId"));
-      const userId = Number(url.searchParams.get("userId"));
+      const userId = url.searchParams.get("userId");
 
       if (!roomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
@@ -166,7 +166,7 @@ export class RoomHandler {
     try {
       const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
-      const userId = Number(body.userId);
+      const userId = String(body.userId);
 
       if (!roomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
@@ -192,7 +192,7 @@ export class RoomHandler {
     try {
       const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
-      const userId = Number(body.userId);
+      const userId = String(body.userId);
 
       if (!roomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
@@ -218,7 +218,7 @@ export class RoomHandler {
     try {
       const body = await req.json() as Record<string, unknown>;
       const queueItemId = Number(body.queueItemId);
-      const userId = Number(body.userId);
+      const userId = String(body.userId);
       const voteStatus = body.voteStatus;
 
       if (!queueItemId || !userId || (voteStatus !== "upvote" && voteStatus !== "downvote")) {
@@ -246,7 +246,7 @@ export class RoomHandler {
     try {
       const body = await req.json() as Record<string, unknown>;
       const queueItemId = Number(body.queueItemId);
-      const userId = Number(body.userId);
+      const userId = String(body.userId);
 
       if (!queueItemId || !userId) {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
