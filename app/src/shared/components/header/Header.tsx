@@ -101,6 +101,7 @@ const Header: React.FC<HeaderProps> = ({
   const [userMenuEvent, setUserMenuEvent] = useState<Event | undefined>(undefined);
   const [spotifySession, setSpotifySession] = useState<SpotifySession | null>(() => readStoredSpotifySession());
   const [authError, setAuthError] = useState('');
+  const { user } = useAuth();
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -218,7 +219,7 @@ const Header: React.FC<HeaderProps> = ({
     handleDisconnectSpotify();
     await logout();
   };
-      
+
   return (
     <>
       <IonHeader>
@@ -229,6 +230,7 @@ const Header: React.FC<HeaderProps> = ({
             </IonButtons>
           )}
           <IonTitle>{title}</IonTitle>
+          {user && (<div slot="primary"><p>Hello {user.name}</p></div>)}
           <IonButtons slot='end'>
             <IonButton onClick={openUserMenu}>
               <IonIcon size='large' icon={personCircleOutline} />

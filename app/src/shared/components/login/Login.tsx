@@ -1,7 +1,6 @@
 import {
   IonContent,
   IonButton,
-  IonHeader,
   IonPage,
   IonInput,
 } from '@ionic/react';
@@ -15,7 +14,7 @@ import { loginUser, signupUser } from '@services/Authentication.service';
 
 
 type FieldName = 'email' | 'password' | 'password_confirmation' | 'username';
-const LOGIN_STEPS:  FieldName[] = ['email', 'password'];
+const LOGIN_STEPS: FieldName[] = ['email', 'password'];
 const SIGNUP_STEPS: FieldName[] = ['email', 'password', 'password_confirmation', 'username'];
 
 const loginSchema = yup.object({
@@ -51,15 +50,16 @@ type User = { id: string; email: string; name: string | null };
 export default function Login({ initialMode = "login", setUser }: {
   initialMode?: "login" | "signup";
   setUser: (user: User) => void;
-  
+
 }) {
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [step, setStep] = useState(0);
   const [isTouched, setIsTouched] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const isLogin = mode === "login";
   const steps = isLogin ? LOGIN_STEPS : SIGNUP_STEPS;
-  const isValid = step >= steps.length -1;
+  const isValid = step >= steps.length - 1;
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -85,12 +85,20 @@ export default function Login({ initialMode = "login", setUser }: {
   };
 
   const onSubmit = async (data: LoginData | SignupData) => {
-    if (isLogin) {
-      const user = await loginUser(data as LoginData);
-      setUser(user);
-    } else {
-      const user= await signupUser(data as SignupData);
-      setUser(user);
+    setAuthError(null);
+    try {
+      const res = isLogin
+        ? await loginUser(data as LoginData)
+        : await signupUser(data as SignupData);
+
+      if (res.error) {
+        setAuthError(res.error);
+        return;
+      }
+
+      setUser(res);
+    } catch {
+      setAuthError('Une erreur est survenue, réessaie.');
     }
   };
 
@@ -98,141 +106,142 @@ export default function Login({ initialMode = "login", setUser }: {
     <IonPage>
       <IonContent fullscreen>
         <div className="ion-padding auth-page">
+          <div className="auth-card">
 
-          <IonHeader>
-            <h1>
-              {isLogin ? "Welcome back !" : "Subscribe to Music-Room !"}
-            </h1>
-          </IonHeader>
+            <h1>{isLogin ? "Welcome back" : "Subscribe to Music-Room"}</h1>
+  
+            <form
+              className="auth-form"
+              onSubmit={handleSubmit(onSubmit)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !isValid) { e.preventDefault(); handleNext(); } }}
+            >
 
-          <form
-            className="auth-form"
-            onSubmit={handleSubmit(onSubmit)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !isValid) { e.preventDefault(); handleNext(); } }}
-          >
-
-            <Controller
-              control={control}
-              name="email"
-              render={({ field }) => (
-                <div>
-                <p>email address</p>
-                <IonInput
-                  type="email"
-                  fill="outline"
-                  clearInput={true}
-                  class="custom"
-                  className={`${step > 0 && 'ion-valid'} ${step === 0 && isTouched && 'ion-invalid ion-touched'}`}
-                  labelPlacement="stacked"
-                  placeholder="name@domain.com"
-                  enterkeyhint="next"
-                  value={field.value}
-                  errorText={errors.email?.message}
-                  onIonInput={(e) => field.onChange(e.detail.value)}
-                  onIonBlur={() => setIsTouched(true)}
-                  />
-                  </div>
-              )}
-            />
-
-            {step >= 1 &&
               <Controller
                 control={control}
-                name="password"
+                name="email"
                 render={({ field }) => (
                   <div>
-                    <p>password</p>
+                    <p>email address</p>
                     <IonInput
-                      type="password"
-                      autocomplete="current-password"
+                      type="email"
                       fill="outline"
                       clearInput={true}
                       class="custom"
-                      className={`${step > 1 && 'ion-valid'} ${step === 1 && isTouched && 'ion-invalid ion-touched'}`}
+                      className={`${step > 0 && 'ion-valid'} ${step === 0 && isTouched && 'ion-invalid ion-touched'}`}
                       labelPlacement="stacked"
-                      placeholder="xxxxxxxxxxx"
+                      placeholder="name@domain.com"
                       enterkeyhint="next"
                       value={field.value}
-                      errorText={errors.password?.message}
+                      errorText={errors.email?.message}
                       onIonInput={(e) => field.onChange(e.detail.value)}
-                      onIonBlur={field.onBlur}
+                      onIonBlur={() => setIsTouched(true)}
                     />
                   </div>
                 )}
-              />}
+              />
 
-            {(mode === "signup" && step >= 2) &&
-              <Controller
-                control={control}
-                name="password_confirmation"
-                render={({ field }) => (
-                  <div>
-                    <p>confirm your password</p>
-                    <IonInput
-                      type="password"
-                      autocomplete="new-password"
-                      fill="outline"
-                      clearInput={true}
-                      class="custom"
-                      className={`${step > 2 && 'ion-valid'} ${step === 2 && isTouched && 'ion-invalid ion-touched'}`}
-                      labelPlacement="stacked"
-                      placeholder="xxxxxxxxxxx"
-                      enterkeyhint="next"
-                      value={field.value}
-                      errorText={errors.password_confirmation?.message}
-                      onIonInput={(e) => field.onChange(e.detail.value)}
-                      onIonBlur={field.onBlur}
-                    />
-                  </div>
-                )}
-              />}
+              {step >= 1 &&
+                <Controller
+                  control={control}
+                  name="password"
+                  render={({ field }) => (
+                    <div>
+                      <p>password</p>
+                      <IonInput
+                        type="password"
+                        autocomplete="current-password"
+                        fill="outline"
+                        clearInput={true}
+                        class="custom"
+                        className={`${step > 1 && 'ion-valid'} ${step === 1 && isTouched && 'ion-invalid ion-touched'}`}
+                        labelPlacement="stacked"
+                        placeholder="xxxxxxxxxxx"
+                        enterkeyhint="next"
+                        value={field.value}
+                        errorText={errors.password?.message}
+                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonBlur={field.onBlur}
+                      />
+                    </div>
+                  )}
+                />}
 
-            {(mode === "signup" && step >= 3) &&
-              <Controller
-                name="username"
-                control={control}
-                render={({ field }) => (
-                  <div>
-                    <p>username</p>
-                    <IonInput
-                      fill="outline"
-                      clearInput={true}
-                      class="custom"
-                      className={`${step > 3 && 'ion-valid'} ${step === 3 && isTouched && 'ion-invalid ion-touched'}`}
-                      labelPlacement="stacked"
-                      placeholder="username"
-                      enterkeyhint="done"
-                      value={field.value}
-                      errorText={errors.username?.message}
-                      onIonInput={(e) => field.onChange(e.detail.value)}
-                      onIonBlur={field.onBlur}
-                    />
-                  </div>
-                )}
-              />}
+              {(mode === "signup" && step >= 2) &&
+                <Controller
+                  control={control}
+                  name="password_confirmation"
+                  render={({ field }) => (
+                    <div>
+                      <p>confirm your password</p>
+                      <IonInput
+                        type="password"
+                        autocomplete="new-password"
+                        fill="outline"
+                        clearInput={true}
+                        class="custom"
+                        className={`${step > 2 && 'ion-valid'} ${step === 2 && isTouched && 'ion-invalid ion-touched'}`}
+                        labelPlacement="stacked"
+                        placeholder="xxxxxxxxxxx"
+                        enterkeyhint="next"
+                        value={field.value}
+                        errorText={errors.password_confirmation?.message}
+                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonBlur={field.onBlur}
+                      />
+                    </div>
+                  )}
+                />}
 
-            {isValid
-              ? <IonButton type="submit">Validate</IonButton>
-              : <IonButton onClick={handleNext}>Next</IonButton>}
+              {(mode === "signup" && step >= 3) &&
+                <Controller
+                  name="username"
+                  control={control}
+                  render={({ field }) => (
+                    <div>
+                      <p>username</p>
+                      <IonInput
+                        fill="outline"
+                        clearInput={true}
+                        class="custom"
+                        className={`${step > 3 && 'ion-valid'} ${step === 3 && isTouched && 'ion-invalid ion-touched'}`}
+                        labelPlacement="stacked"
+                        placeholder="username"
+                        enterkeyhint="done"
+                        value={field.value}
+                        errorText={errors.username?.message}
+                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonBlur={field.onBlur}
+                      />
+                    </div>
+                  )}
+                />}
 
-            <p>ou</p>
+              {authError && (<p style={{ color: 'red' }}>{authError}</p>)}
 
-            {isLogin
-              ? <IonButton>Continuer avec Google</IonButton>
-              : <IonButton>S'inscrire avec Google</IonButton>}
+              {isValid
+                ? <IonButton type="submit">Validate</IonButton>
+                : <IonButton onClick={handleNext}>Next</IonButton>}
 
-          </form>
+              <p className="auth-divider">ou</p>
 
-          <p className='auth-switch'>
-            {isLogin ? "Pas encore de compte ?" : "Déjà un compte ?"}
-            <button onClick={() => {
-              setMode(isLogin ? "signup" : "login");
-              setStep(0);
-              setIsTouched(false);
-            }}>
-              {isLogin ? "S'inscrire" : "Se connecter"}
-            </button>
-          </p>
+              <IonButton fill="outline">
+                {isLogin ? "Continuer avec Google" : "S'inscrire avec Google"}
+              </IonButton>
+
+            </form>
+
+            <p className='auth-switch'>
+              {isLogin ? "Pas encore de compte ?" : "Déjà un compte ?"}
+              <button onClick={() => {
+                setMode(isLogin ? "signup" : "login");
+                setStep(0);
+                setIsTouched(false);
+                setAuthError(null);
+              }}>
+                {isLogin ? "S'inscrire" : "Se connecter"}
+              </button>
+            </p>
+          </div>
         </div>
       </IonContent>
     </IonPage>
