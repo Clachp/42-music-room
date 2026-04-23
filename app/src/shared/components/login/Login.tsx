@@ -10,8 +10,8 @@ import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
-import "./Auth.css"
-import { loginUser, signupUser } from '../../../services/Authentication.service';
+import "./Login.css"
+import { loginUser, signupUser } from '@services/Authentication.service';
 
 
 type FieldName = 'email' | 'password' | 'password_confirmation' | 'username';

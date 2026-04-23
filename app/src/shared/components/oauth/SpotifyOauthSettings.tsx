@@ -9,7 +9,7 @@ import {
   IonText
 } from "@ionic/react";
 import { useEffect, useMemo, useState } from "react";
-import { SpotifyOauthConfiguration, SpotifySession } from "../../dto";
+import { SpotifyOauthConfiguration, SpotifySession } from "@dto";
 
 const API_BASE_URL = "http://localhost:4000";
 type SpotifyOauthSettingsProps = {

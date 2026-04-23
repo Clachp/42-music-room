@@ -28,8 +28,8 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
-import Header from '../../shared/components/header/Header';
-import { OwnedRoomResponse, RoomSummary } from '../../shared/dto';
+import Header from '@components/header/Header';
+import { OwnedRoomResponse, RoomSummary } from '@dto';
 
 const API_BASE_URL = 'http://localhost:4000';
 const USER_ID = 1;

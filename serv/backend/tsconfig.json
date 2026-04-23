@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "outDir": "./dist",
+    "ignoreDeprecations": "6.0",
     "baseUrl": "./src",
     "paths": {
       "@lib/*": [
@@ -46,6 +47,5 @@
     "sourceMap": true,
     "declaration": true,
     "declarationMap": true,
-    "ignoreDeprecations": "6.0"
   }
 }

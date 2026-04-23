@@ -16,10 +16,10 @@ import { personCircleOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import SpotifyOauthSettings from '../oauth/SpotifyOauthSettings';
-import { SpotifySession } from '../../dto';
+import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
+import { SpotifySession } from '@dto';
 import "./Header.css";
-import { useAuth } from '../../../context/AuthContext';
+import { useAuth } from '@context/AuthContext';
 
 const SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const USER_SETTINGS_MODAL = 'user-settings';
