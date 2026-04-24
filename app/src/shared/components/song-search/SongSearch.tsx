@@ -25,7 +25,7 @@ import {
   SpotifySearchResults,
   SpotifySession,
   SpotifyTrackSummary
-} from '../../dto';
+} from '@dto';
 import './SongSearch.css';
 
 const API_BASE_URL = 'http://localhost:4000';
@@ -36,7 +36,7 @@ type SongSearchProps = {
   isOpen: boolean;
   roomId: number;
   session: SpotifySession | null;
-  userId: number;
+  userId: string;
   onClose: () => void;
   onTrackQueued?: () => void;
 };

@@ -3,7 +3,7 @@ import { prisma } from "../lib/prisma.js";
 type CreateRoomInput = {
   isPublic?: boolean;
   name: string;
-  ownerId: number;
+  ownerId: string;
 };
 
 type AddTrackToQueueInput = {
@@ -14,25 +14,25 @@ type AddTrackToQueueInput = {
     name: string;
     path: string;
   };
-  userId: number;
+  userId: string;
 };
 
 type VoteStatus = "upvote" | "downvote";
 
 type VoteOnQueueItemInput = {
   queueItemId: number;
-  userId: number;
+  userId: string;
   voteStatus: VoteStatus;
 };
 
 type RemoveQueueItemInput = {
   queueItemId: number;
-  userId: number;
+  userId: string;
 };
 
 type RoomPlaybackInput = {
   roomId: number;
-  userId: number;
+  userId: string;
 };
 
 type RoomPlaybackTrack = {
@@ -46,7 +46,7 @@ type RoomPlaybackState = {
   currentTrack: RoomPlaybackTrack | null;
 };
 
-const accessibleRoomWhere = (roomId: number, userId: number) => ({
+const accessibleRoomWhere = (roomId: number, userId: string) => ({
   id: roomId,
   OR: [
     { isPublic: true },
@@ -125,7 +125,7 @@ export class RoomService {
     };
   }
 
-  private static async ensureRoomAccess(roomId: number, userId: number) {
+  private static async ensureRoomAccess(roomId: number, userId: string) {
     return prisma.room.findFirst({
       where: accessibleRoomWhere(roomId, userId),
       select: { id: true }
@@ -198,7 +198,7 @@ export class RoomService {
     });
   }
 
-  private static async buildRoomPlaybackResponse(roomId: number, userId: number) {
+  private static async buildRoomPlaybackResponse(roomId: number, userId: string) {
     const queue = await this.getQueue(roomId, userId);
 
     if (!queue) {
@@ -230,7 +230,7 @@ export class RoomService {
     });
   }
 
-  static getRoomsForUser(userId: number) {
+  static getRoomsForUser(userId: string) {
     return prisma.room.findMany({
       where: {
         OR: [
@@ -244,7 +244,7 @@ export class RoomService {
     });
   }
 
-  static async getRoomDetails(userId: number, roomId?: number) {
+  static async getRoomDetails(userId: string, roomId?: number) {
     let resolvedRoomId = roomId;
 
     if (!resolvedRoomId) {
@@ -286,7 +286,7 @@ export class RoomService {
     };
   }
 
-  static async getQueue(roomId: number, userId: number) {
+  static async getQueue(roomId: number, userId: string) {
     const room = await prisma.room.findFirst({
       where: accessibleRoomWhere(roomId, userId),
       select: { id: true }

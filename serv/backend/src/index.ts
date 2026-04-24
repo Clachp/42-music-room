@@ -1,72 +1,41 @@
-import { prisma } from "./lib/prisma.js";
-import { handleOauthRoutes } from "./routers/OauthRouter.js";
-import { handleRoomRoutes } from "./routers/RoomRouter.js";
+import '@routes/UserRouter';
+import '@routes/AuthRouter'; // enregistre les routes sur le router (side-effect)
+import '@routes/RoomRouter';
+import '@routes/OauthRouter';
+import { middlewareChain } from '@middlewares/middleware.chain';
+import { router } from '@routes/router';
+import { createCorsMiddleware } from '@middlewares/cors';
+import { handleError } from '@middlewares/error-handler';
 
-const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 4000;
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
-};
+const PORT = Bun.env.PORT ? Number(Bun.env.PORT) : 3000;
 
-const jsonResponse = (data: unknown, init?: ResponseInit) =>
-  Response.json(data, {
-    ...init,
-    headers: {
-      ...corsHeaders,
-      ...(init?.headers ?? {})
-    }
-  });
+middlewareChain.use(
+  createCorsMiddleware({
+    origins: [Bun.env.APP_URL || "http://localhost:5173", "https://example.com"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    headers: ["Content-Type", "Authorization"],
+  })
+);
 
-Bun.serve({
+router.get("/health", async () => {
+  return new Response(
+    JSON.stringify({ status: "ok", timestamp: new Date().toISOString() }),
+    { headers: { "Content-Type": "application/json" } }
+  );
+});
+
+const server = Bun.serve({
   port: PORT,
-  async fetch(req) {
-    const url = new URL(req.url);
 
-    if (req.method === "OPTIONS") {
-      return new Response(null, {
-        status: 204,
-        headers: corsHeaders
-      });
+  async fetch(request: Request): Promise<Response> {
+    try {
+      return await middlewareChain.execute(request, (req: any) => router.handle(req));
+    } catch (error) {
+      return handleError(error);
     }
-
-    if (req.method === "GET" && url.pathname === "/") {
-      return jsonResponse({ message: "Server is running 🚀" });
-    }
-
-    if (req.method === "GET" && url.pathname === "/test-prisma") {
-      try {
-        const user = await prisma.user.create({
-          data: {
-            email: `test${Date.now()}@example.com`,
-            name: "Prisma Test"
-          }
-        });
-
-        return jsonResponse({ success: true, user });
-      } catch (error) {
-        console.error(error);
-        return jsonResponse({ error: "Prisma test failed" }, { status: 500 });
-      }
-    }
-
-    const roomResponse = await handleRoomRoutes(req, url);
-
-    if (roomResponse) {
-      return roomResponse;
-    }
-
-    const oauthResponse = await handleOauthRoutes(req, url);
-
-    if (oauthResponse) {
-      return oauthResponse;
-    }
-
-    return new Response("Not Found", {
-      status: 404,
-      headers: corsHeaders
-    });
-  }
+  },
+  
 });
 
 console.log(`Server running on http://localhost:${PORT}`);
+console.log(`Health check: http://localhost:${server.port}/health`);

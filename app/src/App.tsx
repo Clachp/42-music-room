@@ -1,8 +1,9 @@
-import { Redirect, Route } from 'react-router-dom';
+import { Route } from 'react-router-dom';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import Home from './pages/home/Home';
-import Room from './pages/room/Room';
+import Home from '@pages/home/Home';
+import Room from '@pages/room/Room';
+import Login from '@pages/login/Login';
 
 /* Core CSS required for Ionic components to work properly */
 import '@ionic/react/css/core.css';
@@ -33,25 +34,43 @@ import '@ionic/react/css/palettes/dark.system.css';
 
 /* Theme variables */
 import './theme/variables.css';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 setupIonicReact();
 
+
+function AppContent() {
+ const { user, setUser, loading } = useAuth();
+  if (loading) return null;
+
+  return (
+    <IonApp>
+      {!user ? <Login initialMode="login" setUser={setUser} /> :
+        <IonReactRouter>
+          <IonRouterOutlet>
+            <Route exact path="/home">
+              <Home />
+            </Route>
+            <Route exact path="/login">
+              <Login initialMode="login" setUser={setUser} />
+            </Route>
+            <Route exact path="/signup">
+              <Login initialMode="signup" setUser={setUser} />
+            </Route>
+            <Route exact path="/room/:roomId">
+              <Room />
+            </Route>
+          </IonRouterOutlet>
+        </IonReactRouter>
+      }
+    </IonApp>
+  )
+};
+
 const App: React.FC = () => (
-  <IonApp>
-    <IonReactRouter>
-      <IonRouterOutlet>
-        <Route exact path="/home">
-          <Home />
-        </Route>
-        <Route exact path="/room/:roomId">
-          <Room />
-        </Route>
-        <Route exact path="/">
-          <Redirect to="/home" />
-        </Route>
-      </IonRouterOutlet>
-    </IonReactRouter>
-  </IonApp>
+  <AuthProvider>
+    <AppContent />
+  </AuthProvider>
 );
 
 export default App;

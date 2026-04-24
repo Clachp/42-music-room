@@ -24,13 +24,13 @@ import {
   QueueVoteStatus,
   RoomQueueItem,
   SpotifySession
-} from '../../shared/dto';
-import PlayerController from '../../shared/components/player-controller/PlayerController';
-import SongSearch from '../../shared/components/song-search/SongSearch';
+} from '@dto';
+import PlayerController from '@components/player-controller/PlayerController';
+import SongSearch from '@components/song-search/SongSearch';
 
 const API_BASE_URL = 'http://localhost:4000';
 const SPOTIFY_SESSION_STORAGE_KEY = 'spotify_oauth_session';
-const USER_ID = 1;
+const USER_ID = "2093e622-2789-4832-8611-65cf4850d26e";
 
 type SpotifyTrackArtist = {
   name: string;
