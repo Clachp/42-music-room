@@ -8,7 +8,7 @@ const passwordSchema = z.string()
     .regex(/[@$!%*?&]/, "Password must include at least one special character");
 
 const usernameSchema = z.string()
-    .min(6, "Username must be at least 6 characters long")
+    .min(4, "Username must be at least 6 characters long")
     .max(20, "Username must not exceed 20 characters")
     .regex(/^[a-zA-Z0-9_-]+$/, "Username can only contain letters, numbers, hyphens, and underscores")
     .refine((value) => !/^\d+$/.test(value), {
