@@ -36,7 +36,7 @@ const signupSchema = yup.object({
     .oneOf([yup.ref('password')], 'Passwords must match'),
   username: yup.string()
     .required('Username is required')
-    .min(4, 'At least 6 characters')
+    .min(4, 'At least 4 characters')
     .max(20, 'Max 20 characters')
     .matches(/^[a-zA-Z0-9_-]+$/, 'Letters, numbers, hyphens and underscores only')
     .test('not-only-numbers', 'Username cannot be only numbers', val => !!val && !/^\d+$/.test(val)),
