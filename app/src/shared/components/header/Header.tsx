@@ -12,6 +12,20 @@ import {
   IonTitle,
   IonToolbar
 } from '@ionic/react';
+import {
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonItem,
+  IonList,
+  IonModal,
+  IonPopover,
+  IonTitle,
+  IonToolbar
+} from '@ionic/react';
 import { personCircleOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
@@ -223,6 +237,8 @@ const Header: React.FC<HeaderProps> = ({
   return (
     <>
       <IonHeader>
+    <>
+      <IonHeader>
         <IonToolbar>
           {showBackButton && (
             <IonButtons slot="start">
@@ -242,18 +258,55 @@ const Header: React.FC<HeaderProps> = ({
               dismissOnSelect={true}
             >
               <IonContent>
+            <IonPopover
+              event={userMenuEvent}
+              isOpen={isUserMenuOpen}
+              onDidDismiss={closeUserMenu}
+              dismissOnSelect={true}
+            >
+              <IonContent>
                 <IonList>
+                  <IonItem button={true} onClick={openUserSettingsModal}>
                   <IonItem button={true} onClick={openUserSettingsModal}>
                     User Settings
                   </IonItem>
                   <IonItem button={true} onClick={handleLogout}>
                     Disconnect
                   </IonItem>
+                  </IonItem>
                 </IonList>
+              </IonContent>
               </IonContent>
             </IonPopover>
           </IonButtons>
+          </IonButtons>
         </IonToolbar>
+      </IonHeader>
+      <IonModal
+        isOpen={isUserSettingsModalOpen}
+        onDidDismiss={closeUserSettingsModal}
+        initialBreakpoint={0.5}
+        breakpoints={[0.5, 0.75, 1]}
+      >
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>User Settings</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={closeUserSettingsModal}>Close</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent>
+          <div className="user-settings-container">
+            <SpotifyOauthSettings
+              authError={authError}
+              onDisconnect={handleDisconnectSpotify}
+              session={spotifySession}
+            />
+          </div>
+        </IonContent>
+      </IonModal>
+    </>
       </IonHeader>
       <IonModal
         isOpen={isUserSettingsModalOpen}
