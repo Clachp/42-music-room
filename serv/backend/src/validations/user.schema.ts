@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 const createUser = z.object({
-  name: z.string().min(3).max(50),
+  name: z.string().min(4).max(20),
   email: z.string().email('Invalid email'),
   password: z.string().min(8),
 });
 
 const updateUser = z.object({
-  name: z.string().min(3).max(50).optional(),
+  name: z.string().min(4).max(20).optional(),
   email: z.string().email().optional(),
 }).refine(data => Object.keys(data).length > 0, {
   message: 'At least one field must be provided',
