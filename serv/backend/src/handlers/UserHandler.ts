@@ -1,8 +1,8 @@
 import { ApiError, BadRequestError, NotFoundError } from '@lib/errors';
 import { UserService } from '@services/UserService';
 import { withBody } from '@middlewares/validate.body.middleware';
-import { userSchemas } from 'validations/user.schema';
-import type { CreateUserInput, UpdateUserInput } from 'validations/user.schema';
+import { userSchemas } from '@shared/validations/user.schema';
+import type { CreateUserInput, UpdateUserInput } from '@shared/validations/user.schema';
 import { json } from '@lib/response';
 import { handleError } from '@lib/errors';
 

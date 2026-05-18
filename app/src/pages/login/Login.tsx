@@ -7,43 +7,16 @@ import {
 import { useForm, Controller } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
-import { yupResolver } from "@hookform/resolvers/yup"
-import * as yup from "yup"
+import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
 import { loginUser, signupUser } from '@services/Authentication.service';
+import authSchema, { type LoginBody, type RegisterBody } from '../../../../serv/backend/shared/validations/auth.schema'
+
 
 
 type FieldName = 'email' | 'password' | 'password_confirmation' | 'username';
 const LOGIN_STEPS: FieldName[] = ['email', 'password'];
 const SIGNUP_STEPS: FieldName[] = ['email', 'password', 'password_confirmation', 'username'];
-
-const loginSchema = yup.object({
-  email: yup.string().email('Invalid email format').required('Email is required'),
-  password: yup.string().required('Password is required'),
-});
-
-const signupSchema = yup.object({
-  email: yup.string().email('Invalid email format').required('Email is required'),
-  password: yup.string()
-    .required('Password is required')
-    .min(8, 'At least 8 characters')
-    .matches(/[A-Z]/, 'Must include an uppercase letter')
-    .matches(/[a-z]/, 'Must include a lowercase letter')
-    .matches(/[0-9]/, 'Must include a number')
-    .matches(/[@$!%*?&]/, 'Must include a special character (@$!%*?&)'),
-  password_confirmation: yup.string()
-    .required('Please confirm your password')
-    .oneOf([yup.ref('password')], 'Passwords must match'),
-  username: yup.string()
-    .required('Username is required')
-    .min(4, 'At least 4 characters')
-    .max(20, 'Max 20 characters')
-    .matches(/^[a-zA-Z0-9_-]+$/, 'Letters, numbers, hyphens and underscores only')
-    .test('not-only-numbers', 'Username cannot be only numbers', val => !!val && !/^\d+$/.test(val)),
-});
-
-type LoginData = yup.InferType<typeof loginSchema>;
-type SignupData = yup.InferType<typeof signupSchema>;
 
 type User = { id: string; email: string; name: string | null };
 
@@ -64,15 +37,14 @@ export default function Login({ initialMode = "login", setUser }: {
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
-  const resolver: Resolver<SignupData> = useCallback(
-    async (values, context, options) => {
-      const schema = modeRef.current === 'login' ? loginSchema : signupSchema;
-      return (yupResolver(schema) as unknown as Resolver<SignupData>)(values, context, options);
-    },
-    []
-  );
+const resolver: Resolver<RegisterBody> = useCallback(
+  async (values, context, options) => {
+    const schema = modeRef.current === 'login' ? authSchema.login : authSchema.register;
+    return (zodResolver(schema) as unknown as Resolver<RegisterBody>)(values, context, options);
+  }, []
+);
 
-  const { control, handleSubmit, formState: { errors }, trigger } = useForm<SignupData>({
+  const { control, handleSubmit, formState: { errors }, trigger } = useForm<RegisterBody>({
     resolver,
     mode: "onTouched"
   });
@@ -84,12 +56,12 @@ export default function Login({ initialMode = "login", setUser }: {
     setIsTouched(!valid);
   };
 
-  const onSubmit = async (data: LoginData | SignupData) => {
+  const onSubmit = async (data: LoginBody | RegisterBody) => {
     setAuthError(null);
     try {
       const res = isLogin
-        ? await loginUser(data as LoginData)
-        : await signupUser(data as SignupData);
+        ? await loginUser(data as LoginBody)
+        : await signupUser(data as RegisterBody);
 
       if (res.error) {
         setAuthError(res.error);

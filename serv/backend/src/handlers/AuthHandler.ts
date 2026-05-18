@@ -1,9 +1,7 @@
 import { prisma } from '@lib/prisma';
 import { AuthenticationError, BadRequestError, NotFoundError } from '@lib/errors';
-import { withBody } from '@middlewares/validate.body.middleware';
 import authConfig from '@lib/auth.config';
-import authSchema from 'validations/auth.schema';
-import type { LoginBody, RegisterBody } from 'validations/auth.schema'
+import type { LoginBody, RegisterBody } from '@shared/validations/auth.schema';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { UserService } from '@services/UserService';
 import { json } from '@lib/response';

@@ -2,7 +2,7 @@ import AuthHandler from 'handlers/AuthHandler';
 import { router } from './router';
 import { withAuth } from '@middlewares/auth.middleware';
 import { withBody } from '@middlewares/validate.body.middleware';
-import authSchema from 'validations/auth.schema';
+import authSchema from '@shared/validations/auth.schema';
 
 router.post("/api/signup", withBody(authSchema.register, AuthHandler.register));
 router.post("/api/login", withBody(authSchema.login, AuthHandler.login));
