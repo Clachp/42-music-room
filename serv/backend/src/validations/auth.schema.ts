@@ -38,4 +38,7 @@ const authSchema = {
     register
 }
 
+export type LoginBody    = z.infer<typeof authSchema.login>;
+export type RegisterBody = z.infer<typeof authSchema.register>;
+
 export default authSchema;
