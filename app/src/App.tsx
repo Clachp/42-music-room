@@ -1,4 +1,4 @@
-import { Route, Redirect, useLocation } from 'react-router-dom';
+import { Route, Redirect } from 'react-router-dom';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
@@ -41,7 +41,6 @@ setupIonicReact();
 
 function PrivateRoute({ children, ...rest }: React.PropsWithChildren<React.ComponentProps<typeof Route>>) {
   const { user, loading } = useAuth();
-  const location = useLocation();
 
   if (loading) return null;
 
@@ -49,7 +48,7 @@ function PrivateRoute({ children, ...rest }: React.PropsWithChildren<React.Compo
     <Route {...rest}>
       {user
         ? children
-        : <Redirect to={{ pathname: '/login', state: { from: location.pathname } }} />
+        : <Redirect to="/login" />
       }
     </Route>
   );

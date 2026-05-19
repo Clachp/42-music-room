@@ -10,7 +10,7 @@ import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
 import { loginUser, signupUser } from '@services/Authentication.service';
-import authSchema, { type LoginBody, type RegisterBody } from '../../../../serv/backend/shared/validations/auth.schema';
+import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router"
 
 
@@ -24,7 +24,6 @@ type User = { id: string; email: string; name: string | null };
 export default function Login({ initialMode = "login", setUser }: {
   initialMode?: "login" | "signup";
   setUser: (user: User) => void;
-
 }) {
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [step, setStep] = useState(0);
