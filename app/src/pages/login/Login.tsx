@@ -10,7 +10,8 @@ import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
 import { loginUser, signupUser } from '@services/Authentication.service';
-import authSchema, { type LoginBody, type RegisterBody } from '../../../../serv/backend/shared/validations/auth.schema'
+import authSchema, { type LoginBody, type RegisterBody } from '../../../../serv/backend/shared/validations/auth.schema';
+import { useLocation, useHistory } from "react-router"
 
 
 
@@ -29,6 +30,9 @@ export default function Login({ initialMode = "login", setUser }: {
   const [step, setStep] = useState(0);
   const [isTouched, setIsTouched] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const history = useHistory();
+  const location = useLocation<{ from?: string }>();
 
   const isLogin = mode === "login";
   const steps = isLogin ? LOGIN_STEPS : SIGNUP_STEPS;
@@ -69,6 +73,7 @@ const resolver: Resolver<RegisterBody> = useCallback(
       }
 
       setUser(res);
+      history.replace(location.state?.from ?? '/home');
     } catch {
       setAuthError('Une erreur est survenue, réessaie.');
     }
