@@ -1,7 +1,6 @@
-const API_BASE_URL = 'http://localhost:4000';
+import { API_BASE_URL } from "./types";
+import { type SignupPayload, LoginPayload } from "./types";
 
-type LoginPayload = { email: string; password: string };
-type SignupPayload = { username: string; email: string; password: string; password_confirmation: string };
 
 export async function loginUser(data: LoginPayload) {
   return fetch(`${API_BASE_URL}/api/login`, {
