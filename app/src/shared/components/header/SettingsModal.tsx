@@ -7,6 +7,7 @@ import { Controller, Resolver, useForm } from "react-hook-form";
 import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateUser } from "@/services/User.service";
+import './SettingModal.css';
 
 type SettingsProps = {
   isModalOpen: boolean;
@@ -21,6 +22,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
 }) => {
   const { user, setUser } = useAuth();
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isEdit, setIsEdit] = useState<boolean>(false);
 
   const resolver: Resolver<RegisterBody> = useCallback(
     async (values, context, options) => {
@@ -28,9 +30,13 @@ const SettingsModal: React.FC<SettingsProps> = ({
     }, []
   );
 
-  const { control, handleSubmit, watch, formState: { errors, isDirty } } = useForm<RegisterBody>({
+  const { control, handleSubmit, watch, formState: { errors, isDirty }, reset } = useForm<RegisterBody>({
     resolver,
-    mode: "onTouched"
+    mode: "onTouched",
+    defaultValues: {
+      username: user?.name ?? '',
+      email: user?.email ?? '',
+    }
   });
   const password = watch('password');
 
@@ -68,7 +74,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
             <IonItem slot="header" color="light">
               <IonLabel>My Profil</IonLabel>
             </IonItem>
-            <div slot="content">
+
+            {isEdit ? <div slot="content">
               <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
                 <Controller
                   control={control}
@@ -155,10 +162,33 @@ const SettingsModal: React.FC<SettingsProps> = ({
                     )}
                   />
                 )}
-                <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
+                <div className="button-group">
+                  <IonButton fill="outline" onClick={() => setIsEdit(false)}>Cancel</IonButton>
+                  <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
+                </div>
               </form>
               {authError && (<p style={{ color: 'red' }}>{authError}</p>)}
-            </div>
+            </div> :
+              <div slot="content">
+                <div>
+                  <p><strong>Username</strong></p>
+                  <p>{user?.name ?? '—'}</p>
+                </div>
+                <div>
+                  <p><strong>Email</strong></p>
+                  <p>{user?.email ?? '—'}</p>
+                </div>
+                <IonButton onClick={() => {
+                  reset({ username: user?.name ?? '', email: user?.email ?? '' });
+                  setIsEdit(true);
+                }}>
+                  Edit profile
+                </IonButton>
+              </div>
+
+            }
+
+
           </IonAccordion>
           <IonAccordion value="spotify">
             <IonItem slot="header" color="light">
