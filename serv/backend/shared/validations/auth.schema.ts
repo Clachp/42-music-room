@@ -27,7 +27,7 @@ const register = z.object({
     username: usernameSchema,
     email: z.string().email("Invalid email format"),
     password: passwordSchema,
-    password_confirmation: z.string().min(1, "Password confirmation is required")
+    password_confirmation: passwordSchema
 }).refine((data) => data.password === data.password_confirmation, {
     path: ["password_confirmation"],
     message: "Passwords do not match"
