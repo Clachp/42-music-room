@@ -258,7 +258,7 @@ const Header: React.FC<HeaderProps> = ({
       <SettingsModal
         isModalOpen={isUserSettingsModalOpen}
         closeModal={closeUserSettingsModal}
-        authError={authError}
+        spotifyAuthError={authError}
         handleDisconnectSpotify={handleDisconnectSpotify}
         spotifySession={spotifySession} />
     </>

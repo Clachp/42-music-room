@@ -6,7 +6,7 @@ import authSchema, { UpdateBody } from "@shared/validations/auth.schema";
 import { Controller, Resolver, useForm } from "react-hook-form";
 import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { updateUser } from "@/services/User.service";
+import { updateUser, deleteUser } from "@/services/User.service";
 import './SettingModal.css';
 
 type SettingsProps = {
@@ -24,6 +24,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [isEdit, setIsEdit] = useState<boolean>(false);
   const [presentToast] = useIonToast();
+
+  const [openDeleteModal, setOpenDeleteModal] = useState<boolean>(false);
 
 
   const resolver: Resolver<UpdateBody> = useCallback(
@@ -66,7 +68,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
         position: 'bottom',
       });
       setIsEdit(false);
-      
+
     } catch {
         presentToast({
           message: formError || 'update error',
@@ -77,8 +79,26 @@ const SettingsModal: React.FC<SettingsProps> = ({
     }
   };
 
+  const onDelete = async () => {
+  try {
+    if (user) await deleteUser(user.id);
+    closeModal();
+    // déconnexion / redirect selon votre AuthContext
+  } catch {
+    presentToast({
+      message: 'Erreur lors de la suppression du compte',
+      duration: 1800,
+      color: 'danger',
+      position: 'bottom',
+    });
+  }
+};
+
+
 
   return (
+    <>
+
     <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
       <IonHeader>
         <IonToolbar>
@@ -181,6 +201,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
                     reset();
                     setFormError(null)}}>Cancel</IonButton>
                   <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
+                <IonButton color="danger" onClick={() => setOpenDeleteModal(true)}>Delete my account</IonButton>
+
                 </div>
               </form>
               {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
@@ -223,7 +245,24 @@ const SettingsModal: React.FC<SettingsProps> = ({
           </IonAccordion>
         </IonAccordionGroup>
       </IonContent>
-    </IonModal>)
+    </IonModal>
+    
+     <IonModal isOpen={openDeleteModal} onDidDismiss={() => setOpenDeleteModal(false)}>
+      <IonHeader>
+        <IonToolbar>
+          <IonTitle>Delete account</IonTitle>
+        </IonToolbar>
+      </IonHeader>
+      <IonContent className="ion-padding">
+        <p>Are you sure you want to delete your account? This action is <strong>irreversible</strong>.</p>
+        <div className="button-group">
+          <IonButton fill="outline" onClick={() => setOpenDeleteModal(false)}>Cancel</IonButton>
+          <IonButton color="danger" onClick={onDelete}>Confirm deletion</IonButton>
+        </div>
+      </IonContent>
+    </IonModal>
+      </>
+  )
 }
 
 export default SettingsModal;
