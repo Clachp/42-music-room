@@ -7,17 +7,6 @@
     margin-top: 10px;
 }
 
-/* .auth-form {
-  display: flex;
-  flex-direction: column;
-} */
-
-/* .auth-form ion-input,
-.auth-form ion-button,
-.auth-form div {
-  --padding-start: 12px;
-} */
-
 .setting-form .input-bottom.sc-ion-input-md {
   padding-inline-start: unset;
 }
@@ -26,6 +15,6 @@
     min-height: 40px;
 }
 
-p {
+.profile-content p {
     margin-bottom: 5px;
 }

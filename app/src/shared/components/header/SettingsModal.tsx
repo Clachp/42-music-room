@@ -1,4 +1,4 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonModal, IonTitle, IonToolbar } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
@@ -23,6 +23,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
   const { user, setUser } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const [isEdit, setIsEdit] = useState<boolean>(false);
+  const [presentToast] = useIonToast();
+
 
   const resolver: Resolver<UpdateBody> = useCallback(
     async (values, context, options) => {
@@ -44,17 +46,34 @@ const SettingsModal: React.FC<SettingsProps> = ({
     setFormError(null);
     try {
       const res = user && await updateUser(data as UpdateBody, user.id);
-      console.log(res);
 
       if (res.error) {
         setFormError(res.error);
+        presentToast({
+          message: formError || 'update error',
+          duration: 1800,
+          color: 'danger',
+          position: 'bottom',
+        });
         return;
       }
 
       setUser(res);
-      // history.replace(location.state?.from ?? '/home');
+      presentToast({
+        message: 'Profil mis à jour avec succès',
+        duration: 1800,
+        color: 'success',
+        position: 'bottom',
+      });
+
+
     } catch {
-      setFormError('Une erreur est survenue, réessaie.');
+        presentToast({
+          message: formError || 'update error',
+          duration: 1800,
+          color: 'danger',
+          position: 'bottom',
+        });
     }
   };
 
@@ -76,7 +95,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
               <IonLabel>My Profil</IonLabel>
             </IonItem>
 
-            {isEdit ? <div slot="content">
+            {isEdit ? <div slot="content" className="profile-content">
               <form className="setting-form" onSubmit={handleSubmit(onSubmit)}>
                 <Controller
                   control={control}
@@ -85,7 +104,6 @@ const SettingsModal: React.FC<SettingsProps> = ({
                     <div>
                       <p><strong>username</strong></p>
                       <IonInput
-                        clearInput
                         class="custom"
                         className={errors.username ? 'ion-invalid ion-touched' : 'ion-valid'}
                         placeholder="username"
@@ -105,7 +123,6 @@ const SettingsModal: React.FC<SettingsProps> = ({
                       <p><strong>email address</strong></p>
                       <IonInput
                         type="email"
-                        clearInput
                         class="custom"
                         className={errors.email ? 'ion-invalid ion-touched' : 'ion-valid'}
                         value={field.value}
@@ -124,14 +141,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                       <p><strong>new password </strong><span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
                       <IonInput
                         type="password"
-                        clearInput
                         class="custom"
                         className={errors.password ? 'ion-invalid ion-touched' : ''}
                         value={field.value}
                         errorText={errors.password?.message}
                         onIonInput={(e) => field.onChange(e.detail.value)}
                         onIonBlur={field.onBlur}
-                      />
+                      >
+                        <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
+                      </IonInput>
                     </div>
                   )}
                 />
@@ -144,26 +162,30 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         <p><strong>confirm new password</strong></p>
                         <IonInput
                           type="password"
-                          clearInput
                           class="custom"
                           className={errors.password_confirmation ? 'ion-invalid ion-touched' : ''}
                           value={field.value}
                           errorText={errors.password_confirmation?.message}
                           onIonInput={(e) => field.onChange(e.detail.value)}
                           onIonBlur={field.onBlur}
-                        />
+                        >
+                          <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
+                        </IonInput>
                       </div>
                     )}
                   />
                 )}
                 <div className="button-group">
-                  <IonButton fill="outline" onClick={() => setIsEdit(false)}>Cancel</IonButton>
+                  <IonButton fill="outline" onClick={() => {
+                    setIsEdit(false);
+                    reset();
+                    setFormError(null)}}>Cancel</IonButton>
                   <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
                 </div>
               </form>
               {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
             </div> :
-              <div slot="content">
+              <div slot="content" className="profile-content">
                 <div>
                   <p><strong>username</strong></p>
                   <p>{user?.name ?? '—'}</p>
@@ -172,15 +194,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                   <p><strong>email</strong></p>
                   <p>{user?.email ?? '—'}</p>
                 </div>
-                 <div className="button-group">
+                <div className="button-group">
 
-                <IonButton onClick={() => {
-                  reset({ username: user?.name ?? '', email: user?.email ?? '' });
-                  setIsEdit(true);
-                }}>
-                  Edit profile
-                </IonButton>
-                  </div>
+                  <IonButton onClick={() => {
+                    reset({ username: user?.name ?? '', email: user?.email ?? '' });
+                    setIsEdit(true);
+                  }}>
+                    Edit profile
+                  </IonButton>
+                </div>
               </div>
 
             }
