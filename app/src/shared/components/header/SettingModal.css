@@ -1,4 +1,31 @@
 .button-group {
     display: flex;
     flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    margin-top: 10px;
+}
+
+/* .auth-form {
+  display: flex;
+  flex-direction: column;
+} */
+
+/* .auth-form ion-input,
+.auth-form ion-button,
+.auth-form div {
+  --padding-start: 12px;
+} */
+
+.setting-form .input-bottom.sc-ion-input-md {
+  padding-inline-start: unset;
+}
+
+.custom {
+    min-height: 40px;
+}
+
+p {
+    margin-bottom: 5px;
 }

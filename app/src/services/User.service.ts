@@ -1,10 +1,10 @@
 import { API_BASE_URL } from "./types";
-import { type SignupPayload } from "./types";
+import { type UpdatePayload } from "./types";
 
 // router.put("/api/user/:id", withAuth(UserHandler.updateUser));
 // router.delete("/api/user/:id", withAuth(UserHandler.deleteUser));
 
-export async function updateUser(data: SignupPayload, userId: string) {
+export async function updateUser(data: UpdatePayload, userId: string) {
   return fetch(`${API_BASE_URL}/api/user/${userId}`, {
     method: 'PUT',
     credentials: 'include',

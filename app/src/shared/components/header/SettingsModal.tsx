@@ -2,7 +2,7 @@ import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, Ion
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
-import authSchema, { RegisterBody } from "@shared/validations/auth.schema";
+import authSchema, { UpdateBody } from "@shared/validations/auth.schema";
 import { Controller, Resolver, useForm } from "react-hook-form";
 import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,16 +21,16 @@ const SettingsModal: React.FC<SettingsProps> = ({
   isModalOpen, closeModal, spotifyAuthError, handleDisconnectSpotify, spotifySession
 }) => {
   const { user, setUser } = useAuth();
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [isEdit, setIsEdit] = useState<boolean>(false);
 
-  const resolver: Resolver<RegisterBody> = useCallback(
+  const resolver: Resolver<UpdateBody> = useCallback(
     async (values, context, options) => {
-      return (zodResolver(authSchema.register) as Resolver<RegisterBody>)(values, context, options);
+      return (zodResolver(authSchema.update) as Resolver<UpdateBody>)(values, context, options);
     }, []
   );
 
-  const { control, handleSubmit, watch, formState: { errors, isDirty }, reset } = useForm<RegisterBody>({
+  const { control, handleSubmit, watch, formState: { errors, isDirty }, reset } = useForm<UpdateBody>({
     resolver,
     mode: "onTouched",
     defaultValues: {
@@ -40,20 +40,21 @@ const SettingsModal: React.FC<SettingsProps> = ({
   });
   const password = watch('password');
 
-  const onSubmit = async (data: RegisterBody) => {
-    setAuthError(null);
+  const onSubmit = async (data: UpdateBody) => {
+    setFormError(null);
     try {
-      const res = user && await updateUser(data as RegisterBody, user.id);
+      const res = user && await updateUser(data as UpdateBody, user.id);
+      console.log(res);
 
       if (res.error) {
-        setAuthError(res.error);
+        setFormError(res.error);
         return;
       }
 
       setUser(res);
       // history.replace(location.state?.from ?? '/home');
     } catch {
-      setAuthError('Une erreur est survenue, réessaie.');
+      setFormError('Une erreur est survenue, réessaie.');
     }
   };
 
@@ -68,23 +69,22 @@ const SettingsModal: React.FC<SettingsProps> = ({
           </IonButtons>
         </IonToolbar>
       </IonHeader>
-      <IonContent>
-        <IonAccordionGroup>
+      <IonContent className='ion-padding'>
+        <IonAccordionGroup className='ion-margin'>
           <IonAccordion value="profil">
             <IonItem slot="header" color="light">
               <IonLabel>My Profil</IonLabel>
             </IonItem>
 
             {isEdit ? <div slot="content">
-              <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
+              <form className="setting-form" onSubmit={handleSubmit(onSubmit)}>
                 <Controller
                   control={control}
                   name="username"
                   render={({ field }) => (
                     <div>
-                      <p>username</p>
+                      <p><strong>username</strong></p>
                       <IonInput
-                        fill="outline"
                         clearInput
                         class="custom"
                         className={errors.username ? 'ion-invalid ion-touched' : 'ion-valid'}
@@ -102,14 +102,12 @@ const SettingsModal: React.FC<SettingsProps> = ({
                   name="email"
                   render={({ field }) => (
                     <div>
-                      <p>email address</p>
+                      <p><strong>email address</strong></p>
                       <IonInput
                         type="email"
-                        fill="outline"
                         clearInput
                         class="custom"
                         className={errors.email ? 'ion-invalid ion-touched' : 'ion-valid'}
-                        placeholder="name@domain.com"
                         value={field.value}
                         errorText={errors.email?.message}
                         onIonInput={(e) => field.onChange(e.detail.value)}
@@ -123,13 +121,12 @@ const SettingsModal: React.FC<SettingsProps> = ({
                   name="password"
                   render={({ field }) => (
                     <div>
-                      <p>new password <span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
+                      <p><strong>new password </strong><span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
                       <IonInput
                         type="password"
-                        fill="outline"
                         clearInput
                         class="custom"
-                        placeholder="leave blank to keep current"
+                        className={errors.password ? 'ion-invalid ion-touched' : ''}
                         value={field.value}
                         errorText={errors.password?.message}
                         onIonInput={(e) => field.onChange(e.detail.value)}
@@ -142,17 +139,14 @@ const SettingsModal: React.FC<SettingsProps> = ({
                   <Controller
                     control={control}
                     name="password_confirmation"
-                    rules={{ validate: v => v === password || 'Passwords do not match' }}
                     render={({ field }) => (
                       <div>
-                        <p>confirm new password</p>
+                        <p><strong>confirm new password</strong></p>
                         <IonInput
                           type="password"
-                          fill="outline"
                           clearInput
                           class="custom"
                           className={errors.password_confirmation ? 'ion-invalid ion-touched' : ''}
-                          placeholder="xxxxxxxxxxx"
                           value={field.value}
                           errorText={errors.password_confirmation?.message}
                           onIonInput={(e) => field.onChange(e.detail.value)}
@@ -167,23 +161,26 @@ const SettingsModal: React.FC<SettingsProps> = ({
                   <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
                 </div>
               </form>
-              {authError && (<p style={{ color: 'red' }}>{authError}</p>)}
+              {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
             </div> :
               <div slot="content">
                 <div>
-                  <p><strong>Username</strong></p>
+                  <p><strong>username</strong></p>
                   <p>{user?.name ?? '—'}</p>
                 </div>
                 <div>
-                  <p><strong>Email</strong></p>
+                  <p><strong>email</strong></p>
                   <p>{user?.email ?? '—'}</p>
                 </div>
+                 <div className="button-group">
+
                 <IonButton onClick={() => {
                   reset({ username: user?.name ?? '', email: user?.email ?? '' });
                   setIsEdit(true);
                 }}>
                   Edit profile
                 </IonButton>
+                  </div>
               </div>
 
             }
