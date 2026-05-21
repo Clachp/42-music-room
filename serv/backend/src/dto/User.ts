@@ -17,5 +17,6 @@ export interface CreateUserDto {
 export interface UpdateUserDto {
   email?: string;
   name?: string;
+  passwordHash?: string;
   // role?: "admin" | "user";
 }

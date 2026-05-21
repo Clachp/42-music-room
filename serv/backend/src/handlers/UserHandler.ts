@@ -1,10 +1,11 @@
 import { ApiError, BadRequestError, NotFoundError } from '@lib/errors';
 import { UserService } from '@services/UserService';
-import { withBody } from '@middlewares/validate.body.middleware';
+import { withBody, type ValidatedHandler } from '@middlewares/validate.body.middleware';
 import { userSchemas } from '@shared/validations/user.schema';
 import type { CreateUserInput, UpdateUserInput } from '@shared/validations/user.schema';
 import { json } from '@lib/response';
 import { handleError } from '@lib/errors';
+import type { UpdateBody } from '@shared/validations/auth.schema';
 
 const userService = new UserService();
 
@@ -30,7 +31,7 @@ export class UserHandler {
   };
 
 
-    static createUser = withBody(
+  static createUser = withBody(
     userSchemas.createUser,
     async (_req, _params, body: CreateUserInput) => {
       try {
@@ -42,18 +43,31 @@ export class UserHandler {
     }
   );
 
-    static updateUser = withBody(
-    userSchemas.updateUser,
-    async (_req, params, body: UpdateUserInput) => {
+  static updateUser: ValidatedHandler<UpdateBody> =
+    async (_req, params, body) => {
       try {
+        console.log("body = ", body);
         if (!params.id) throw new BadRequestError('Missing user id');
+
+        const existing = await userService.getUser(params.id);
+        if (!existing) throw new NotFoundError('User not found');
+
+        if (body.email && body.email !== existing.email) {
+          const emailTaken = await userService.getUserByMail(body.email);
+          if (emailTaken) throw new BadRequestError('Email already in use');
+        }
+
         const user = await userService.updateUser(params.id, body);
-        return json(user);
+        console.log("updat user = ", user);
+        return new Response(
+          JSON.stringify({ id: user.id, email: user.email, name: user.name }),
+          { status: 200 }
+        );
       } catch (err) {
         return handleError(err);
       }
-    }
-  );
+    };
+
 
 
   static deleteUser = async (_req: Request, params: Record<string, string>): Promise<Response> => {

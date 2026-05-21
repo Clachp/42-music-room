@@ -65,8 +65,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
         color: 'success',
         position: 'bottom',
       });
-
-
+      setIsEdit(false);
+      
     } catch {
         presentToast({
           message: formError || 'update error',
