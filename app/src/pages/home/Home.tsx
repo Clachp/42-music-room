@@ -31,43 +31,47 @@ import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import { OwnedRoomResponse, RoomSummary, SpotifySession } from '@dto';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@context/AuthContext';
+import { useHistory, useLocation } from 'react-router-dom';
+import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
 
-const API_BASE_URL = 'http://localhost:4000';
 const SPOTIFY_SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
   'Connect your Spotify account in User Settings before creating or joining your room.';
-// const USER_ID = "2093e622-2789-4832-8611-65cf4850d26e";
 
 const hasSpotifySessionExpired = (session: SpotifySession) =>
   !session.expiresAt || Date.now() >= session.expiresAt;
 
-const hasConnectedSpotifyAccount = () => {
+const readStoredSpotifySession = () => {
   const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
 
   if (!rawSession) {
-    return false;
+    return null;
   }
 
   try {
-    const session = JSON.parse(rawSession) as SpotifySession;
+    const parsed = JSON.parse(rawSession) as SpotifySession;
 
-    if (!session.accessToken || hasSpotifySessionExpired(session)) {
+    if (hasSpotifySessionExpired(parsed)) {
       window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-      return false;
+      return null;
     }
 
-    return true;
+    return parsed;
   } catch (error) {
     console.error(error);
     window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-    return false;
+    return null;
   }
 };
 
 const Home: React.FC = () => {
   const router = useIonRouter();
+  const history = useHistory();
+  const location = useLocation();
   const [presentToast] = useIonToast();
+  const { user } = useAuth();
+  const userId = user?.id;
   const [ownedRoom, setOwnedRoom] = useState<RoomSummary | null>(null);
   const [availableRooms, setAvailableRooms] = useState<RoomSummary[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -79,7 +83,6 @@ const Home: React.FC = () => {
   const [roomsError, setRoomsError] = useState('');
   const [createRoomError, setCreateRoomError] = useState('');
   const [roomSearchTerm, setRoomSearchTerm] = useState('');
-  const { user } = useAuth();
 
   const joinableRooms = useMemo(() => {
     if (!ownedRoom) {
@@ -105,6 +108,17 @@ const Home: React.FC = () => {
     router.push(`/room/${roomId}`, 'forward');
   };
 
+  const openSpotifyConnectionModal = () => {
+    const searchParams = new URLSearchParams(location.search);
+    searchParams.set('modal', 'user-settings');
+
+    history.replace({
+      pathname: location.pathname,
+      search: `?${searchParams.toString()}`,
+      hash: location.hash
+    });
+  };
+
   const presentSpotifyConnectionRequiredToast = () => {
     presentToast({
       message: SPOTIFY_CONNECTION_REQUIRED_MESSAGE,
@@ -115,16 +129,17 @@ const Home: React.FC = () => {
   };
 
   const canUseOwnRoomActions = () => {
-    if (hasConnectedSpotifyAccount()) {
+    if (readStoredSpotifySession()) {
       return true;
     }
 
     presentSpotifyConnectionRequiredToast();
+    openSpotifyConnectionModal();
     return false;
   };
 
   useEffect(() => {
-    if (!user?.id) {
+    if (!userId) {
       setOwnedRoom(null);
       setAvailableRooms([]);
       setIsLoadingOwnedRoom(false);
@@ -137,13 +152,7 @@ const Home: React.FC = () => {
       setOwnedRoomError('');
 
       try {
-        const response = await fetch(`${API_BASE_URL}/room?userId=${user.id}`);
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch owned room.');
-        }
-
-        const room: OwnedRoomResponse = await response.json();
+        const room: OwnedRoomResponse = await getOwnedRoom(userId);
         if (!room.roomId || !room.name) {
           setOwnedRoom(null);
           return;
@@ -167,13 +176,7 @@ const Home: React.FC = () => {
       setRoomsError('');
 
       try {
-        const response = await fetch(`${API_BASE_URL}/rooms?userId=${user.id}`);
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch rooms.');
-        }
-
-        const rooms: RoomSummary[] = await response.json();
+        const rooms: RoomSummary[] = await getRooms(userId);
         setAvailableRooms(rooms);
       } catch (error) {
         console.error(error);
@@ -185,7 +188,7 @@ const Home: React.FC = () => {
     };
 
     void Promise.all([fetchOwnedRoom(), fetchRooms()]);
-  }, [user?.id]);
+  }, [userId]);
 
   const handleMyRoomCardClick = () => {
     if (!canUseOwnRoomActions()) {
@@ -202,7 +205,18 @@ const Home: React.FC = () => {
   };
 
   const handleCreateRoom = async () => {
-    if (!canUseOwnRoomActions()) {
+    if (!userId) {
+      setCreateRoomError('You need to be logged in to create a room.');
+      return;
+    }
+
+    const spotifySession = readStoredSpotifySession();
+
+    if (!spotifySession) {
+      setCreateRoomError('Connect your Spotify account before creating a room.');
+      presentSpotifyConnectionRequiredToast();
+      setIsCreateModalOpen(false);
+      openSpotifyConnectionModal();
       return;
     }
 
@@ -217,22 +231,11 @@ const Home: React.FC = () => {
     setCreateRoomError('');
 
     try {
-      const response = await fetch(`${API_BASE_URL}/room`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: trimmedName,
-          ownerId: user?.id
-        })
+      const room: RoomSummary = await createRoom({
+        name: trimmedName,
+        ownerId: userId,
+        spotifySession
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to create room.');
-      }
-
-      const room: RoomSummary = await response.json();
 
       setOwnedRoom(room);
       setNewRoomName('');

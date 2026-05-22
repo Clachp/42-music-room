@@ -1,0 +1,6 @@
+.connection-button-container {
+    display: flex;
+    justify-content: end;
+    width: 100%;
+    padding-top: 24px;
+}

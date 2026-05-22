@@ -11,18 +11,17 @@ import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
 import { buildGoogleOauthUrl, loginUser, signupUser } from '@services/Authentication.service';
+import type { AuthUser } from '@dto';
 import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
-import { useLocation, useHistory } from "react-router"
+import { useLocation, useHistory } from "react-router-dom"
 
 type FieldName = 'email' | 'password' | 'password_confirmation' | 'username';
 const LOGIN_STEPS: FieldName[] = ['email', 'password'];
 const SIGNUP_STEPS: FieldName[] = ['email', 'password', 'password_confirmation', 'username'];
 
-type User = { id: string; email: string; name: string | null };
-
 export default function Login({ initialMode = "login", setUser }: {
   initialMode?: "login" | "signup";
-  setUser: (user: User) => void;
+  setUser: (user: AuthUser) => void;
 }) {
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [step, setStep] = useState(0);
@@ -81,7 +80,7 @@ export default function Login({ initialMode = "login", setUser }: {
         ? await loginUser(data as LoginBody)
         : await signupUser(data as RegisterBody);
 
-      if (res.error) {
+      if ('error' in res) {
         setAuthError(res.error);
         return;
       }

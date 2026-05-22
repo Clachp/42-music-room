@@ -24,6 +24,12 @@ model Room {
 
   isPublic Boolean @default(true)
 
+  spotifyAccessToken  String?
+  spotifyRefreshToken String?
+  spotifyTokenType    String?
+  spotifyScope        String?
+  spotifyExpiresAt    DateTime?
+
 
   ownerId String  @unique
   owner   User @relation(fields: [ownerId], references: [id])
@@ -71,7 +77,7 @@ model Vote {
 }
 
 model User {
-  id            String   @id @default(uuid())
+  id        String   @id @default(uuid())
   email     String   @unique
   name      String?
   createdAt DateTime @default(now())

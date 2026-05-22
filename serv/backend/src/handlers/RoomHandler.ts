@@ -1,4 +1,5 @@
 import { RoomService } from "../services/RoomService.js";
+import { SpotifyService } from "../services/SpotifyService.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,18 +17,54 @@ const jsonResponse = (data: unknown, init?: ResponseInit) =>
   });
 
 export class RoomHandler {
+  private static async broadcastRoomState(roomId: number, delayMs = 0) {
+    if (delayMs > 0) {
+      setTimeout(() => {
+        void RoomService.broadcastRoomState(roomId);
+      }, delayMs);
+      return;
+    }
+
+    await RoomService.broadcastRoomState(roomId);
+  }
+
   static createRoom = async (req: Request, _params: Record<string, string>) => {
     try {
       const body = await req.json() as Record<string, unknown>;
       const name = typeof body.name === "string" ? body.name : "";
       const ownerId = String(body.ownerId);
       const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
+      const spotifySession =
+        body.spotifySession && typeof body.spotifySession === "object"
+          ? body.spotifySession as Record<string, unknown>
+          : null;
 
-      if (!name || !ownerId) {
+      if (
+        !name ||
+        !ownerId ||
+        !spotifySession ||
+        typeof spotifySession.accessToken !== "string" ||
+        typeof spotifySession.expiresAt !== "number" ||
+        typeof spotifySession.scope !== "string" ||
+        typeof spotifySession.tokenType !== "string"
+      ) {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
       }
 
-      const room = await RoomService.createRoom({ name, ownerId, isPublic });
+      const room = await RoomService.createRoom({
+        name,
+        ownerId,
+        isPublic,
+        spotifySession: {
+          accessToken: spotifySession.accessToken,
+          expiresAt: spotifySession.expiresAt,
+          scope: spotifySession.scope,
+          tokenType: spotifySession.tokenType,
+          ...(typeof spotifySession.refreshToken === "string"
+            ? { refreshToken: spotifySession.refreshToken }
+            : {})
+        }
+      });
       return jsonResponse(room);
     } catch (error) {
       console.error(error);
@@ -76,6 +113,65 @@ export class RoomHandler {
     }
   };
 
+  static getRoomStream = async (req: Request, _params: Record<string, string>) => {
+    const url = new URL(req.url);
+    const roomId = Number(url.searchParams.get("roomId"));
+    const userId = url.searchParams.get("userId");
+
+    if (!roomId || !userId) {
+      return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+    }
+
+    const roomState = await RoomService.getRoomLiveState(roomId, userId);
+
+    if (!roomState) {
+      return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
+    }
+
+    let unsubscribe = () => {};
+    let heartbeatId: ReturnType<typeof setInterval> | null = null;
+    const encoder = new TextEncoder();
+
+    const stream = new ReadableStream({
+      start(controller) {
+        const send = (payload: string) => {
+          controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+        };
+
+        unsubscribe = RoomService.subscribeToRoom(roomId, userId, send);
+        send(JSON.stringify(roomState));
+
+        heartbeatId = setInterval(() => {
+          controller.enqueue(encoder.encode(`: heartbeat\n\n`));
+        }, 15_000);
+
+        req.signal.addEventListener("abort", () => {
+          if (heartbeatId) {
+            clearInterval(heartbeatId);
+          }
+          unsubscribe();
+          controller.close();
+        });
+      },
+      cancel() {
+        if (heartbeatId) {
+          clearInterval(heartbeatId);
+        }
+        unsubscribe();
+      }
+    });
+
+    return new Response(stream, {
+      headers: {
+        ...corsHeaders,
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "Content-Type": "text/event-stream",
+        "X-Accel-Buffering": "no"
+      }
+    });
+  };
+
   static addTrackToQueue = async (req: Request, _params: Record<string, string>) => {
     try {
       const body = await req.json() as Record<string, unknown>;
@@ -106,6 +202,7 @@ export class RoomHandler {
         userId
       });
 
+      await this.broadcastRoomState(roomId);
       return jsonResponse(queueItem, { status: 201 });
     } catch (error) {
       console.error(error);
@@ -116,11 +213,17 @@ export class RoomHandler {
   static getQueue = async (req: Request, _params: Record<string, string>) => {
     try {
       const url = new URL(req.url);
-      const roomId = url.searchParams.get("roomId");
+      const rawRoomId = url.searchParams.get("roomId");
       const userId = url.searchParams.get("userId");
 
-      if (!roomId || !userId) {
+      if (!rawRoomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      const roomId = Number(rawRoomId);
+
+      if (!Number.isInteger(roomId) || roomId <= 0) {
+        return jsonResponse({ error: "Invalid roomId" }, { status: 400 });
       }
 
       const queue = await RoomService.getQueue(roomId, userId);
@@ -155,6 +258,7 @@ export class RoomHandler {
         return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
       }
 
+      await this.broadcastRoomState(roomId);
       return jsonResponse(playback);
     } catch (error) {
       console.error(error);
@@ -181,6 +285,7 @@ export class RoomHandler {
         return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
       }
 
+      await this.broadcastRoomState(roomId);
       return jsonResponse(playback);
     } catch (error) {
       console.error(error);
@@ -220,6 +325,7 @@ export class RoomHandler {
       const queueItemId = Number(body.queueItemId);
       const userId = String(body.userId);
       const voteStatus = body.voteStatus;
+      const queueItem = await RoomService.getQueueItemRoomId(queueItemId);
 
       if (!queueItemId || !userId || (voteStatus !== "upvote" && voteStatus !== "downvote")) {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
@@ -235,6 +341,10 @@ export class RoomHandler {
         return jsonResponse({ error: "Queue item not found" }, { status: 404 });
       }
 
+      if (queueItem?.roomId) {
+        await this.broadcastRoomState(queueItem.roomId);
+      }
+
       return jsonResponse(queue);
     } catch (error) {
       console.error(error);
@@ -247,6 +357,7 @@ export class RoomHandler {
       const body = await req.json() as Record<string, unknown>;
       const queueItemId = Number(body.queueItemId);
       const userId = String(body.userId);
+      const queueItem = await RoomService.getQueueItemRoomId(queueItemId);
 
       if (!queueItemId || !userId) {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
@@ -261,10 +372,171 @@ export class RoomHandler {
         return jsonResponse({ error: "Queue item not found" }, { status: 404 });
       }
 
+      if (queueItem?.roomId) {
+        await this.broadcastRoomState(queueItem.roomId);
+      }
+
       return jsonResponse(queue);
     } catch (error) {
       console.error(error);
       return jsonResponse({ error: "Failed to remove queue item" }, { status: 500 });
+    }
+  };
+
+  static searchSpotify = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const url = new URL(req.url);
+      const roomId = Number(url.searchParams.get("roomId"));
+      const userId = url.searchParams.get("userId");
+      const query = url.searchParams.get("query")?.trim() ?? "";
+      const types = (url.searchParams.get("types") ?? "")
+        .split(",")
+        .map((type) => type.trim())
+        .filter((type): type is "album" | "artist" | "track" =>
+          type === "album" || type === "artist" || type === "track"
+        );
+      const limit = Number(url.searchParams.get("limit") ?? "10");
+
+      if (!roomId || !userId) {
+        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      if (!query || types.length === 0) {
+        return jsonResponse({ error: "Missing query or types" }, { status: 400 });
+      }
+
+      const results = await SpotifyService.search({ roomId, userId }, query, types, limit);
+      return jsonResponse(results);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to search Spotify" },
+        { status: 500 }
+      );
+    }
+  };
+
+  static getSpotifyAlbumTracks = async (req: Request, params: Record<string, string>) => {
+    try {
+      const url = new URL(req.url);
+      const roomId = Number(url.searchParams.get("roomId"));
+      const userId = url.searchParams.get("userId");
+      const albumId = params.albumId;
+
+      if (!roomId || !userId || !albumId) {
+        return jsonResponse({ error: "Missing roomId, userId or albumId" }, { status: 400 });
+      }
+
+      const tracks = await SpotifyService.getAlbumTracks({ roomId, userId }, albumId);
+      return jsonResponse(tracks);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to fetch Spotify album tracks" },
+        { status: 500 }
+      );
+    }
+  };
+
+  static getSpotifyCurrentPlayback = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const url = new URL(req.url);
+      const roomId = Number(url.searchParams.get("roomId"));
+      const userId = url.searchParams.get("userId");
+
+      if (!roomId || !userId) {
+        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      const playback = await SpotifyService.getCurrentlyPlaying({ roomId, userId });
+      return jsonResponse(playback);
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to fetch Spotify playback" },
+        { status: 500 }
+      );
+    }
+  };
+
+  static playSpotify = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const body = await req.json() as Record<string, unknown>;
+      const roomId = Number(body.roomId);
+      const userId = String(body.userId);
+      const positionMs =
+        typeof body.positionMs === "number" && Number.isFinite(body.positionMs)
+          ? body.positionMs
+          : undefined;
+      const uris = Array.isArray(body.uris)
+        ? body.uris.filter((uri): uri is string => typeof uri === "string")
+        : undefined;
+
+      if (!roomId || !userId) {
+        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      await SpotifyService.play({
+        roomId,
+        userId,
+        ...(typeof positionMs === "number" ? { positionMs } : {}),
+        ...(uris ? { uris } : {})
+      });
+      await this.broadcastRoomState(roomId);
+      await this.broadcastRoomState(roomId, 1_000);
+      return jsonResponse({ ok: true });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to play Spotify playback" },
+        { status: 500 }
+      );
+    }
+  };
+
+  static pauseSpotify = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const body = await req.json() as Record<string, unknown>;
+      const roomId = Number(body.roomId);
+      const userId = String(body.userId);
+
+      if (!roomId || !userId) {
+        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      await SpotifyService.pause({ roomId, userId });
+      await this.broadcastRoomState(roomId);
+      await this.broadcastRoomState(roomId, 1_000);
+      return jsonResponse({ ok: true });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to pause Spotify playback" },
+        { status: 500 }
+      );
+    }
+  };
+
+  static nextSpotify = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const body = await req.json() as Record<string, unknown>;
+      const roomId = Number(body.roomId);
+      const userId = String(body.userId);
+
+      if (!roomId || !userId) {
+        return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      await SpotifyService.next({ roomId, userId });
+      await this.broadcastRoomState(roomId);
+      await this.broadcastRoomState(roomId, 1_000);
+      return jsonResponse({ ok: true });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to skip Spotify playback" },
+        { status: 500 }
+      );
     }
   };
 }

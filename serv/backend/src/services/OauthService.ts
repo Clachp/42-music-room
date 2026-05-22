@@ -236,6 +236,36 @@ export class OauthService {
     return response.json() as Promise<SpotifyTokenResponse>;
   }
 
+  static async refreshSpotifyAccessToken(refreshToken: string) {
+    const { clientId, clientSecret, isConfigured } = this.getSpotifyConfiguration();
+
+    if (!isConfigured) {
+      throw new Error("Spotify OAuth is not configured on the server.");
+    }
+
+    const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const body = new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken
+    });
+
+    const response = await fetch(SPOTIFY_TOKEN_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: body.toString()
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Spotify token refresh failed: ${errorText}`);
+    }
+
+    return response.json() as Promise<SpotifyTokenResponse>;
+  }
+
   static async fetchSpotifyProfile(accessToken: string) {
     const response = await fetch(SPOTIFY_PROFILE_URL, {
       headers: {
