@@ -1,14 +1,14 @@
 import { prisma } from '@lib/prisma';
 import { AuthenticationError, BadRequestError, NotFoundError } from '@lib/errors';
-import { withBody } from '@lib/validate';
 import authConfig from '@lib/auth.config';
-import authSchema from 'validations/auth.schema';
+import type { LoginBody, RegisterBody } from '@shared/validations/auth.schema';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { UserService } from '@services/UserService';
 import { json } from '@lib/response';
 import { handleError } from '@lib/errors';
 import { AuthService } from '@services/AuthService';
 import { getUser } from '@middlewares/auth.middleware';
+import type { ValidatedHandler } from '@middlewares/validate.body.middleware'
 
 const userService = new UserService();
 const authService = new AuthService();
@@ -26,8 +26,8 @@ function getCookie(req: Request, name: string): string | undefined {
 }
 
 function setHeader(accessToken: string, refreshToken: string): Headers {
-  const headers =  new Headers({ 'Content-Type': 'application/json' });
-  
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+
   headers.append('Set-Cookie', `accessToken=${accessToken}; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_TOKEN_MAX_AGE}; Path=/`);
   headers.append('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; SameSite=Strict; Max-Age=${REFRESH_TOKEN_MAX_AGE}; Path=/`);
 
@@ -36,15 +36,14 @@ function setHeader(accessToken: string, refreshToken: string): Headers {
 
 export class AuthHandler {
 
-  static login = withBody(
-    authSchema.login,
+  static login: ValidatedHandler<LoginBody> =
     async (_req, _params, body) => {
       try {
         const user = await userService.getUserByMail(body.email);
         if (!user) throw new NotFoundError('User');
 
         const valid = await Bun.password.verify(body.password, user.passwordHash);
-        if (!valid) 
+        if (!valid)
           throw new AuthenticationError('Invalid credentials');
 
         const accessToken = authService.createAccessToken(user.id);
@@ -60,10 +59,9 @@ export class AuthHandler {
         return handleError(err);
       }
     }
-  );
 
-  static register = withBody(
-    authSchema.register,
+
+  static register: ValidatedHandler<RegisterBody> =
     async (_req, _params, body) => {
       try {
         const existing = await userService.getUserByMail(body.email);
@@ -88,7 +86,6 @@ export class AuthHandler {
         return handleError(err);
       }
     }
-  );
 
   static me = async (req: Request, _params: Record<string, string>): Promise<Response> => {
     try {

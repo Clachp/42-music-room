@@ -2,6 +2,7 @@
   "compilerOptions": {
     "outDir": "./dist",
     "baseUrl": "./src",
+    "rootDirs": ["./src", "./shared"],
     "paths": {
       "@lib/*": [
         "lib/*"
@@ -20,7 +21,10 @@
       ],
       "@dto/*": [
         "dto/*"
-      ]
+      ],
+      "@shared/*": [
+        "../shared/*"
+      ],
     },
     "types": [
       "bun-types"

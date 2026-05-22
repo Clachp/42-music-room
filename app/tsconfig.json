@@ -47,6 +47,9 @@
       ],
       "@dto": [
         "src/shared/dto"
+      ],
+       "@shared/*": [
+        "../serv/backend/shared/*"
       ]
     }
   },

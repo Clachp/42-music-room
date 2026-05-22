@@ -6,6 +6,7 @@ import path from 'path';
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
+    dedupe: ['zod'],
     alias: {
       '@': path.resolve(__dirname, './src'),
       '@context': path.resolve(__dirname, './src/context'),
@@ -14,6 +15,7 @@ export default defineConfig({
       '@components': path.resolve(__dirname, './src/shared/components'),
       '@theme': path.resolve(__dirname, './src/theme'),
       '@dto': path.resolve(__dirname, './src/shared/dto'),
+      '@shared': path.resolve(__dirname, '../serv/backend/shared'),
     },
   },
   plugins: [

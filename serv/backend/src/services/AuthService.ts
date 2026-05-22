@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma';
-import jwt, { type JwtPayload } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import authConfig from '@lib/auth.config';
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;           // 15 minutes (seconds)

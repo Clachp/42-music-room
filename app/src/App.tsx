@@ -1,9 +1,11 @@
-import { Route } from 'react-router-dom';
+import { Route, Redirect } from 'react-router-dom';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
 import Room from '@pages/room/Room';
 import Login from '@pages/login/Login';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import NotFound from '@pages/404/404';
 
 /* Core CSS required for Ionic components to work properly */
 import '@ionic/react/css/core.css';
@@ -34,43 +36,59 @@ import '@ionic/react/css/palettes/dark.system.css';
 
 /* Theme variables */
 import './theme/variables.css';
-import { AuthProvider, useAuth } from './context/AuthContext';
 
 setupIonicReact();
 
+function PrivateRoute({ children, ...rest }: React.PropsWithChildren<React.ComponentProps<typeof Route>>) {
+  const { user, loading } = useAuth();
 
-function AppContent() {
- const { user, setUser, loading } = useAuth();
   if (loading) return null;
 
   return (
-    <IonApp>
-      {!user ? <Login initialMode="login" setUser={setUser} /> :
-        <IonReactRouter>
-          <IonRouterOutlet>
-            <Route exact path="/home">
-              <Home />
-            </Route>
-            <Route exact path="/login">
-              <Login initialMode="login" setUser={setUser} />
-            </Route>
-            <Route exact path="/signup">
-              <Login initialMode="signup" setUser={setUser} />
-            </Route>
-            <Route exact path="/room/:roomId">
-              <Room />
-            </Route>
-          </IonRouterOutlet>
-        </IonReactRouter>
+    <Route {...rest}>
+      {user
+        ? children
+        : <Redirect to="/login" />
       }
-    </IonApp>
+    </Route>
+  );
+}
+
+function AppRoutes() {
+  const { setUser } = useAuth();
+
+  return (
+    <IonRouterOutlet>
+      <Route exact path="/login">
+        <Login initialMode="login" setUser={setUser} />
+      </Route>
+      <Route exact path="/signup">
+        <Login initialMode="signup" setUser={setUser} />
+      </Route>
+      <PrivateRoute exact path="/home">
+        <Home />
+      </PrivateRoute>
+      <PrivateRoute exact path="/room/:roomId">
+        <Room />
+      </PrivateRoute>
+      <Route exact path="/404">
+        <NotFound />
+      </Route>
+       <Route exact path="/">
+        <Redirect to="/home" />
+      </Route>
+    </IonRouterOutlet>
   )
 };
 
 const App: React.FC = () => (
-  <AuthProvider>
-    <AppContent />
-  </AuthProvider>
+  <IonReactRouter>
+    <IonApp>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </IonApp>
+  </IonReactRouter>
 );
 
 export default App;

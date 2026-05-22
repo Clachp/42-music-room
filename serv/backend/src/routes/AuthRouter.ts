@@ -1,9 +1,11 @@
 import AuthHandler from 'handlers/AuthHandler';
 import { router } from './router';
 import { withAuth } from '@middlewares/auth.middleware';
+import { withBody } from '@middlewares/validate.body.middleware';
+import authSchema from '@shared/validations/auth.schema';
 
-router.post("/api/signup", AuthHandler.register);
-router.post("/api/login", AuthHandler.login);
+router.post("/api/signup", withBody(authSchema.register, AuthHandler.register));
+router.post("/api/login", withBody(authSchema.login, AuthHandler.login));
 router.get("/api/me", withAuth(AuthHandler.me));
 router.post("/api/logout", withAuth(AuthHandler.logout));
 router.post("/api/refresh", withAuth(AuthHandler.refreshToken));

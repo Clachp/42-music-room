@@ -3,59 +3,34 @@ import {
   IonButton,
   IonPage,
   IonInput,
+  IonInputPasswordToggle,
 } from '@ionic/react';
 import { useForm, Controller } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
-import { yupResolver } from "@hookform/resolvers/yup"
-import * as yup from "yup"
+import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
 import { loginUser, signupUser } from '@services/Authentication.service';
-
+import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
+import { useLocation, useHistory } from "react-router"
 
 type FieldName = 'email' | 'password' | 'password_confirmation' | 'username';
 const LOGIN_STEPS: FieldName[] = ['email', 'password'];
 const SIGNUP_STEPS: FieldName[] = ['email', 'password', 'password_confirmation', 'username'];
-
-const loginSchema = yup.object({
-  email: yup.string().email('Invalid email format').required('Email is required'),
-  password: yup.string().required('Password is required'),
-});
-
-const signupSchema = yup.object({
-  email: yup.string().email('Invalid email format').required('Email is required'),
-  password: yup.string()
-    .required('Password is required')
-    .min(8, 'At least 8 characters')
-    .matches(/[A-Z]/, 'Must include an uppercase letter')
-    .matches(/[a-z]/, 'Must include a lowercase letter')
-    .matches(/[0-9]/, 'Must include a number')
-    .matches(/[@$!%*?&]/, 'Must include a special character (@$!%*?&)'),
-  password_confirmation: yup.string()
-    .required('Please confirm your password')
-    .oneOf([yup.ref('password')], 'Passwords must match'),
-  username: yup.string()
-    .required('Username is required')
-    .min(4, 'At least 4 characters')
-    .max(20, 'Max 20 characters')
-    .matches(/^[a-zA-Z0-9_-]+$/, 'Letters, numbers, hyphens and underscores only')
-    .test('not-only-numbers', 'Username cannot be only numbers', val => !!val && !/^\d+$/.test(val)),
-});
-
-type LoginData = yup.InferType<typeof loginSchema>;
-type SignupData = yup.InferType<typeof signupSchema>;
 
 type User = { id: string; email: string; name: string | null };
 
 export default function Login({ initialMode = "login", setUser }: {
   initialMode?: "login" | "signup";
   setUser: (user: User) => void;
-
 }) {
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [step, setStep] = useState(0);
   const [isTouched, setIsTouched] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const history = useHistory();
+  const location = useLocation<{ from?: string }>();
 
   const isLogin = mode === "login";
   const steps = isLogin ? LOGIN_STEPS : SIGNUP_STEPS;
@@ -64,32 +39,47 @@ export default function Login({ initialMode = "login", setUser }: {
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
-  const resolver: Resolver<SignupData> = useCallback(
+  const resolver: Resolver<RegisterBody> = useCallback(
     async (values, context, options) => {
-      const schema = modeRef.current === 'login' ? loginSchema : signupSchema;
-      return (yupResolver(schema) as unknown as Resolver<SignupData>)(values, context, options);
-    },
-    []
+      const schema = modeRef.current === 'login' ? authSchema.login : authSchema.register;
+      return (zodResolver(schema) as unknown as Resolver<RegisterBody>)(values, context, options);
+    }, []
   );
 
-  const { control, handleSubmit, formState: { errors }, trigger } = useForm<SignupData>({
+  const { control, handleSubmit, formState: { errors, isValid: isFormValid }, trigger, reset, getValues, setError } = useForm<RegisterBody>({
     resolver,
-    mode: "onTouched"
+    mode: "onChange"
   });
 
   const handleNext = async () => {
     if (isValid) return;
+
+    if (step === 2) {
+      const { password, password_confirmation } = getValues();
+      const valid = await trigger('password_confirmation');
+      if (!valid) { setIsTouched(true); return; }
+      if (password !== password_confirmation) {
+        setError('password_confirmation', { message: 'Passwords do not match' });
+        setIsTouched(true);
+        return;
+      }
+      setStep(s => s + 1);
+      return;
+    }
+
     const valid = await trigger(steps[step]);
     if (valid) setStep(s => s + 1);
     setIsTouched(!valid);
   };
 
-  const onSubmit = async (data: LoginData | SignupData) => {
+
+
+  const onSubmit = async (data: LoginBody | RegisterBody) => {
     setAuthError(null);
     try {
       const res = isLogin
-        ? await loginUser(data as LoginData)
-        : await signupUser(data as SignupData);
+        ? await loginUser(data as LoginBody)
+        : await signupUser(data as RegisterBody);
 
       if (res.error) {
         setAuthError(res.error);
@@ -97,6 +87,7 @@ export default function Login({ initialMode = "login", setUser }: {
       }
 
       setUser(res);
+      history.replace(location.state?.from ?? '/home');
     } catch {
       setAuthError('Une erreur est survenue, réessaie.');
     }
@@ -109,7 +100,7 @@ export default function Login({ initialMode = "login", setUser }: {
           <div className="auth-card">
 
             <h1>{isLogin ? "Welcome back" : "Subscribe to Music-Room"}</h1>
-  
+
             <form
               className="auth-form"
               onSubmit={handleSubmit(onSubmit)}
@@ -133,8 +124,8 @@ export default function Login({ initialMode = "login", setUser }: {
                       enterkeyhint="next"
                       value={field.value}
                       errorText={errors.email?.message}
-                      onIonInput={(e) => field.onChange(e.detail.value)}
-                      onIonBlur={() => setIsTouched(true)}
+                      onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
+                      onIonBlur={field.onBlur}
                     />
                   </div>
                 )}
@@ -151,17 +142,17 @@ export default function Login({ initialMode = "login", setUser }: {
                         type="password"
                         autocomplete="current-password"
                         fill="outline"
-                        clearInput={true}
                         class="custom"
                         className={`${step > 1 && 'ion-valid'} ${step === 1 && isTouched && 'ion-invalid ion-touched'}`}
                         labelPlacement="stacked"
-                        placeholder="xxxxxxxxxxx"
                         enterkeyhint="next"
                         value={field.value}
                         errorText={errors.password?.message}
-                        onIonInput={(e) => {field.onChange(e.detail.value);setAuthError(null);}}
+                        onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
                         onIonBlur={field.onBlur}
-                      />
+                      >
+                        <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
+                      </IonInput>
                     </div>
                   )}
                 />}
@@ -177,17 +168,17 @@ export default function Login({ initialMode = "login", setUser }: {
                         type="password"
                         autocomplete="new-password"
                         fill="outline"
-                        clearInput={true}
                         class="custom"
                         className={`${step > 2 && 'ion-valid'} ${step === 2 && isTouched && 'ion-invalid ion-touched'}`}
                         labelPlacement="stacked"
-                        placeholder="xxxxxxxxxxx"
                         enterkeyhint="next"
                         value={field.value}
                         errorText={errors.password_confirmation?.message}
-                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null); }}
                         onIonBlur={field.onBlur}
-                      />
+                      >
+                        <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
+                      </IonInput>
                     </div>
                   )}
                 />}
@@ -196,20 +187,20 @@ export default function Login({ initialMode = "login", setUser }: {
                 <Controller
                   name="username"
                   control={control}
-                  render={({ field }) => (
+                  render={({ field, fieldState }) => (
                     <div>
                       <p>username</p>
                       <IonInput
                         fill="outline"
                         clearInput={true}
                         class="custom"
-                        className={`${step > 3 && 'ion-valid'} ${step === 3 && isTouched && 'ion-invalid ion-touched'}`}
+                        className={`${fieldState.isDirty && !fieldState.error ? 'ion-valid' : ''} ${fieldState.isTouched && fieldState.error ? 'ion-invalid ion-touched' : ''}`}
                         labelPlacement="stacked"
                         placeholder="username"
                         enterkeyhint="done"
                         value={field.value}
                         errorText={errors.username?.message}
-                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null); }}
                         onIonBlur={field.onBlur}
                       />
                     </div>
@@ -219,7 +210,7 @@ export default function Login({ initialMode = "login", setUser }: {
               {authError && (<p style={{ color: 'red' }}>{authError}</p>)}
 
               {isValid
-                ? <IonButton type="submit">Validate</IonButton>
+                ? <IonButton type="submit" disabled={!isFormValid}>Validate</IonButton>
                 : <IonButton onClick={handleNext}>Next</IonButton>}
 
               <p className="auth-divider">ou</p>
@@ -237,6 +228,7 @@ export default function Login({ initialMode = "login", setUser }: {
                 setStep(0);
                 setIsTouched(false);
                 setAuthError(null);
+                reset();
               }}>
                 {isLogin ? "S'inscrire" : "Se connecter"}
               </button>

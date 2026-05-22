@@ -26,7 +26,7 @@
     "react-hook-form": "^7.71.2",
     "react-router": "^5.3.4",
     "react-router-dom": "^5.3.4",
-    "yup": "^1.7.1"
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@capacitor/cli": "8.0.2",
