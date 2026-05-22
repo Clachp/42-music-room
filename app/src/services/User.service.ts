@@ -1,9 +1,6 @@
 import { API_BASE_URL } from "./types";
 import { type UpdatePayload } from "./types";
 
-// router.put("/api/user/:id", withAuth(UserHandler.updateUser));
-// router.delete("/api/user/:id", withAuth(UserHandler.deleteUser));
-
 export async function updateUser(data: UpdatePayload, userId: string) {
   return fetch(`${API_BASE_URL}/api/user/${userId}`, {
     method: 'PUT',
@@ -14,10 +11,11 @@ export async function updateUser(data: UpdatePayload, userId: string) {
 }
 
 export async function deleteUser(userId: string) {
-  return fetch(`${API_BASE_URL}/api/user/${userId}`, {
+  const res = await fetch(`${API_BASE_URL}/api/user/${userId}`, {
     method: 'DELETE',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    // body: JSON.stringify(data)
-  }).then(res => res.json());
+  });
+   if (!res.ok) throw new Error('Delete failed');
+   return res.json();
 }

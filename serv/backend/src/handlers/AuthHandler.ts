@@ -16,7 +16,7 @@ const authService = new AuthService();
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;           // 15 minutes (seconds)
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
 
-function getCookie(req: Request, name: string): string | undefined {
+export function getCookie(req: Request, name: string): string | undefined {
   const header = req.headers.get('Cookie') ?? '';
   for (const part of header.split(';')) {
     const [key, ...rest] = part.trim().split('=');
@@ -25,11 +25,11 @@ function getCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
-function setHeader(accessToken: string, refreshToken: string): Headers {
+export function setHeader(accessToken: string | null, refreshToken: string | null, accessTokkenMaxAge: number, refreshTokenMaxAge: number): Headers {
   const headers = new Headers({ 'Content-Type': 'application/json' });
 
-  headers.append('Set-Cookie', `accessToken=${accessToken}; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_TOKEN_MAX_AGE}; Path=/`);
-  headers.append('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; SameSite=Strict; Max-Age=${REFRESH_TOKEN_MAX_AGE}; Path=/`);
+  headers.append('Set-Cookie', `accessToken=${accessToken}; HttpOnly; SameSite=Strict; Max-Age=${accessTokkenMaxAge}; Path=/`);
+  headers.append('Set-Cookie', `refreshToken=${refreshToken}; HttpOnly; SameSite=Strict; Max-Age=${refreshTokenMaxAge}; Path=/`);
 
   return headers;
 }
@@ -48,7 +48,7 @@ export class AuthHandler {
 
         const accessToken = authService.createAccessToken(user.id);
         const refreshToken = await authService.createRefreshToken(user.id);
-        const headers = setHeader(accessToken, refreshToken);
+        const headers = setHeader(accessToken, refreshToken, ACCESS_TOKEN_MAX_AGE, REFRESH_TOKEN_MAX_AGE);
 
         return new Response(
           JSON.stringify({ id: user.id, email: user.email, name: user.name }),
@@ -75,7 +75,7 @@ export class AuthHandler {
 
         const accessToken = authService.createAccessToken(user.id);
         const refreshToken = await authService.createRefreshToken(user.id);
-        const headers = setHeader(accessToken, refreshToken);
+        const headers = setHeader(accessToken, refreshToken, ACCESS_TOKEN_MAX_AGE, REFRESH_TOKEN_MAX_AGE);
 
 
         return new Response(
@@ -111,9 +111,7 @@ export class AuthHandler {
         });
       }
 
-      const headers = new Headers({ 'Content-Type': 'application/json' });
-      headers.append('Set-Cookie', 'accessToken=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/');
-      headers.append('Set-Cookie', 'refreshToken=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/');
+      const headers = setHeader(null, null, 0, 0);
 
       return new Response(
         JSON.stringify({ message: 'Logged out successfully' }),
@@ -130,9 +128,8 @@ export class AuthHandler {
       if (!token) throw new AuthenticationError('No refresh token');
 
       const stored = await prisma.refreshToken.findUnique({ where: { token } });
-      if (!stored || stored.revoked || stored.expiresAt < new Date()) {
+      if (!stored || stored.revoked || stored.expiresAt < new Date()) 
         throw new AuthenticationError('Refresh token invalid or expired');
-      }
 
       let payload: JwtPayload;
       try {

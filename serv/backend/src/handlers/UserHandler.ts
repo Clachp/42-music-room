@@ -1,11 +1,12 @@
-import { ApiError, BadRequestError, NotFoundError } from '@lib/errors';
+import { BadRequestError, NotFoundError } from '@lib/errors';
 import { UserService } from '@services/UserService';
 import { withBody, type ValidatedHandler } from '@middlewares/validate.body.middleware';
 import { userSchemas } from '@shared/validations/user.schema';
-import type { CreateUserInput, UpdateUserInput } from '@shared/validations/user.schema';
+import type { CreateUserInput } from '@shared/validations/user.schema';
 import { json } from '@lib/response';
 import { handleError } from '@lib/errors';
 import type { UpdateBody } from '@shared/validations/auth.schema';
+import { setHeader } from './AuthHandler';
 
 const userService = new UserService();
 
@@ -58,7 +59,6 @@ export class UserHandler {
         }
 
         const user = await userService.updateUser(params.id, body);
-        console.log("updat user = ", user);
         return new Response(
           JSON.stringify({ id: user.id, email: user.email, name: user.name }),
           { status: 200 }
@@ -72,9 +72,15 @@ export class UserHandler {
 
   static deleteUser = async (_req: Request, params: Record<string, string>): Promise<Response> => {
     try {
+
       if (!params.id) throw new BadRequestError('Missing user id');
       await userService.deleteUser(params.id);
-      return new Response(null, { status: 204 });
+
+      const headers = setHeader(null, null, 0, 0)
+      return new Response(
+        JSON.stringify({ message: 'User deleted successfully' }),
+        { status: 200, headers }
+      );
     } catch (err) {
       return handleError(err);
     }

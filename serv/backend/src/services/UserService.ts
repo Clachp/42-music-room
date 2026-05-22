@@ -38,6 +38,6 @@ updateUser = async (id: string, { username, password, email }: UpdateBody): Prom
 };
 
 
-  deleteUser = (id: string): Promise<UserResponse> =>
+deleteUser = (id: string): Promise<UserResponse> =>
     prisma.user.delete({ where: { id }, select: USER_SELECT });
 }

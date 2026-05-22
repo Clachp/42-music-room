@@ -83,7 +83,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
   try {
     if (user) await deleteUser(user.id);
     closeModal();
-    // déconnexion / redirect selon votre AuthContext
+    setUser(null);
   } catch {
     presentToast({
       message: 'Erreur lors de la suppression du compte',
@@ -94,11 +94,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
   }
 };
 
-
-
   return (
     <>
-
     <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
       <IonHeader>
         <IonToolbar>
@@ -129,7 +126,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         placeholder="username"
                         value={field.value}
                         errorText={errors.username?.message}
-                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
                         onIonBlur={field.onBlur}
                       />
                     </div>
@@ -147,7 +144,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         className={errors.email ? 'ion-invalid ion-touched' : 'ion-valid'}
                         value={field.value}
                         errorText={errors.email?.message}
-                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
                         onIonBlur={field.onBlur}
                       />
                     </div>
@@ -165,7 +162,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         className={errors.password ? 'ion-invalid ion-touched' : ''}
                         value={field.value}
                         errorText={errors.password?.message}
-                        onIonInput={(e) => field.onChange(e.detail.value)}
+                        onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
                         onIonBlur={field.onBlur}
                       >
                         <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
@@ -186,7 +183,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           className={errors.password_confirmation ? 'ion-invalid ion-touched' : ''}
                           value={field.value}
                           errorText={errors.password_confirmation?.message}
-                          onIonInput={(e) => field.onChange(e.detail.value)}
+                          onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
                           onIonBlur={field.onBlur}
                         >
                           <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
