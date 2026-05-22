@@ -1,3 +1,4 @@
+import type { UpdateBody } from '@shared/validations/auth.schema';
 import type { User } from '../../prisma/generated/client';
 import { prisma } from '../lib/prisma';
 import type { CreateUserDto, UpdateUserDto, UserResponse } from '@dto/User';
@@ -28,9 +29,15 @@ export class UserService {
     });
   };
 
-  updateUser = (id: string, data: UpdateUserDto): Promise<UserResponse> =>
-    prisma.user.update({ where: { id }, data, select: USER_SELECT }); 
+updateUser = async (id: string, { username, password, email }: UpdateBody): Promise<UserResponse> => {
+  const data: UpdateUserDto = { };
+  if (username !== undefined) data.name = username;
+  if (email !== undefined) data.email = email;
+  if (password !== undefined) data.passwordHash = await Bun.password.hash(password);
+  return prisma.user.update({ where: { id }, data, select: USER_SELECT });
+};
 
-  deleteUser = (id: string): Promise<UserResponse> =>
+
+deleteUser = (id: string): Promise<UserResponse> =>
     prisma.user.delete({ where: { id }, select: USER_SELECT });
 }

@@ -7,7 +7,6 @@ import {
   IonIcon,
   IonItem,
   IonList,
-  IonModal,
   IonPopover,
   IonTitle,
   IonToolbar
@@ -16,10 +15,11 @@ import { personCircleOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
+
 import { SpotifySession } from '@dto';
 import "./Header.css";
 import { useAuth } from '@context/AuthContext';
+import SettingsModal from './SettingsModal';
 
 const SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const USER_SETTINGS_MODAL = 'user-settings';
@@ -255,30 +255,12 @@ const Header: React.FC<HeaderProps> = ({
           </IonButtons>
         </IonToolbar>
       </IonHeader>
-      <IonModal
-        isOpen={isUserSettingsModalOpen}
-        onDidDismiss={closeUserSettingsModal}
-        initialBreakpoint={0.5}
-        breakpoints={[0.5, 0.75, 1]}
-      >
-        <IonHeader>
-          <IonToolbar>
-            <IonTitle>User Settings</IonTitle>
-            <IonButtons slot="end">
-              <IonButton onClick={closeUserSettingsModal}>Close</IonButton>
-            </IonButtons>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent>
-          <div className="user-settings-container">
-            <SpotifyOauthSettings
-              authError={authError}
-              onDisconnect={handleDisconnectSpotify}
-              session={spotifySession}
-            />
-          </div>
-        </IonContent>
-      </IonModal>
+      <SettingsModal
+        isModalOpen={isUserSettingsModalOpen}
+        closeModal={closeUserSettingsModal}
+        spotifyAuthError={authError}
+        handleDisconnectSpotify={handleDisconnectSpotify}
+        spotifySession={spotifySession} />
     </>
   );
 };

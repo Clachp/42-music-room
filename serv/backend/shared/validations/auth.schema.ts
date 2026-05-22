@@ -33,12 +33,45 @@ const register = z.object({
     message: "Passwords do not match"
 });
 
+const update = z.object({
+    username: usernameSchema.optional(),
+    email: z.string().email("Invalid email format").optional(),
+    password: passwordSchema.optional(),
+    password_confirmation: z.string().optional(),
+})
+.superRefine((data, ctx) => {
+    if (data.password && !data.password_confirmation) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["password_confirmation"],
+            message: "Password confirmation is required",
+        });
+    }
+    if (data.password && data.password_confirmation && data.password !== data.password_confirmation) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["password_confirmation"],
+            message: "Passwords do not match",
+        });
+    }
+})
+.transform(({ ...data }) => {
+  const clean: { username?: string; email?: string, password?: string, password_confirmation?: string } = {};
+  if (data.username !== undefined) clean.username = data.username;
+  if (data.email !== undefined) clean.email = data.email;
+  if (data.password !== undefined) clean.password = data.password;
+  if (data.password_confirmation !== undefined) clean.password_confirmation = data.password_confirmation;
+  return clean;
+});
+
 const authSchema = {
     login,
-    register
+    register,
+    update
 }
 
 export type LoginBody    = z.infer<typeof authSchema.login>;
 export type RegisterBody = z.infer<typeof authSchema.register>;
+export type UpdateBody = z.infer<typeof authSchema.update>;
 
 export default authSchema;
