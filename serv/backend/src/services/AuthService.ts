@@ -50,13 +50,13 @@ export class AuthService {
         await prisma.user.update({
             where: { id: userId },
             data: {
-                verificationToken: token,
-                verificationExpiresAt: expiresAt
+                activationToken: token,
+                activationExpiresAt: expiresAt
             }
         })
 
         await transporter.sendMail({
-            from: `"My App" <${process.env.SMTP_FROM}>`,
+            from: `"My App" <${Bun.env.SMTP_FROM}>`,
             to: email,
             subject: 'Verify your email address',
             html: `
@@ -116,7 +116,7 @@ export class AuthService {
       await prisma.user.update({
         where: { id: user.id },
         data: {
-          password: passwordHash,
+          passwordHash: passwordHash,
           resetToken: null,
           resetTokenExpiresAt: null
         }

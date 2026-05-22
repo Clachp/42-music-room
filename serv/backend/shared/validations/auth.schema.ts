@@ -66,7 +66,8 @@ const update = z.object({
 
 const reset = z.object({
     email : z.string().email("Invalid email format").optional(),
-    token: z.string().optional()
+    password: passwordSchema.optional(),
+    resetToken: z.string().optional()
 }
 
 )

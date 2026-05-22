@@ -9,7 +9,7 @@ import { handleError } from '@lib/errors';
 import { AuthService } from '@services/AuthService';
 import { getUser } from '@middlewares/auth.middleware';
 import type { ValidatedHandler } from '@middlewares/validate.body.middleware'
-import type { UserResponse } from '@dto/User';
+
 
 const userService = new UserService();
 const authService = new AuthService();
@@ -96,7 +96,7 @@ export class AuthHandler {
 
   static activate = async (_req: Request, _params: Record<string, string>): Promise<Response> => {
     try {
-      const  token  = _params.query
+      const token = _params.query
       if (!token) throw new BadRequestError('Token not found');
 
       const user = await prisma.user.findFirst({
@@ -130,9 +130,9 @@ export class AuthHandler {
 
   }
 
-  static resend: ValidatedHandler<ResetBody>= async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
+  static resend: ValidatedHandler<ResetBody> = async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
     try {
-      const email  = body.email;
+      const email = body.email;
       if (!email) throw new BadRequestError('No Email sent');
 
       const user = await prisma.user.findFirst({ where: { email, emailVerified: false } })
@@ -235,14 +235,15 @@ export class AuthHandler {
     }
   }
 
-    static reset: ValidatedHandler<ResetBody> = async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
+  static reset: ValidatedHandler<ResetBody> = async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
     try {
-      const email = body.email;
-      if (!email) throw new BadRequestError('No Email sent');
-      await authService.requestPasswordReset(email);
+      const password = body.password;
+      const token = body.resetToken;
+      if (!password || !token) throw new BadRequestError('Missing data');
+      await authService.resetPassword(token, password)
 
       return new Response(
-        JSON.stringify({ message: 'If that email is registered, a reset link has been sent.' }),
+        JSON.stringify({ message: 'Password reset successfully. You can now log in.' }),
         { status: 200 }
       );
 
@@ -250,22 +251,6 @@ export class AuthHandler {
       return handleError(err);
     }
   }
-
-  // router.post('/reset-password', async (req, res, next) => {
-  //   try {
-  //     const { token, password } = req.body
-
-  //     if (!password || password.length < 8) {
-  //       return res.status(400).json({ error: 'Password must be at least 8 characters' })
-  //     }
-
-  //     await resetPassword(token, password)
-  //     res.json({ message: 'Password reset successfully. You can now log in.' })
-  //   } catch (err) {
-  //     next(err)
-  //   }
-  // })
-
 
 }
 
