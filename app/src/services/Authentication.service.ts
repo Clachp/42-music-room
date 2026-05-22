@@ -37,3 +37,11 @@ export async function logoutUser() {
     headers: { 'Content-Type': 'application/json' },
   }).then(res => res.json());
 }
+
+export function buildGoogleOauthUrl(redirectPath = '/home') {
+  const redirectTo = new URL(redirectPath, window.location.origin).toString();
+  const params = new URLSearchParams({ redirectTo });
+
+  return `${API_BASE_URL}/oauth/google/login?${params.toString()}`;
+}
+

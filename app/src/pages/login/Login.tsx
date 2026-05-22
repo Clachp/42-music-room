@@ -10,7 +10,7 @@ import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
-import { loginUser, signupUser } from '@services/Authentication.service';
+import { buildGoogleOauthUrl, loginUser, signupUser } from '@services/Authentication.service';
 import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router"
 
@@ -91,6 +91,11 @@ export default function Login({ initialMode = "login", setUser }: {
     } catch {
       setAuthError('Une erreur est survenue, réessaie.');
     }
+  };
+
+  const handleGoogleOauth = () => {
+    setAuthError(null);
+    window.location.assign(buildGoogleOauthUrl(location.state?.from ?? '/home'));
   };
 
   return (
@@ -215,8 +220,8 @@ export default function Login({ initialMode = "login", setUser }: {
 
               <p className="auth-divider">ou</p>
 
-              <IonButton fill="outline">
-                {isLogin ? "Continuer avec Google" : "S'inscrire avec Google"}
+              <IonButton type="button" fill="outline" onClick={handleGoogleOauth}>
+                {"Continuer avec Google"}
               </IonButton>
 
             </form>
