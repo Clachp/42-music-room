@@ -121,3 +121,12 @@ Playlist {
     owner: User, 
     invitedUsers: User[]
 }
+
+curl -X POST http://localhost:4000/api/signup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "test2@example.com",
+    "username": "testuser2",
+    "password": "Securepassword123!",
+    "password_confirmation": "Securepassword123!"
+  }'

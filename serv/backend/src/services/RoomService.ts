@@ -1,9 +1,18 @@
 import { prisma } from "../lib/prisma.js";
+import { OauthService } from "./OauthService.js";
+import { SpotifyService } from "./SpotifyService.js";
 
 type CreateRoomInput = {
   isPublic?: boolean;
   name: string;
   ownerId: string;
+  spotifySession: {
+    accessToken: string;
+    expiresAt: number;
+    refreshToken?: string;
+    scope: string;
+    tokenType: string;
+  };
 };
 
 type AddTrackToQueueInput = {
@@ -46,6 +55,48 @@ type RoomPlaybackState = {
   currentTrack: RoomPlaybackTrack | null;
 };
 
+type RoomQueueSnapshotItem = {
+  downvote: number;
+  id: number;
+  position: number;
+  roomId: number;
+  track: {
+    album: string;
+    artist: string;
+    id: number;
+    name: string;
+    path: string;
+  };
+  trackId: number;
+  upvote: number;
+  userVote: VoteStatus | null;
+};
+
+type RoomLiveState = {
+  name: string | null;
+  ownerId: string | null;
+  queue: RoomQueueSnapshotItem[];
+  roomId: number | null;
+  roomPlayback: {
+    currentTrack: RoomPlaybackTrack | null;
+    hasCustomQueue: boolean;
+    upcomingTracks: RoomPlaybackTrack[];
+  } | null;
+  spotifyPlayback: {
+    is_playing?: boolean;
+    item: unknown | null;
+    progress_ms?: number;
+  } | null;
+};
+
+type RoomSpotifyCredentials = {
+  accessToken: string;
+  expiresAt: Date | null;
+  refreshToken: string | null;
+  scope: string | null;
+  tokenType: string;
+};
+
 const accessibleRoomWhere = (roomId: number, userId: string) => ({
   id: roomId,
   OR: [
@@ -82,6 +133,14 @@ const sortQueueItems = <
 
 export class RoomService {
   private static roomPlaybackStates = new Map<number, RoomPlaybackState>();
+  private static roomSubscribers = new Map<
+    number,
+    Set<{
+      send: (payload: string) => void;
+      userId: string;
+    }>
+  >();
+  private static readonly spotifyExpiryBufferMs = 60_000;
 
   private static withUserVote<
     T extends {
@@ -130,6 +189,93 @@ export class RoomService {
       where: accessibleRoomWhere(roomId, userId),
       select: { id: true }
     });
+  }
+
+  private static toRoomSpotifyCredentials(room: {
+    spotifyAccessToken: string | null;
+    spotifyExpiresAt: Date | null;
+    spotifyRefreshToken: string | null;
+    spotifyScope: string | null;
+    spotifyTokenType: string | null;
+  }): RoomSpotifyCredentials | null {
+    if (!room.spotifyAccessToken) {
+      return null;
+    }
+
+    return {
+      accessToken: room.spotifyAccessToken,
+      expiresAt: room.spotifyExpiresAt,
+      refreshToken: room.spotifyRefreshToken,
+      scope: room.spotifyScope,
+      tokenType: room.spotifyTokenType ?? "Bearer"
+    };
+  }
+
+  private static hasSpotifyTokenExpired(credentials: RoomSpotifyCredentials) {
+    if (!credentials.expiresAt) {
+      return false;
+    }
+
+    return credentials.expiresAt.getTime() <= Date.now() + this.spotifyExpiryBufferMs;
+  }
+
+  static async getRoomSpotifyCredentials(roomId: number, userId: string) {
+    const room = await prisma.room.findFirst({
+      where: accessibleRoomWhere(roomId, userId),
+      select: {
+        id: true,
+        spotifyAccessToken: true,
+        spotifyExpiresAt: true,
+        spotifyRefreshToken: true,
+        spotifyScope: true,
+        spotifyTokenType: true
+      }
+    });
+
+    if (!room) {
+      return null;
+    }
+
+    const credentials = this.toRoomSpotifyCredentials(room);
+
+    if (!credentials) {
+      throw new Error("Spotify is not configured for this room.");
+    }
+
+    if (!this.hasSpotifyTokenExpired(credentials)) {
+      return credentials;
+    }
+
+    if (!credentials.refreshToken) {
+      throw new Error("The Spotify session for this room has expired. Please reconnect it.");
+    }
+
+    const refreshedTokens = await OauthService.refreshSpotifyAccessToken(credentials.refreshToken);
+    const updatedRoom = await prisma.room.update({
+      where: { id: room.id },
+      data: {
+        spotifyAccessToken: refreshedTokens.access_token,
+        spotifyExpiresAt: new Date(Date.now() + refreshedTokens.expires_in * 1000),
+        spotifyRefreshToken: refreshedTokens.refresh_token ?? credentials.refreshToken,
+        spotifyScope: refreshedTokens.scope,
+        spotifyTokenType: refreshedTokens.token_type
+      },
+      select: {
+        spotifyAccessToken: true,
+        spotifyExpiresAt: true,
+        spotifyRefreshToken: true,
+        spotifyScope: true,
+        spotifyTokenType: true
+      }
+    });
+
+    const nextCredentials = this.toRoomSpotifyCredentials(updatedRoom);
+
+    if (!nextCredentials) {
+      throw new Error("Spotify is not configured for this room.");
+    }
+
+    return nextCredentials;
   }
 
   private static async normalizeQueuePositions(
@@ -215,11 +361,16 @@ export class RoomService {
     };
   }
 
-  static createRoom({ name, ownerId, isPublic = true }: CreateRoomInput) {
+  static createRoom({ name, ownerId, isPublic = true, spotifySession }: CreateRoomInput) {
     return prisma.room.create({
       data: {
         name,
         isPublic,
+        spotifyAccessToken: spotifySession.accessToken,
+        spotifyExpiresAt: new Date(spotifySession.expiresAt),
+        spotifyRefreshToken: spotifySession.refreshToken ?? null,
+        spotifyScope: spotifySession.scope,
+        spotifyTokenType: spotifySession.tokenType,
         owner: {
           connect: { id: ownerId }
         }
@@ -558,6 +709,82 @@ export class RoomService {
     }
 
     return this.buildRoomPlaybackResponse(roomId, userId);
+  }
+
+  static async getRoomLiveState(roomId: number, userId: string): Promise<RoomLiveState | null> {
+    const room = await this.getRoomDetails(userId, roomId);
+
+    if (!room?.roomId) {
+      return null;
+    }
+
+    let spotifyPlayback: RoomLiveState["spotifyPlayback"] = null;
+
+    try {
+      spotifyPlayback = await SpotifyService.getCurrentlyPlaying({
+        roomId,
+        userId
+      }) as RoomLiveState["spotifyPlayback"];
+    } catch (error) {
+      console.error(error);
+    }
+
+    return {
+      name: room.name,
+      ownerId: room.ownerId,
+      queue: room.queue ?? [],
+      roomId: room.roomId,
+      roomPlayback: await this.getRoomPlayback({ roomId, userId }),
+      spotifyPlayback
+    };
+  }
+
+  static getQueueItemRoomId(queueItemId: number) {
+    return prisma.queueItem.findUnique({
+      where: { id: queueItemId },
+      select: { roomId: true }
+    });
+  }
+
+  static subscribeToRoom(roomId: number, userId: string, send: (payload: string) => void) {
+    const roomSubscribers = this.roomSubscribers.get(roomId) ?? new Set();
+    const subscriber = { send, userId };
+    roomSubscribers.add(subscriber);
+    this.roomSubscribers.set(roomId, roomSubscribers);
+
+    return () => {
+      const currentSubscribers = this.roomSubscribers.get(roomId);
+
+      if (!currentSubscribers) {
+        return;
+      }
+
+      currentSubscribers.delete(subscriber);
+
+      if (currentSubscribers.size === 0) {
+        this.roomSubscribers.delete(roomId);
+      }
+    };
+  }
+
+  static async broadcastRoomState(roomId: number) {
+    const subscribers = this.roomSubscribers.get(roomId);
+
+    if (!subscribers || subscribers.size === 0) {
+      return;
+    }
+
+    await Promise.all(
+      [...subscribers].map(async ({ send, userId }) => {
+        const roomState = await this.getRoomLiveState(roomId, userId);
+
+        if (!roomState) {
+          return;
+        }
+
+        send(JSON.stringify(roomState));
+      })
+    );
   }
 
   static async startRoomPlayback({ roomId, userId }: RoomPlaybackInput) {

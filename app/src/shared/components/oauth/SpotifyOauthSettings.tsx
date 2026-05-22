@@ -8,10 +8,11 @@ import {
   IonSpinner,
   IonText
 } from "@ionic/react";
-import { useEffect, useMemo, useState } from "react";
+import "./SpotifyOauthSettings.css";
+import { useEffect, useState } from "react";
 import { SpotifyOauthConfiguration, SpotifySession } from "@dto";
+import { buildSpotifyOauthLoginUrl, getSpotifyOauthConfiguration } from "@services/Oauth.service";
 
-const API_BASE_URL = "http://localhost:4000";
 type SpotifyOauthSettingsProps = {
   authError: string;
   onDisconnect: () => void;
@@ -33,13 +34,7 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
       setConfigError("");
 
       try {
-        const response = await fetch(`${API_BASE_URL}/oauth/spotify/config`);
-
-        if (!response.ok) {
-          throw new Error("Failed to load Spotify OAuth configuration.");
-        }
-
-        const config: SpotifyOauthConfiguration = await response.json();
+        const config: SpotifyOauthConfiguration = await getSpotifyOauthConfiguration();
         setConfiguration(config);
       } catch (configError) {
         console.error(configError);
@@ -52,19 +47,9 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
     void fetchConfiguration();
   }, []);
 
-  const scopesLabel = useMemo(() => {
-    if (!configuration?.scopes.length) {
-      return "";
-    }
-
-    return configuration.scopes.join(", ");
-  }, [configuration]);
-
   const handleConnect = () => {
     const redirectTo = `${window.location.origin}/home?modal=user-settings`;
-    const authorizationUrl = `${API_BASE_URL}/oauth/spotify/login?redirectTo=${encodeURIComponent(
-      redirectTo
-    )}`;
+    const authorizationUrl = buildSpotifyOauthLoginUrl(redirectTo);
     window.location.assign(authorizationUrl);
   };
 
@@ -90,19 +75,11 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
           <>
             <p>
               {configuration.isConfigured
-                ? "Connect your Spotify account so this app can start using Spotify-authorized features."
+                ? "Connect your Spotify account so this app can start using Spotify's api features."
                 : "Spotify OAuth is not configured yet on the backend."}
             </p>
-            <p>
-              Redirect URI: <strong>{configuration.redirectUri}</strong>
-            </p>
-            {!!scopesLabel && (
-              <p>
-                Requested scopes: <strong>{scopesLabel}</strong>
-              </p>
-            )}
             {session ? (
-              <>
+              <div className='connection-button-container'>
                 <p>
                   Connected as <strong>{session.user}</strong>
                   {session.email ? ` (${session.email})` : ""}.
@@ -110,11 +87,13 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
                 <IonButton color="medium" onClick={onDisconnect}>
                   Disconnect Spotify
                 </IonButton>
-              </>
+              </div>
             ) : (
-              <IonButton disabled={!configuration.isConfigured} onClick={handleConnect}>
-                Connect Spotify
-              </IonButton>
+              <div className="connection-button-container">
+                <IonButton disabled={!configuration.isConfigured} onClick={handleConnect}>
+                  Connect Spotify
+                </IonButton>
+              </div>
             )}
           </>
         )}

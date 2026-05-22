@@ -1,8 +1,8 @@
-import { API_BASE_URL } from "./types";
-import { type SignupPayload, LoginPayload } from "./types";
+import type { AuthUser } from '@dto';
+import { API_BASE_URL, type LoginPayload, type SignupPayload } from './types';
 
 
-export async function loginUser(data: LoginPayload) {
+export async function loginUser(data: LoginPayload): Promise<AuthUser | { error: string }> {
   return fetch(`${API_BASE_URL}/api/login`, {
     method: 'POST',
     credentials: 'include',
@@ -11,7 +11,7 @@ export async function loginUser(data: LoginPayload) {
   }).then(res => res.json());
 }
 
-export async function signupUser(data: SignupPayload) {
+export async function signupUser(data: SignupPayload): Promise<AuthUser | { error: string }> {
   return fetch(`${API_BASE_URL}/api/signup`, {
     method: 'POST',
     credentials: 'include',
@@ -20,7 +20,7 @@ export async function signupUser(data: SignupPayload) {
   }).then(res => res.json());
 }
 
-export async function getMe() {
+export async function getMe(): Promise<AuthUser | null> {
   const res = await fetch(`${API_BASE_URL}/api/me`, {
     method: 'GET',
     credentials: 'include',
@@ -44,4 +44,3 @@ export function buildGoogleOauthUrl(redirectPath = '/home') {
 
   return `${API_BASE_URL}/oauth/google/login?${params.toString()}`;
 }
-
