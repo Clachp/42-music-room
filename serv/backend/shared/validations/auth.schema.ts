@@ -64,14 +64,23 @@ const update = z.object({
   return clean;
 });
 
+const reset = z.object({
+    email : z.string().email("Invalid email format").optional(),
+    token: z.string().optional()
+}
+
+)
+
 const authSchema = {
     login,
     register,
-    update
+    update,
+    reset
 }
 
 export type LoginBody    = z.infer<typeof authSchema.login>;
 export type RegisterBody = z.infer<typeof authSchema.register>;
 export type UpdateBody = z.infer<typeof authSchema.update>;
+export type ResetBody = z.infer<typeof authSchema.reset>;
 
 export default authSchema;

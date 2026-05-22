@@ -71,21 +71,24 @@ model Vote {
 }
 
 model User {
-  id            String   @id @default(uuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
+  id          String   @id @default(uuid())
+  email       String   @unique
+  name        String?
+  createdAt   DateTime @default(now())
 
-  ownedRoom Room?
+  ownedRoom   Room?
 
-  invitedRooms Room[] @relation("RoomInvitedUsers")
-  votes        Vote[]
+  invitedRooms  Room[] @relation("RoomInvitedUsers")
+  votes         Vote[]
 
-  passwordHash  String
-  emailVerified Boolean  @default(false)
-  role          String?
-  refreshToken  RefreshToken[]
-  emailToken    EmailVerificationToken[]
+  passwordHash        String
+  emailVerified       Boolean  @default(false)
+  role                String?
+  refreshToken        RefreshToken[]
+  activationToken     String?
+  activationExpiresAt DateTime?
+  resetToken          String?
+  resetTokenExpiresAt DateTime?
 }
 
 model RefreshToken {
@@ -95,12 +98,4 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   revoked   Boolean  @default(false)
-}
-
-model EmailVerificationToken {
-  id        String   @id @default(uuid())
-  token     String   @unique
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  expiresAt DateTime
 }

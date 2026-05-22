@@ -1,10 +1,17 @@
 import { prisma } from '../lib/prisma';
 import jwt from 'jsonwebtoken';
 import authConfig from '@lib/auth.config';
+import nodemailer from "nodemailer";
+import { randomBytes } from 'crypto';
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;           // 15 minutes (seconds)
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
 
+const transporter = nodemailer.createTransport({
+    host: Bun.env.SMTP_HOST,
+    port: 587,
+    auth: { user: Bun.env.SMTP_USER, pass: Bun.env.SMTP_PASS }
+})
 
 export class AuthService {
 
@@ -34,4 +41,90 @@ export class AuthService {
         return token;
 
     }
+
+    sendActivationEmail = async (userId: string, email: string): Promise<void> => {
+        const token = randomBytes(32).toString('hex')
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
+        const activationUrl = `${Bun.env.APP_URL}/auth/verify-email?token=${token}`
+
+        await prisma.user.update({
+            where: { id: userId },
+            data: {
+                verificationToken: token,
+                verificationExpiresAt: expiresAt
+            }
+        })
+
+        await transporter.sendMail({
+            from: `"My App" <${process.env.SMTP_FROM}>`,
+            to: email,
+            subject: 'Verify your email address',
+            html: `
+      <h2>Verify your email</h2>
+      <p>Click the link below to verify your email address. This link expires in 24 hours.</p>
+      <a href="${activationUrl}" style="...">Verify Email</a>
+      <p>If you didn't create an account, you can safely ignore this email.</p>
+    `
+        })
+
+    }
+
+    requestPasswordReset = async (email: string): Promise<void> => {
+        const user = await prisma.user.findUnique({ where: { email } })
+
+        // Don't reveal whether the email exists
+        if (!user) return
+
+        const token = randomBytes(32).toString('hex')
+        const expiresAt = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
+
+        await prisma.user.update({
+            where: { id: user.id },
+            data: { resetToken: token, resetTokenExpiresAt: expiresAt }
+        })
+
+        const resetUrl = `${process.env.APP_URL}/reset-password?token=${token}`
+
+        await transporter.sendMail({
+            from: `"My App" <${process.env.SMTP_FROM}>`,
+            to: email,
+            subject: 'Reset your password',
+            html: `
+      <h2>Password Reset Request</h2>
+      <p>Click the link below to reset your password. This link expires in 1 hour.</p>
+      <a href="${resetUrl}">Reset Password</a>
+      <p>If you didn't request this, ignore this email. Your password won't change.</p>
+    `
+        })
+    }
+
+    resetPassword = async (token: string, newPassword: string) => {
+      const user = await prisma.user.findFirst({
+        where: { resetToken: token }
+      })
+
+      if (!user) {
+        throw Object.assign(new Error('Invalid or expired reset token'), { status: 400 })
+      }
+
+      if (!user.resetTokenExpiresAt || user.resetTokenExpiresAt < new Date()) {
+        throw Object.assign(new Error('Reset token has expired'), { status: 400 })
+      }
+
+      const passwordHash = await Bun.password.hash(newPassword);
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          password: passwordHash,
+          resetToken: null,
+          resetTokenExpiresAt: null
+        }
+      })
+    }
+
+
+
 }
+
+
