@@ -12,6 +12,7 @@ serv/backend/node_modules
 serv/backend/prisma/generated
 serv/backend/bun.lock
 
-# Oher
+# Other
 
 .codex
+.history

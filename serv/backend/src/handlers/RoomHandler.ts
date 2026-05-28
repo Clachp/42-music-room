@@ -312,6 +312,7 @@ export class RoomHandler {
         return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
       }
 
+      await this.broadcastRoomState(roomId);
       return jsonResponse(playback);
     } catch (error) {
       console.error(error);
@@ -512,6 +513,42 @@ export class RoomHandler {
       console.error(error);
       return jsonResponse(
         { error: error instanceof Error ? error.message : "Failed to pause Spotify playback" },
+        { status: 500 }
+      );
+    }
+  };
+
+  static getVolumeSpotify = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const url = new URL(req.url);
+      const roomId = Number(url.searchParams.get("roomId"));
+      const userId = url.searchParams.get("userId");
+      if (!roomId || !userId) return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      const volume = await SpotifyService.getVolume({ roomId, userId });
+      return jsonResponse({ volume_percent: volume });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ volume_percent: null });
+    }
+  };
+
+  static setVolumeSpotify = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const body = await req.json() as Record<string, unknown>;
+      const roomId = Number(body.roomId);
+      const userId = String(body.userId);
+      const volumePercent = Number(body.volumePercent);
+
+      if (!roomId || !userId || isNaN(volumePercent)) {
+        return jsonResponse({ error: "Missing fields" }, { status: 400 });
+      }
+
+      await SpotifyService.setVolume({ roomId, userId }, volumePercent);
+      return jsonResponse({ ok: true });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to set volume" },
         { status: 500 }
       );
     }

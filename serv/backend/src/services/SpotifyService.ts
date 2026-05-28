@@ -97,6 +97,27 @@ export class SpotifyService {
     return readSpotifyResponse(response);
   }
 
+  static async getVolume(context: RoomSpotifyContext): Promise<number | null> {
+    const response = await this.fetchRoomSpotify(context, "/me/player");
+    if (response.status === 204) return null;
+    const data = await response.json() as { device?: { volume_percent?: number } };
+    return data?.device?.volume_percent ?? null;
+  }
+
+  static async setVolume(context: RoomSpotifyContext, volumePercent: number) {
+    const clamped = Math.max(0, Math.min(100, Math.round(volumePercent)));
+    const response = await this.fetchRoomSpotify(
+      context,
+      `/me/player/volume?volume_percent=${clamped}`,
+      { method: "PUT" }
+    );
+
+    if (!response.ok && response.status !== 204) {
+      const errorText = await response.text();
+      throw new Error(errorText || "Unable to set volume.");
+    }
+  }
+
   static async play({ roomId, userId, positionMs, uris }: SpotifyPlayerPlayInput) {
     const response = await this.fetchRoomSpotify(
       { roomId, userId },
