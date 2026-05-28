@@ -38,6 +38,7 @@ model Room {
 
   queue QueueItem[]
   votes Vote[]
+  delegations Delegation[]
 }
 
 model QueueItem {
@@ -76,6 +77,18 @@ model Vote {
   user   User @relation(fields: [userId], references: [id])
 }
 
+enum DelegationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REVOKED
+}
+
+enum DelegationRole {
+  HOST
+  GUEST
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -92,6 +105,25 @@ model User {
   role          String?
   refreshToken  RefreshToken[]
   emailToken    EmailVerificationToken[]
+
+  delegationsGiven    Delegation[] @relation("DelegationOwner")
+  delegationsReceived Delegation[] @relation("DelegationDelegate")
+}
+
+model Delegation {
+  id         Int              @id @default(autoincrement())
+  ownerId    String
+  delegateId String
+  roomId     Int
+  role       DelegationRole   @default(GUEST)
+  status     DelegationStatus @default(PENDING)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  expiresAt  DateTime?
+
+  owner    User @relation("DelegationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  delegate User @relation("DelegationDelegate", fields: [delegateId], references: [id], onDelete: Cascade)
+  room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
 
 model RefreshToken {

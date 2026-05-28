@@ -4,6 +4,9 @@ import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
 import Room from '@pages/room/Room';
 import Login from '@pages/login/Login';
+import DelegationList from '@pages/delegation/DelegationList';
+import DelegationControl from '@pages/delegation/DelegationControl';
+import DelegationInvite from '@pages/delegation/DelegationInvite';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import NotFound from '@pages/404/404';
 
@@ -70,6 +73,15 @@ function AppRoutes() {
       </PrivateRoute>
       <PrivateRoute exact path="/room/:roomId">
         <Room />
+      </PrivateRoute>
+      <PrivateRoute exact path="/delegation">
+        <DelegationList />
+      </PrivateRoute>
+      <PrivateRoute exact path="/delegation/new">
+        <DelegationInvite />
+      </PrivateRoute>
+      <PrivateRoute exact path="/delegation/:id/control">
+        <DelegationControl />
       </PrivateRoute>
       <Route exact path="/404">
         <NotFound />

@@ -10,9 +10,10 @@ import {
   IonList,
   IonPage,
   IonSpinner,
-  IonText
+  IonText,
+  IonToast
 } from '@ionic/react';
-import { arrowDownOutline, arrowUpOutline, addOutline } from 'ionicons/icons';
+import { arrowDownOutline, arrowUpOutline, addOutline, peopleOutline } from 'ionicons/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Room.css';
@@ -20,6 +21,7 @@ import Header from '../../shared/components/header/Header';
 import { QueueVoteRequest, QueueVoteStatus, RoomLiveState, RoomQueueItem } from '@dto';
 import PlayerController from '@components/player-controller/PlayerController';
 import SongSearch from '@components/song-search/SongSearch';
+import RoomMembersModal from '@components/room-members/RoomMembersModal';
 import { useAuth } from '@context/AuthContext';
 import {
   playNextRoomTrack,
@@ -28,6 +30,7 @@ import {
   voteOnQueueItem as voteOnQueueItemRequest
 } from '@services/Room.service';
 import { pauseSpotify, playSpotify } from '@services/Spotify.service';
+import { listDelegations, sendPlayerAction } from '@services/Delegation.service';
 
 const getVoteButtonColor = (
   userVote: QueueVoteStatus | null,
@@ -65,10 +68,13 @@ const Room: React.FC = () => {
   const [isRoomLoading, setIsRoomLoading] = useState(true);
   const [roomError, setRoomError] = useState('');
   const [isSongSearchOpen, setIsSongSearchOpen] = useState(false);
+  const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [isVotingQueueItemId, setIsVotingQueueItemId] = useState<number | null>(null);
   const [activePlayerAction, setActivePlayerAction] = useState<'next' | 'pause' | 'play' | null>(
     null
   );
+  const [myDelegationId, setMyDelegationId] = useState<number | null>(null);
+  const [permissionToast, setPermissionToast] = useState(false);
   const lastSyncedPlaybackSignature = useRef('');
   const hasReceivedLiveState = useRef(false);
 
@@ -110,6 +116,16 @@ const Room: React.FC = () => {
   }, [roomId, userId]);
 
   const isRoomOwner = liveState?.ownerId === userId;
+
+  useEffect(() => {
+    if (!userId || !roomId || isRoomOwner) { setMyDelegationId(null); return; }
+    listDelegations('delegate', 'ACCEPTED', roomId)
+      .then(({ delegations }) => {
+        const host = delegations.find((d) => d.role === 'HOST');
+        setMyDelegationId(host?.id ?? null);
+      })
+      .catch(() => setMyDelegationId(null));
+  }, [userId, roomId, isRoomOwner]);
   const queueTracks = liveState?.queue ?? [];
   const roomPlayback = liveState?.roomPlayback ?? null;
   const currentlyPlaying = liveState?.spotifyPlayback?.item ?? null;
@@ -235,6 +251,20 @@ const Room: React.FC = () => {
     }
   };
 
+  const callDelegatePlayerAction = async (action: 'play' | 'pause' | 'next') => {
+    if (!myDelegationId) return;
+    setActivePlayerAction(action);
+    setRoomError('');
+    try {
+      await sendPlayerAction(myDelegationId, action);
+    } catch (error) {
+      setRoomError(error instanceof Error ? error.message : 'Unable to perform action.');
+    } finally {
+      setActivePlayerAction(null);
+    }
+  };
+
+  const isHostDelegate = myDelegationId !== null;
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
   const coverArtUrl = currentlyPlaying?.album.images[0]?.url;
   const trackUrl = currentlyPlaying?.external_urls?.spotify;
@@ -248,7 +278,7 @@ const Room: React.FC = () => {
       <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
         <div className={`room-page-content ${isRoomOwner ? 'room-page-content-with-player' : ''}`}>
-          <div className='ion-display-flex ion-justify-content-center'>
+          <div className='ion-display-flex ion-justify-content-center' style={{ gap: 8 }}>
             <IonButton
               className='ion-padding'
               color='warning'
@@ -257,6 +287,15 @@ const Room: React.FC = () => {
             >
               <IonIcon icon={addOutline} className='ion-padding-end' />
               Propose a song
+            </IonButton>
+            <IonButton
+              className='ion-padding'
+              color='medium'
+              onClick={() => setIsMembersOpen(true)}
+              disabled={!roomId}
+            >
+              <IonIcon icon={peopleOutline} className='ion-padding-end' />
+              Members
             </IonButton>
           </div>
           {!roomId && (
@@ -384,22 +423,34 @@ const Room: React.FC = () => {
           </IonList>
         </div>
       </IonContent>
-      {!isRoomLoading && isRoomOwner && (
+      {!isRoomLoading && (
         <PlayerController
           activeAction={activePlayerAction}
           disabled={false}
           isPlaying={isCurrentTrackPlaying}
           isNextDisabled={!hasQueuedTracks}
-          onNext={() => void callRoomPlaybackEndpoint('next', 'next')}
-          onTogglePlayback={() =>
-            void (
-              isCurrentTrackPlaying
+          onNext={() => {
+            if (!isRoomOwner && !isHostDelegate) {
+              setPermissionToast(true);
+              return;
+            }
+            void (isRoomOwner
+              ? callRoomPlaybackEndpoint('next', 'next')
+              : callDelegatePlayerAction('next'));
+          }}
+          onTogglePlayback={() => {
+            if (!isRoomOwner && !isHostDelegate) {
+              setPermissionToast(true);
+              return;
+            }
+            void (isRoomOwner
+              ? isCurrentTrackPlaying
                 ? callSpotifyPlayerEndpoint('pause', 'pause')
                 : roomPlayback?.hasCustomQueue
                   ? callRoomPlaybackEndpoint('play', 'play')
                   : callSpotifyPlayerEndpoint('play', 'play')
-            )
-          }
+              : callDelegatePlayerAction(isCurrentTrackPlaying ? 'pause' : 'play'));
+          }}
         />
       )}
       <SongSearch
@@ -407,6 +458,20 @@ const Room: React.FC = () => {
         onClose={() => setIsSongSearchOpen(false)}
         roomId={roomId}
         userId={userId ?? ''}
+      />
+      <RoomMembersModal
+        isOpen={isMembersOpen}
+        onClose={() => setIsMembersOpen(false)}
+        roomId={roomId}
+        isOwner={isRoomOwner}
+      />
+      <IonToast
+        isOpen={permissionToast}
+        onDidDismiss={() => setPermissionToast(false)}
+        message="Only Hosts can control playback."
+        duration={2500}
+        position="bottom"
+        color="warning"
       />
     </IonPage>
   );
