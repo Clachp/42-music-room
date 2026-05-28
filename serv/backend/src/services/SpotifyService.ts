@@ -84,17 +84,32 @@ export class SpotifyService {
   }
 
   static async getCurrentlyPlaying(context: RoomSpotifyContext) {
-    const response = await this.fetchRoomSpotify(context, "/me/player/currently-playing");
+    const response = await this.fetchRoomSpotify(context, "/me/player");
 
     if (response.status === 204) {
       return {
         is_playing: false,
         item: null,
-        progress_ms: 0
+        progress_ms: 0,
+        device: null
       };
     }
 
     return readSpotifyResponse(response);
+  }
+
+  static async setVolume(context: RoomSpotifyContext, volumePercent: number) {
+    const clamped = Math.max(0, Math.min(100, Math.round(volumePercent)));
+    const response = await this.fetchRoomSpotify(
+      context,
+      `/me/player/volume?volume_percent=${clamped}`,
+      { method: "PUT" }
+    );
+
+    if (!response.ok && response.status !== 204) {
+      const errorText = await response.text();
+      throw new Error(errorText || "Unable to set volume.");
+    }
   }
 
   static async play({ roomId, userId, positionMs, uris }: SpotifyPlayerPlayInput) {

@@ -16,5 +16,6 @@ router.get("/spotify/playback/current", RoomHandler.getSpotifyCurrentPlayback);
 router.post("/spotify/playback/play", RoomHandler.playSpotify);
 router.post("/spotify/playback/pause", RoomHandler.pauseSpotify);
 router.post("/spotify/playback/next", RoomHandler.nextSpotify);
+router.put("/spotify/playback/volume", RoomHandler.setVolumeSpotify);
 router.post("/queue/remove", RoomHandler.removeQueueItem);
 router.post("/vote", RoomHandler.voteOnQueueItem);

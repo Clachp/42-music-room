@@ -103,3 +103,17 @@ export async function pauseSpotify(payload: RoomSpotifyRequest): Promise<void> {
 export async function nextSpotify(payload: RoomSpotifyRequest): Promise<void> {
   return postSpotifyPlaybackAction('next', payload);
 }
+
+export async function setSpotifyVolume(
+  payload: RoomSpotifyRequest & { volumePercent: number }
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/spotify/playback/volume`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    throw new Error('Unable to set volume.');
+  }
+}

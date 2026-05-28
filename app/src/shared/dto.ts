@@ -115,6 +115,9 @@ export type SpotifyCurrentlyPlayingResponse = {
   is_playing?: boolean;
   item: SpotifyPlaybackTrack | null;
   progress_ms?: number;
+  device?: {
+    volume_percent: number;
+  } | null;
 };
 
 export type SpotifySearchResults = {

@@ -29,7 +29,7 @@ import {
   subscribeToRoomLiveState,
   voteOnQueueItem as voteOnQueueItemRequest
 } from '@services/Room.service';
-import { pauseSpotify, playSpotify } from '@services/Spotify.service';
+import { pauseSpotify, playSpotify, setSpotifyVolume } from '@services/Spotify.service';
 import { listDelegations, sendPlayerAction } from '@services/Delegation.service';
 
 const getVoteButtonColor = (
@@ -75,6 +75,8 @@ const Room: React.FC = () => {
   );
   const [myDelegationId, setMyDelegationId] = useState<number | null>(null);
   const [permissionToast, setPermissionToast] = useState(false);
+  const [progressMs, setProgressMs] = useState(0);
+  const [volumePercent, setVolumePercent] = useState<number | undefined>(undefined);
   const lastSyncedPlaybackSignature = useRef('');
   const hasReceivedLiveState = useRef(false);
 
@@ -126,10 +128,29 @@ const Room: React.FC = () => {
       })
       .catch(() => setMyDelegationId(null));
   }, [userId, roomId, isRoomOwner]);
+
   const queueTracks = liveState?.queue ?? [];
   const roomPlayback = liveState?.roomPlayback ?? null;
   const currentlyPlaying = liveState?.spotifyPlayback?.item ?? null;
   const isCurrentTrackPlaying = Boolean(liveState?.spotifyPlayback?.is_playing);
+
+  // Sync progress from SSE then tick locally
+  useEffect(() => {
+    const serverProgress = liveState?.spotifyPlayback?.progress_ms ?? 0;
+    setProgressMs(serverProgress);
+  }, [liveState?.spotifyPlayback?.progress_ms, liveState?.spotifyPlayback?.item?.uri]);
+
+  useEffect(() => {
+    if (!isCurrentTrackPlaying) return;
+    const id = setInterval(() => setProgressMs((p) => p + 1000), 1000);
+    return () => clearInterval(id);
+  }, [isCurrentTrackPlaying, liveState?.spotifyPlayback?.item?.uri]);
+
+  // Sync volume from SSE
+  useEffect(() => {
+    const vol = liveState?.spotifyPlayback?.device?.volume_percent;
+    if (typeof vol === 'number') setVolumePercent(vol);
+  }, [liveState?.spotifyPlayback?.device?.volume_percent]);
 
   useEffect(() => {
     if (!isRoomOwner || !roomPlayback?.hasCustomQueue || !roomPlayback.currentTrack || !roomId || !userId) {
@@ -265,6 +286,16 @@ const Room: React.FC = () => {
   };
 
   const isHostDelegate = myDelegationId !== null;
+
+  const handleVolumeChange = async (vol: number) => {
+    if (!userId || !roomId) return;
+    setVolumePercent(vol);
+    try {
+      await setSpotifyVolume({ roomId, userId, volumePercent: vol });
+    } catch {
+      // volume change failure is non-critical
+    }
+  };
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
   const coverArtUrl = currentlyPlaying?.album.images[0]?.url;
   const trackUrl = currentlyPlaying?.external_urls?.spotify;
@@ -429,6 +460,11 @@ const Room: React.FC = () => {
           disabled={false}
           isPlaying={isCurrentTrackPlaying}
           isNextDisabled={!hasQueuedTracks}
+          progressMs={progressMs}
+          durationMs={currentlyPlaying?.duration_ms}
+          volumePercent={volumePercent}
+          canControlVolume={isRoomOwner || isHostDelegate}
+          onVolumeChange={(vol) => void handleVolumeChange(vol)}
           onNext={() => {
             if (!isRoomOwner && !isHostDelegate) {
               setPermissionToast(true);
