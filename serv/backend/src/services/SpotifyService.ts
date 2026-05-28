@@ -84,18 +84,24 @@ export class SpotifyService {
   }
 
   static async getCurrentlyPlaying(context: RoomSpotifyContext) {
-    const response = await this.fetchRoomSpotify(context, "/me/player");
+    const response = await this.fetchRoomSpotify(context, "/me/player/currently-playing");
 
     if (response.status === 204) {
       return {
         is_playing: false,
         item: null,
-        progress_ms: 0,
-        device: null
+        progress_ms: 0
       };
     }
 
     return readSpotifyResponse(response);
+  }
+
+  static async getVolume(context: RoomSpotifyContext): Promise<number | null> {
+    const response = await this.fetchRoomSpotify(context, "/me/player");
+    if (response.status === 204) return null;
+    const data = await response.json() as { device?: { volume_percent?: number } };
+    return data?.device?.volume_percent ?? null;
   }
 
   static async setVolume(context: RoomSpotifyContext, volumePercent: number) {

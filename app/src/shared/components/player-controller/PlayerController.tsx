@@ -1,5 +1,6 @@
 import { IonButton, IonIcon, IonRange } from '@ionic/react';
 import { pause, play, playSkipForward, volumeLow, volumeHigh } from 'ionicons/icons';
+import { useRef } from 'react';
 import './PlayerController.css';
 
 type PlayerControllerAction = 'next' | 'pause' | 'play' | null;
@@ -36,6 +37,7 @@ const PlayerController: React.FC<PlayerControllerProps> = ({
   canControlVolume = false,
   onVolumeChange
 }) => {
+  const volumeDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const areControlsDisabled = disabled || activeAction !== null;
   const hasProgress = typeof progressMs === 'number' && typeof durationMs === 'number' && durationMs > 0;
   const hasVolume = typeof volumePercent === 'number';
@@ -89,7 +91,11 @@ const PlayerController: React.FC<PlayerControllerProps> = ({
                 max={100}
                 value={volumePercent}
                 disabled={!canControlVolume}
-                onIonKnobMoveEnd={(e) => onVolumeChange?.(e.detail.value as number)}
+                onIonChange={(e) => {
+                const val = e.detail.value as number;
+                if (volumeDebounce.current) clearTimeout(volumeDebounce.current);
+                volumeDebounce.current = setTimeout(() => onVolumeChange?.(val), 300);
+              }}
               />
               <IonIcon icon={volumeHigh} className='player-volume-icon' />
             </div>

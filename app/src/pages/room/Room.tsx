@@ -146,11 +146,16 @@ const Room: React.FC = () => {
     return () => clearInterval(id);
   }, [isCurrentTrackPlaying, liveState?.spotifyPlayback?.item?.uri]);
 
-  // Sync volume from SSE
+  // Fetch volume once when room loads
   useEffect(() => {
-    const vol = liveState?.spotifyPlayback?.device?.volume_percent;
-    if (typeof vol === 'number') setVolumePercent(vol);
-  }, [liveState?.spotifyPlayback?.device?.volume_percent]);
+    if (!userId || !roomId) return;
+    fetch(`http://localhost:4000/spotify/playback/volume?roomId=${roomId}&userId=${userId}`, { credentials: 'include' })
+      .then((r) => r.json())
+      .then((data: { volume_percent: number | null }) => {
+        if (typeof data.volume_percent === 'number') setVolumePercent(data.volume_percent);
+      })
+      .catch(() => {});
+  }, [roomId, userId]);
 
   useEffect(() => {
     if (!isRoomOwner || !roomPlayback?.hasCustomQueue || !roomPlayback.currentTrack || !roomId || !userId) {
@@ -289,11 +294,17 @@ const Room: React.FC = () => {
 
   const handleVolumeChange = async (vol: number) => {
     if (!userId || !roomId) return;
+    const prev = volumePercent;
     setVolumePercent(vol);
     try {
       await setSpotifyVolume({ roomId, userId, volumePercent: vol });
-    } catch {
-      // volume change failure is non-critical
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('VOLUME_CONTROL_DISALLOW')) {
+        setVolumePercent(undefined);
+      } else {
+        setVolumePercent(prev);
+      }
     }
   };
   const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
@@ -482,9 +493,11 @@ const Room: React.FC = () => {
             void (isRoomOwner
               ? isCurrentTrackPlaying
                 ? callSpotifyPlayerEndpoint('pause', 'pause')
-                : roomPlayback?.hasCustomQueue
-                  ? callRoomPlaybackEndpoint('play', 'play')
-                  : callSpotifyPlayerEndpoint('play', 'play')
+                : currentlyPlaying
+                  ? callSpotifyPlayerEndpoint('play', 'play')
+                  : roomPlayback?.hasCustomQueue
+                    ? callRoomPlaybackEndpoint('play', 'play')
+                    : callSpotifyPlayerEndpoint('play', 'play')
               : callDelegatePlayerAction(isCurrentTrackPlaying ? 'pause' : 'play'));
           }}
         />

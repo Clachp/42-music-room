@@ -114,6 +114,7 @@ export async function setSpotifyVolume(
   });
 
   if (!response.ok) {
-    throw new Error('Unable to set volume.');
+    const body = await response.json().catch(() => ({})) as { error?: string };
+    throw new Error(body.error ?? 'Unable to set volume.');
   }
 }
