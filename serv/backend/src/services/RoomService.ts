@@ -102,7 +102,8 @@ const accessibleRoomWhere = (roomId: number, userId: string) => ({
   OR: [
     { isPublic: true },
     { ownerId: userId },
-    { invitedUsers: { some: { id: userId } } }
+    { invitedUsers: { some: { id: userId } } },
+    { delegations: { some: { delegateId: userId, status: "ACCEPTED" } } }
   ]
 });
 
@@ -361,7 +362,7 @@ export class RoomService {
     };
   }
 
-  static createRoom({ name, ownerId, isPublic = true, spotifySession }: CreateRoomInput) {
+  static createRoom({ name, ownerId, isPublic = false, spotifySession }: CreateRoomInput) {
     return prisma.room.create({
       data: {
         name,
@@ -385,8 +386,9 @@ export class RoomService {
     return prisma.room.findMany({
       where: {
         OR: [
-          { isPublic: true },
-          { invitedUsers: { some: { id: userId } } }
+          { ownerId: userId },
+          { invitedUsers: { some: { id: userId } } },
+          { delegations: { some: { delegateId: userId, status: "ACCEPTED" } } }
         ]
       },
       include: {

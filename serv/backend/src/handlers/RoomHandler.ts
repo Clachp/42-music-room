@@ -33,7 +33,7 @@ export class RoomHandler {
       const body = await req.json() as Record<string, unknown>;
       const name = typeof body.name === "string" ? body.name : "";
       const ownerId = String(body.ownerId);
-      const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
+      const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : false;
       const spotifySession =
         body.spotifySession && typeof body.spotifySession === "object"
           ? body.spotifySession as Record<string, unknown>
