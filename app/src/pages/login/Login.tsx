@@ -10,7 +10,7 @@ import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
-import { loginUser, signupUser } from '@services/Authentication.service';
+import { loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
 import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router"
 
@@ -24,7 +24,7 @@ export default function Login({ initialMode = "login", setUser }: {
   initialMode?: "login" | "signup";
   setUser: (user: User) => void;
 }) {
-  const [mode, setMode] = useState<"login" | "signup">(initialMode);
+  const [mode, setMode] = useState<"login" | "signup" | "password-reset">(initialMode);
   const [step, setStep] = useState(0);
   const [isTouched, setIsTouched] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -93,13 +93,27 @@ export default function Login({ initialMode = "login", setUser }: {
     }
   };
 
+  const onResetPassword = async (data: { email: string }) => {
+    setAuthError(null);
+    try {
+      const res = await sendPasswordResetEmail(data);
+
+      if (res.error) {
+        setAuthError(res.error || 'Une erreur est survenue, réessaie.');
+        return;
+      }
+    } catch {
+      setAuthError('Une erreur est survenue, réessaie.');
+    }
+  }
+
   return (
     <IonPage>
       <IonContent fullscreen>
         <div className="ion-padding auth-page">
           <div className="auth-card">
 
-            <h1>{isLogin ? "Welcome back" : "Subscribe to Music-Room"}</h1>
+            <h1>{isLogin ? "Welcome back" : mode === "password-reset" ? "Reset your password" : "Subscribe to Music-Room"}</h1>
 
             <form
               className="auth-form"
@@ -107,31 +121,32 @@ export default function Login({ initialMode = "login", setUser }: {
               onKeyDown={(e) => { if (e.key === 'Enter' && !isValid) { e.preventDefault(); handleNext(); } }}
             >
 
-              <Controller
-                control={control}
-                name="email"
-                render={({ field }) => (
-                  <div>
-                    <p>email address</p>
-                    <IonInput
-                      type="email"
-                      fill="outline"
-                      clearInput={true}
-                      class="custom"
-                      className={`${step > 0 && 'ion-valid'} ${step === 0 && isTouched && 'ion-invalid ion-touched'}`}
-                      labelPlacement="stacked"
-                      placeholder="name@domain.com"
-                      enterkeyhint="next"
-                      value={field.value}
-                      errorText={errors.email?.message}
-                      onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
-                      onIonBlur={field.onBlur}
-                    />
-                  </div>
-                )}
-              />
+              {mode !== "password-reset" &&
+                <Controller
+                  control={control}
+                  name="email"
+                  render={({ field }) => (
+                    <div>
+                      <p>email address</p>
+                      <IonInput
+                        type="email"
+                        fill="outline"
+                        clearInput={true}
+                        class="custom"
+                        className={`${step > 0 && 'ion-valid'} ${step === 0 && isTouched && 'ion-invalid ion-touched'}`}
+                        labelPlacement="stacked"
+                        placeholder="name@domain.com"
+                        enterkeyhint="next"
+                        value={field.value}
+                        errorText={errors.email?.message}
+                        onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
+                        onIonBlur={field.onBlur}
+                      />
+                    </div>
+                  )}
+                />}
 
-              {step >= 1 &&
+              {(step >= 1 && mode !== "password-reset") &&
                 <Controller
                   control={control}
                   name="password"
@@ -153,9 +168,51 @@ export default function Login({ initialMode = "login", setUser }: {
                       >
                         <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
                       </IonInput>
+                      {isLogin && (
+                        <div>
+                          <button type="button" onClick={() => setMode("password-reset")}>Mot de passe oublié ?</button>
+                        </div>
+                      )}
                     </div>
                   )}
                 />}
+
+              {mode === "password-reset" &&
+                <form
+                  className="auth-form"
+                  onSubmit={handleSubmit(onResetPassword)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !isValid) { e.preventDefault(); } }}
+                >
+
+                  <Controller
+                    control={control}
+                    name="email"
+                    render={({ field }) => (
+                      <div>
+                        <p>email address</p>
+                        <IonInput
+                          type="email"
+                          fill="outline"
+                          clearInput={true}
+                          class="custom"
+                          className={`${isTouched && 'ion-invalid ion-touched'}`}
+                          labelPlacement="stacked"
+                          placeholder="name@domain.com"
+                          enterkeyhint="next"
+                          value={field.value}
+                          errorText={errors.email?.message}
+                          onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
+                          onIonBlur={field.onBlur}
+                        />
+                      </div>
+                    )}
+                  />
+                  <IonButton type="submit" disabled={!isFormValid}>Envoyer le lien de réinitialisation</IonButton>
+
+                </form>
+
+
+              }
 
               {(mode === "signup" && step >= 2) &&
                 <Controller

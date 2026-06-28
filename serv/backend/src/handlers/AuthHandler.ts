@@ -130,26 +130,6 @@ export class AuthHandler {
 
   }
 
-  static resend: ValidatedHandler<ResetBody> = async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
-    try {
-      const email = body.email;
-      if (!email) throw new BadRequestError('No Email sent');
-
-      const user = await prisma.user.findFirst({ where: { email, emailVerified: false } })
-      if (!user) throw new NotFoundError('User not found');
-
-      await authService.sendActivationEmail(user.id, user.email)
-
-      return new Response(
-        JSON.stringify({ message: 'If that email exists, a verification link has been sent.' }),
-        { status: 200 }
-      );
-
-    } catch (err) {
-      return handleError(err);
-    }
-  }
-
   static me = async (req: Request, _params: Record<string, string>): Promise<Response> => {
     try {
       const authUser = getUser(req);
@@ -235,11 +215,32 @@ export class AuthHandler {
     }
   }
 
+  static resend: ValidatedHandler<ResetBody> = async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
+    try {
+      const email = body.email;
+      if (!email) throw new BadRequestError('No Email sent');
+
+      const user = await prisma.user.findFirst({ where: { email, emailVerified: false } })
+      if (!user) throw new NotFoundError('User not found');
+
+      await authService.sendActivationEmail(user.id, user.email)
+
+      return new Response(
+        JSON.stringify({ message: 'If that email exists, a verification link has been sent.' }),
+        { status: 200 }
+      );
+
+    } catch (err) {
+      return handleError(err);
+    }
+  }
+
   static reset: ValidatedHandler<ResetBody> = async (_req: Request, _params: Record<string, string>, body): Promise<Response> => {
     try {
       const password = body.password;
       const token = body.resetToken;
       if (!password || !token) throw new BadRequestError('Missing data');
+      
       await authService.resetPassword(token, password)
 
       return new Response(
