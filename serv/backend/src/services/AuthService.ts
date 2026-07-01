@@ -56,7 +56,7 @@ export class AuthService {
         })
 
         await transporter.sendMail({
-            from: `"My App" <${Bun.env.SMTP_FROM}>`,
+            from: `"Music-Room" <${Bun.env.SMTP_FROM}>`,
             to: email,
             subject: 'Verify your email address',
             html: `
@@ -81,12 +81,12 @@ export class AuthService {
         await prisma.user.update({
             where: { id: user.id },
             data: { resetToken: token, resetTokenExpiresAt: expiresAt }
-        })
+        })   
 
-        const resetUrl = `${process.env.APP_URL}/reset-password?token=${token}`
+        const resetUrl = `${Bun.env.APP_URL}/reset-password?token=${token}`
 
         await transporter.sendMail({
-            from: `"My App" <${process.env.SMTP_FROM}>`,
+            from: `"Music-Room" <${Bun.env.SMTP_FROM}>`,
             to: email,
             subject: 'Reset your password',
             html: `

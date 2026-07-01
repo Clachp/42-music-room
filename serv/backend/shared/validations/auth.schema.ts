@@ -23,6 +23,10 @@ const login = z.object({
     password: z.string().min(1, "Password is required")
 });
 
+const forgotPassword = z.object({
+    email: z.string().trim().min(1, "Email is required").email("Invalid email format"),
+});
+
 const register = z.object({
     username: usernameSchema,
     email: z.string().email("Invalid email format"),
@@ -76,12 +80,14 @@ const authSchema = {
     login,
     register,
     update,
-    reset
+    reset,
+    forgotPassword
 }
 
 export type LoginBody    = z.infer<typeof authSchema.login>;
 export type RegisterBody = z.infer<typeof authSchema.register>;
 export type UpdateBody = z.infer<typeof authSchema.update>;
 export type ResetBody = z.infer<typeof authSchema.reset>;
+export type ForgotPasswordBody = z.infer<typeof authSchema.forgotPassword>;
 
 export default authSchema;

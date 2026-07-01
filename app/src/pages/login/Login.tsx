@@ -4,6 +4,7 @@ import {
   IonPage,
   IonInput,
   IonInputPasswordToggle,
+  useIonToast,
 } from '@ionic/react';
 import { useForm, Controller } from 'react-hook-form';
 import type { Resolver } from 'react-hook-form';
@@ -28,7 +29,7 @@ export default function Login({ initialMode = "login", setUser }: {
   const [step, setStep] = useState(0);
   const [isTouched, setIsTouched] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-
+  const [presentToast] = useIonToast();
   const history = useHistory();
   const location = useLocation<{ from?: string }>();
 
@@ -41,7 +42,11 @@ export default function Login({ initialMode = "login", setUser }: {
 
   const resolver: Resolver<RegisterBody> = useCallback(
     async (values, context, options) => {
-      const schema = modeRef.current === 'login' ? authSchema.login : authSchema.register;
+      const schema = modeRef.current === 'login'
+        ? authSchema.login
+        : modeRef.current === 'password-reset'
+        ? authSchema.forgotPassword
+        : authSchema.register;
       return (zodResolver(schema) as unknown as Resolver<RegisterBody>)(values, context, options);
     }, []
   );
@@ -100,8 +105,21 @@ export default function Login({ initialMode = "login", setUser }: {
 
       if (res.error) {
         setAuthError(res.error || 'Une erreur est survenue, réessaie.');
+          presentToast({
+          message: res.message || 'Une erreur est survenue, réessaie.',
+          duration: 3000,
+          color: 'danger',
+          position: 'bottom',
+        });
         return;
       }
+
+        presentToast({
+        message: res.message || 'Un email de réinitialisation a été envoyé si l\'email existe.' ,
+        duration: 3000,
+        color: 'success',
+        position: 'bottom',
+      });
     } catch {
       setAuthError('Une erreur est survenue, réessaie.');
     }
@@ -118,7 +136,11 @@ export default function Login({ initialMode = "login", setUser }: {
             <form
               className="auth-form"
               onSubmit={handleSubmit(onSubmit)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !isValid) { e.preventDefault(); handleNext(); } }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                if (mode === 'password-reset') { e.preventDefault(); handleSubmit(onResetPassword)(); return; }
+                if (!isValid) { e.preventDefault(); handleNext(); }
+              }}
             >
 
               {mode !== "password-reset" &&
@@ -178,11 +200,7 @@ export default function Login({ initialMode = "login", setUser }: {
                 />}
 
               {mode === "password-reset" &&
-                <form
-                  className="auth-form"
-                  onSubmit={handleSubmit(onResetPassword)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !isValid) { e.preventDefault(); } }}
-                >
+                <div className="auth-form">
 
                   <Controller
                     control={control}
@@ -197,7 +215,6 @@ export default function Login({ initialMode = "login", setUser }: {
                           class="custom"
                           className={`${isTouched && 'ion-invalid ion-touched'}`}
                           labelPlacement="stacked"
-                          placeholder="name@domain.com"
                           enterkeyhint="next"
                           value={field.value}
                           errorText={errors.email?.message}
@@ -207,11 +224,9 @@ export default function Login({ initialMode = "login", setUser }: {
                       </div>
                     )}
                   />
-                  <IonButton type="submit" disabled={!isFormValid}>Envoyer le lien de réinitialisation</IonButton>
+                  <IonButton type="button" disabled={!isFormValid} onClick={handleSubmit(onResetPassword)}>Envoyer le lien de réinitialisation</IonButton>
 
-                </form>
-
-
+                </div>
               }
 
               {(mode === "signup" && step >= 2) &&

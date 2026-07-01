@@ -56,5 +56,6 @@ export class InternalServerError extends ApiError {
 export const handleError = (err: unknown): Response => {
   if (err instanceof ApiError)
     return json({ error: err.message, code: err.code }, err.statusCode);
+  console.error(err);
   return json({ error: 'Internal Server Error', code: 'INTERNAL_SERVER_ERROR' }, 500);
 };
