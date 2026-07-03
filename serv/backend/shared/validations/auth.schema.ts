@@ -72,16 +72,27 @@ const reset = z.object({
     email : z.string().email("Invalid email format").optional(),
     password: passwordSchema.optional(),
     resetToken: z.string().optional()
-}
-
-)
+});
 
 const newPassword = z.object({
     password: passwordSchema,
     password_confirmation: passwordSchema
-}).refine((data) => data.password === data.password_confirmation, {
-    path: ["password_confirmation"],
-    message: "Passwords do not match"
+})
+.superRefine((data, ctx) => {
+    if (data.password && !data.password_confirmation) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["password_confirmation"],
+            message: "Password confirmation is required",
+        });
+    }
+    if (data.password && data.password_confirmation && data.password !== data.password_confirmation) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["password_confirmation"],
+            message: "Passwords do not match",
+        });
+    }
 });
 
 const authSchema = {
