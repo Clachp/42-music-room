@@ -47,3 +47,12 @@ export async function sendPasswordResetEmail(data: { email: string }) {
   }).then(res => res.json());
 }
 
+export async function resetPassword(data: { password: string; resetToken: string }) {
+  return fetch(`${API_BASE_URL}/api/reset`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  }).then(res => res.json());
+}
+

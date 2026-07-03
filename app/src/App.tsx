@@ -4,6 +4,7 @@ import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
 import Room from '@pages/room/Room';
 import Login from '@pages/login/Login';
+import ResetPassword from '@pages/reset-password/ResetPassword';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import NotFound from '@pages/404/404';
 
@@ -64,6 +65,9 @@ function AppRoutes() {
       </Route>
       <Route exact path="/signup">
         <Login initialMode="signup" setUser={setUser} />
+      </Route>
+      <Route exact path="/reset-password">
+        <ResetPassword />
       </Route>
       <PrivateRoute exact path="/home">
         <Home />

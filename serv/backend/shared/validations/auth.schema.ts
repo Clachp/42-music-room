@@ -76,12 +76,21 @@ const reset = z.object({
 
 )
 
+const newPassword = z.object({
+    password: passwordSchema,
+    password_confirmation: passwordSchema
+}).refine((data) => data.password === data.password_confirmation, {
+    path: ["password_confirmation"],
+    message: "Passwords do not match"
+});
+
 const authSchema = {
     login,
     register,
     update,
     reset,
-    forgotPassword
+    forgotPassword,
+    newPassword
 }
 
 export type LoginBody    = z.infer<typeof authSchema.login>;
@@ -89,5 +98,6 @@ export type RegisterBody = z.infer<typeof authSchema.register>;
 export type UpdateBody = z.infer<typeof authSchema.update>;
 export type ResetBody = z.infer<typeof authSchema.reset>;
 export type ForgotPasswordBody = z.infer<typeof authSchema.forgotPassword>;
+export type NewPasswordBody = z.infer<typeof authSchema.newPassword>;
 
 export default authSchema;

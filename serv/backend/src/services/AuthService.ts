@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import authConfig from '@lib/auth.config';
 import nodemailer from "nodemailer";
 import { randomBytes } from 'crypto';
+import { BadRequestError, NotFoundError } from '@lib/errors';
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;           // 15 minutes (seconds)
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
@@ -104,11 +105,11 @@ export class AuthService {
       })
 
       if (!user) {
-        throw Object.assign(new Error('Invalid or expired reset token'), { status: 400 })
+        throw new NotFoundError('Reset token')
       }
 
       if (!user.resetTokenExpiresAt || user.resetTokenExpiresAt < new Date()) {
-        throw Object.assign(new Error('Reset token has expired'), { status: 400 })
+        throw new BadRequestError('Reset token has expired')
       }
 
       const passwordHash = await Bun.password.hash(newPassword);

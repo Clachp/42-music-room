@@ -109,7 +109,7 @@ export default function Login({ initialMode = "login", setUser }: {
           message: res.message || 'Une erreur est survenue, réessaie.',
           duration: 3000,
           color: 'danger',
-          position: 'bottom',
+          position: 'top',
         });
         return;
       }
@@ -118,7 +118,7 @@ export default function Login({ initialMode = "login", setUser }: {
         message: res.message || 'Un email de réinitialisation a été envoyé si l\'email existe.' ,
         duration: 3000,
         color: 'success',
-        position: 'bottom',
+        position: 'top',
       });
     } catch {
       setAuthError('Une erreur est survenue, réessaie.');
