@@ -160,7 +160,7 @@ export default function Login({ initialMode = "login", setUser }: {
                         placeholder="name@domain.com"
                         enterkeyhint="next"
                         value={field.value}
-                        errorText={errors.email?.message}
+                        errorText={step === 0 && isTouched && field.value ? errors.email?.message : undefined}
                         onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
                         onIonBlur={field.onBlur}
                       />
@@ -184,7 +184,7 @@ export default function Login({ initialMode = "login", setUser }: {
                         labelPlacement="stacked"
                         enterkeyhint="next"
                         value={field.value}
-                        errorText={errors.password?.message}
+                        errorText={step === 1 && isTouched && field.value ? errors.password?.message : undefined}
                         onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
                         onIonBlur={field.onBlur}
                       >
@@ -217,7 +217,7 @@ export default function Login({ initialMode = "login", setUser }: {
                           labelPlacement="stacked"
                           enterkeyhint="next"
                           value={field.value}
-                          errorText={errors.email?.message}
+                          errorText={isTouched && field.value ? errors.email?.message : undefined}
                           onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null) }}
                           onIonBlur={field.onBlur}
                         />
@@ -245,7 +245,7 @@ export default function Login({ initialMode = "login", setUser }: {
                         labelPlacement="stacked"
                         enterkeyhint="next"
                         value={field.value}
-                        errorText={errors.password_confirmation?.message}
+                        errorText={step === 2 && isTouched && field.value ? errors.password_confirmation?.message : undefined}
                         onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null); }}
                         onIonBlur={field.onBlur}
                       >
@@ -271,7 +271,7 @@ export default function Login({ initialMode = "login", setUser }: {
                         placeholder="username"
                         enterkeyhint="done"
                         value={field.value}
-                        errorText={errors.username?.message}
+                        errorText={fieldState.isTouched && field.value ? fieldState.error?.message : undefined}
                         onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null); }}
                         onIonBlur={field.onBlur}
                       />
