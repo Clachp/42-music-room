@@ -9,14 +9,15 @@ interface CorsOptions {
 export function createCorsMiddleware(options: CorsOptions): MiddlewareHandler {
   return async (request, next) => {
     const origin = request.headers.get("Origin");
+    const allowedOrigin = options.origins.includes(origin || "")
+      ? origin || options.origins[0] || "*"
+      : options.origins[0] || "*";
     // Handle preflight requests
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
         headers: {
-          "Access-Control-Allow-Origin": options.origins.includes(origin || "") 
-            ? origin! 
-            : options.origins[0],
+          "Access-Control-Allow-Origin": allowedOrigin,
           "Access-Control-Allow-Methods": options.methods.join(", "),
           "Access-Control-Allow-Headers": options.headers.join(", "),
           "Access-Control-Allow-Credentials": "true",
@@ -29,10 +30,7 @@ export function createCorsMiddleware(options: CorsOptions): MiddlewareHandler {
     
     // Clone response to add headers
     const newHeaders = new Headers(response.headers);
-    newHeaders.set(
-      "Access-Control-Allow-Origin",
-      options.origins.includes(origin || "") ? origin! : options.origins[0]
-    );
+    newHeaders.set("Access-Control-Allow-Origin", allowedOrigin);
     newHeaders.set("Access-Control-Allow-Credentials", "true");
 
     return new Response(response.body, {

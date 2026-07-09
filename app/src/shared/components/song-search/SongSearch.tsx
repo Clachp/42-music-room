@@ -23,22 +23,19 @@ import {
   SpotifyAlbumSummary,
   SpotifyArtistSummary,
   SpotifySearchResults,
-  SpotifySession,
   SpotifyTrackSummary
 } from '@dto';
 import './SongSearch.css';
-
-const API_BASE_URL = 'http://localhost:4000';
+import { queueTrack as queueTrackInRoom } from '@services/Room.service';
+import { getSpotifyAlbumTracks, searchSpotify } from '@services/Spotify.service';
 const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_RESULT_LIMIT = 10;
 
 type SongSearchProps = {
   isOpen: boolean;
   roomId: number;
-  session: SpotifySession | null;
   userId: string;
   onClose: () => void;
-  onTrackQueued?: () => void;
 };
 
 const emptySearchResults: SpotifySearchResults = {
@@ -46,9 +43,6 @@ const emptySearchResults: SpotifySearchResults = {
   artists: [],
   tracks: []
 };
-
-const hasSessionExpired = (session: SpotifySession) =>
-  !session.expiresAt || Date.now() >= session.expiresAt;
 
 const normalizeArtist = (artist: SpotifyArtistSummary) => ({
   id: artist.id,
@@ -87,21 +81,11 @@ const normalizeTrack = (
 const matchesArtist = (track: SpotifyTrackSummary, artistId: string) =>
   track.artists.some((artist) => artist.id === artistId);
 
-const readResponse = async <T,>(response: Response): Promise<T> => {
-  if (!response.ok) {
-    throw new Error('Spotify request failed.');
-  }
-
-  return response.json() as Promise<T>;
-};
-
 const SongSearch: React.FC<SongSearchProps> = ({
   isOpen,
   onClose,
   roomId,
-  session,
-  userId,
-  onTrackQueued
+  userId
 }) => {
   const [presentToast] = useIonToast();
   const [query, setQuery] = useState('');
@@ -132,9 +116,9 @@ const SongSearch: React.FC<SongSearchProps> = ({
       return;
     }
 
-    if (!session || hasSessionExpired(session)) {
+    if (!roomId || !userId) {
       setResults(emptySearchResults);
-      setErrorMessage('Connect your Spotify account to search and propose songs.');
+      setErrorMessage('Join a room to search and propose songs.');
       return;
     }
 
@@ -160,25 +144,15 @@ const SongSearch: React.FC<SongSearchProps> = ({
       setErrorMessage('');
 
       try {
-        const authorizationHeaders = {
-          Authorization: `${session.tokenType} ${session.accessToken}`
-        };
-
         if (selectedArtist) {
           if (trimmedQuery) {
-            const response = await fetch(
-              `https://api.spotify.com/v1/search?q=${encodeURIComponent(
-                `track:${trimmedQuery} artist:${selectedArtist.name}`
-              )}&type=track&market=US&limit=${SEARCH_RESULT_LIMIT}`,
-              {
-                headers: authorizationHeaders,
-                signal: controller.signal
-              }
+            const payload = await searchSpotify(
+              roomId,
+              userId,
+              `track:${trimmedQuery} artist:${selectedArtist.name}`,
+              ['track'],
+              SEARCH_RESULT_LIMIT
             );
-
-            const payload = await readResponse<{
-              tracks: { items: SpotifyTrackSummary[] };
-            }>(response);
 
             applyIfCurrent({
               albums: [],
@@ -188,19 +162,13 @@ const SongSearch: React.FC<SongSearchProps> = ({
                 .filter((track) => matchesArtist(track, selectedArtist.id))
             });
           } else {
-            const response = await fetch(
-              `https://api.spotify.com/v1/search?q=${encodeURIComponent(
-                `artist:${selectedArtist.name}`
-              )}&type=track&market=US&limit=${SEARCH_RESULT_LIMIT}`,
-              {
-                headers: authorizationHeaders,
-                signal: controller.signal
-              }
+            const payload = await searchSpotify(
+              roomId,
+              userId,
+              `artist:${selectedArtist.name}`,
+              ['track'],
+              SEARCH_RESULT_LIMIT
             );
-
-            const payload = await readResponse<{
-              tracks: { items: SpotifyTrackSummary[] };
-            }>(response);
 
             applyIfCurrent({
               albums: [],
@@ -219,21 +187,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
           return;
         }
 
-        const response = await fetch(
-          `https://api.spotify.com/v1/search?q=${encodeURIComponent(
-            trimmedQuery
-          )}&type=artist,album,track&market=US&limit=8`,
-          {
-            headers: authorizationHeaders,
-            signal: controller.signal
-          }
-        );
-
-        const payload = await readResponse<{
-          albums: { items: SpotifyAlbumSummary[] };
-          artists: { items: SpotifyArtistSummary[] };
-          tracks: { items: SpotifyTrackSummary[] };
-        }>(response);
+        const payload = await searchSpotify(roomId, userId, trimmedQuery, ['artist', 'album', 'track'], 8);
 
         applyIfCurrent({
           albums: (payload.albums?.items ?? []).map(normalizeAlbum),
@@ -263,10 +217,10 @@ const SongSearch: React.FC<SongSearchProps> = ({
       controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [isOpen, query, selectedAlbum, selectedArtist, session]);
+  }, [isOpen, query, roomId, selectedAlbum, selectedArtist, userId]);
 
   const loadAlbumTracks = async (album: SpotifyAlbumSummary) => {
-    if (!session) {
+    if (!roomId || !userId) {
       return;
     }
 
@@ -276,13 +230,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
     setErrorMessage('');
 
     try {
-      const response = await fetch(`https://api.spotify.com/v1/albums/${album.id}/tracks?limit=50`, {
-        headers: {
-          Authorization: `${session.tokenType} ${session.accessToken}`
-        }
-      });
-
-      const payload = await readResponse<{
+      const payload = await getSpotifyAlbumTracks(roomId, userId, album.id) as {
         items: Array<{
           artists: SpotifyArtistSummary[];
           external_urls?: {
@@ -292,7 +240,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
           name: string;
           uri: string;
         }>;
-      }>(response);
+      };
 
       setResults({
         albums: [],
@@ -313,8 +261,8 @@ const SongSearch: React.FC<SongSearchProps> = ({
     }
   };
 
-  const queueTrack = async (track: SpotifyTrackSummary) => {
-    if (isSubmitting || !session) {
+  const handleQueueTrack = async (track: SpotifyTrackSummary) => {
+    if (isSubmitting) {
       return;
     }
 
@@ -332,19 +280,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
     };
 
     try {
-      const response = await fetch(`${API_BASE_URL}/queue`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to queue track.');
-      }
-
-      onTrackQueued?.();
+      await queueTrackInRoom(payload);
       onClose();
 
       await presentToast({
@@ -547,7 +483,7 @@ const SongSearch: React.FC<SongSearchProps> = ({
                         key={track.id}
                         className='song-search-result-item'
                         onClick={() => {
-                          void queueTrack(track);
+                          void handleQueueTrack(track);
                         }}
                       >
                         <IonAvatar slot='start'>

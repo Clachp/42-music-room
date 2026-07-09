@@ -1,6 +1,9 @@
 const SPOTIFY_AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 const SPOTIFY_PROFILE_URL = "https://api.spotify.com/v1/me";
+const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_PROFILE_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const DEFAULT_SCOPES = [
   "user-read-email",
   "user-read-private",
@@ -12,8 +15,14 @@ const DEFAULT_SCOPES = [
   "user-modify-playback-state"
 ].join(" ");
 const DEFAULT_FRONTEND_REDIRECT_URI = "http://localhost:5173/home?modal=user-settings";
+const DEFAULT_GOOGLE_FRONTEND_REDIRECT_URI = "http://localhost:5173/home";
+const DEFAULT_GOOGLE_SCOPES = "openid email profile";
 
 type SpotifyStatePayload = {
+  redirectTo: string;
+};
+
+type OauthStatePayload = {
   redirectTo: string;
 };
 
@@ -29,6 +38,23 @@ type SpotifyProfileResponse = {
   display_name?: string | null;
   email?: string;
   id: string;
+};
+
+type GoogleTokenResponse = {
+  access_token: string;
+  expires_in: number;
+  id_token?: string;
+  refresh_token?: string;
+  scope: string;
+  token_type: string;
+};
+
+type GoogleProfileResponse = {
+  sub: string;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+  given_name?: string;
 };
 
 export class OauthService {
@@ -57,6 +83,105 @@ export class OauthService {
       redirectUri,
       scopes: scopes.split(" ").filter(Boolean)
     };
+  }
+
+  static getGoogleConfiguration() {
+    const clientId = Bun.env.GOOGLE_CLIENT_ID ?? "";
+    const clientSecret = Bun.env.GOOGLE_CLIENT_SECRET ?? "";
+    const redirectUri =
+      Bun.env.GOOGLE_REDIRECT_URI ?? "http://localhost:4000/oauth/google/callback";
+    const scopes = Bun.env.GOOGLE_SCOPES ?? DEFAULT_GOOGLE_SCOPES;
+
+    return {
+      clientId,
+      clientSecret,
+      redirectUri,
+      scopes,
+      isConfigured: !!clientId && !!clientSecret
+    };
+  }
+
+  static buildGoogleAuthorizationUrl(redirectTo?: string) {
+    const { clientId, redirectUri, scopes, isConfigured } = this.getGoogleConfiguration();
+
+    if (!isConfigured) {
+      throw new Error("Google OAuth is not configured on the server.");
+    }
+
+    const destination =
+      redirectTo?.trim() || Bun.env.GOOGLE_FRONTEND_REDIRECT_URI || DEFAULT_GOOGLE_FRONTEND_REDIRECT_URI;
+    const state = this.encodeState({ redirectTo: destination });
+    const params = new URLSearchParams({
+      client_id: clientId,
+      response_type: "code",
+      redirect_uri: redirectUri,
+      scope: scopes,
+      state,
+      access_type: "offline",
+      prompt: "select_account"
+    });
+
+    return `${GOOGLE_AUTHORIZE_URL}?${params.toString()}`;
+  }
+
+  static async exchangeGoogleCodeForTokens(code: string) {
+    const { clientId, clientSecret, redirectUri, isConfigured } = this.getGoogleConfiguration();
+
+    if (!isConfigured) {
+      throw new Error("Google OAuth is not configured on the server.");
+    }
+
+    const body = new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri
+    });
+
+    const response = await fetch(GOOGLE_TOKEN_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: body.toString()
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Google token exchange failed: ${errorText}`);
+    }
+
+    return response.json() as Promise<GoogleTokenResponse>;
+  }
+
+  static async fetchGoogleProfile(accessToken: string) {
+    const response = await fetch(GOOGLE_PROFILE_URL, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`
+      }
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Google profile fetch failed: ${errorText}`);
+    }
+
+    return response.json() as Promise<GoogleProfileResponse>;
+  }
+
+  static decodeGoogleState(state: string | null) {
+    return this.decodeOauthState(
+      state,
+      Bun.env.GOOGLE_FRONTEND_REDIRECT_URI || DEFAULT_GOOGLE_FRONTEND_REDIRECT_URI
+    );
+  }
+
+  static buildGoogleErrorRedirect(redirectTo: string, reason: string) {
+    const url = new URL(redirectTo);
+    url.searchParams.set("google", "error");
+    url.searchParams.set("reason", reason);
+    return url.toString();
   }
 
   static buildSpotifyAuthorizationUrl(redirectTo?: string) {
@@ -106,6 +231,36 @@ export class OauthService {
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Spotify token exchange failed: ${errorText}`);
+    }
+
+    return response.json() as Promise<SpotifyTokenResponse>;
+  }
+
+  static async refreshSpotifyAccessToken(refreshToken: string) {
+    const { clientId, clientSecret, isConfigured } = this.getSpotifyConfiguration();
+
+    if (!isConfigured) {
+      throw new Error("Spotify OAuth is not configured on the server.");
+    }
+
+    const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    const body = new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken
+    });
+
+    const response = await fetch(SPOTIFY_TOKEN_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: body.toString()
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Spotify token refresh failed: ${errorText}`);
     }
 
     return response.json() as Promise<SpotifyTokenResponse>;
@@ -179,7 +334,25 @@ export class OauthService {
     return url.toString();
   }
 
-  private static encodeState(payload: SpotifyStatePayload) {
+  private static decodeOauthState(state: string | null, fallbackRedirectTo: string) {
+    if (!state) {
+      return {
+        redirectTo: fallbackRedirectTo
+      };
+    }
+
+    const decoded = Buffer.from(state, "base64url").toString("utf-8");
+    const parsed = JSON.parse(decoded) as Partial<OauthStatePayload>;
+
+    return {
+      redirectTo:
+        typeof parsed.redirectTo === "string" && parsed.redirectTo.trim()
+          ? parsed.redirectTo
+          : fallbackRedirectTo
+    };
+  }
+
+  private static encodeState(payload: SpotifyStatePayload | OauthStatePayload) {
     return Buffer.from(JSON.stringify(payload)).toString("base64url");
   }
 }

@@ -1,11 +1,10 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { getMe, logoutUser } from '../services/Authentication.service';
-
-type User = { id: string; email: string; name: string | null };
+import type { AuthUser } from '@dto';
 
 type AuthContextType = {
-  user: User | null;
-  setUser: (user: User | null) => void;
+  user: AuthUser | null;
+  setUser: (user: AuthUser | null) => void;
   logout: () => Promise<void>;
   loading: boolean;
 };
@@ -13,7 +12,7 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

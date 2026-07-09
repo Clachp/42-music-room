@@ -24,6 +24,12 @@ model Room {
 
   isPublic Boolean @default(true)
 
+  spotifyAccessToken  String?
+  spotifyRefreshToken String?
+  spotifyTokenType    String?
+  spotifyScope        String?
+  spotifyExpiresAt    DateTime?
+
 
   ownerId String  @unique
   owner   User @relation(fields: [ownerId], references: [id])
@@ -32,6 +38,7 @@ model Room {
 
   queue QueueItem[]
   votes Vote[]
+  delegations Delegation[]
 }
 
 model QueueItem {
@@ -70,11 +77,27 @@ model Vote {
   user   User @relation(fields: [userId], references: [id])
 }
 
+enum DelegationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REVOKED
+}
+
+enum DelegationRole {
+  HOST
+  GUEST
+}
+
 model User {
   id          String   @id @default(uuid())
   email       String   @unique
   name        String?
   createdAt   DateTime @default(now())
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
 
   ownedRoom   Room?
 
@@ -98,4 +121,12 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   revoked   Boolean  @default(false)
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  expiresAt DateTime
 }

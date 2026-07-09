@@ -1,5 +1,11 @@
 export type QueueVoteStatus = "upvote" | "downvote";
 
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string | null;
+};
+
 export type RoomSummary = {
   id: number;
   name: string;
@@ -9,6 +15,13 @@ export type RoomSummary = {
     name?: string | null;
     email?: string;
   };
+};
+
+export type CreateRoomRequest = {
+  isPublic?: boolean;
+  name: string;
+  ownerId: string;
+  spotifySession: SpotifySession;
 };
 
 export type OwnedRoomResponse = {
@@ -81,6 +94,32 @@ export type SpotifyTrackSummary = {
   uri: string;
 };
 
+export type SpotifyPlaybackTrack = {
+  album: {
+    duration_ms?: number;
+    images: SpotifyImage[];
+    name: string;
+  };
+  artists: Array<{
+    name: string;
+  }>;
+  duration_ms?: number;
+  external_urls?: {
+    spotify?: string;
+  };
+  name: string;
+  uri: string;
+};
+
+export type SpotifyCurrentlyPlayingResponse = {
+  is_playing?: boolean;
+  item: SpotifyPlaybackTrack | null;
+  progress_ms?: number;
+  device?: {
+    volume_percent: number;
+  } | null;
+};
+
 export type SpotifySearchResults = {
   albums: SpotifyAlbumSummary[];
   artists: SpotifyArtistSummary[];
@@ -96,6 +135,16 @@ export type QueueTrackRequest = {
     path: string;
   };
   userId: string;
+};
+
+export type RoomSpotifyRequest = {
+  roomId: number;
+  userId: string;
+};
+
+export type SpotifyPlaybackPlayRequest = RoomSpotifyRequest & {
+  positionMs?: number;
+  uris?: string[];
 };
 
 export type QueueVoteRequest = {
@@ -120,4 +169,13 @@ export type RoomPlaybackResponse = {
   currentTrack: RoomPlaybackTrack | null;
   hasCustomQueue: boolean;
   upcomingTracks: RoomPlaybackTrack[];
+};
+
+export type RoomLiveState = {
+  name: string | null;
+  ownerId: string | null;
+  queue: RoomQueueItem[];
+  roomId: number | null;
+  roomPlayback: RoomPlaybackResponse | null;
+  spotifyPlayback: SpotifyCurrentlyPlayingResponse | null;
 };
