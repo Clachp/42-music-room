@@ -115,8 +115,8 @@ export class AuthHandler {
         where: { id: user.id },
         data: {
           emailVerified: true,
-          verificationToken: null,
-          verificationExpiresAt: null
+          activationToken: null,
+          activationExpiresAt: null
         }
       })
 

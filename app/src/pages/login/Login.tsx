@@ -11,8 +11,7 @@ import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
-import { loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
-import { buildGoogleOauthUrl, loginUser, signupUser } from '@services/Authentication.service';
+import { buildGoogleOauthUrl, loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
 import type { AuthUser } from '@dto';
 import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router-dom"

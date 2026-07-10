@@ -8,7 +8,7 @@ import ResetPassword from '@pages/reset-password/ResetPassword';
 import DelegationList from '@pages/delegation/DelegationList';
 import DelegationControl from '@pages/delegation/DelegationControl';
 import DelegationInvite from '@pages/delegation/DelegationInvite';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider, useAuth } from '@context/AuthContext';
 import NotFound from '@pages/404/404';
 
 /* Core CSS required for Ionic components to work properly */
@@ -95,7 +95,7 @@ function AppRoutes() {
       </Route>
     </IonRouterOutlet>
   )
-};
+}
 
 const App: React.FC = () => (
   <IonReactRouter>

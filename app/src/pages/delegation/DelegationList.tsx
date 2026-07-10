@@ -68,7 +68,7 @@ const DelegationList: React.FC = () => {
     }
   };
 
-  useEffect(() => { void load(); }, [segment]);
+  useEffect(() => { void load(); }, [load, segment]);
 
   const handleRespond = async (id: number, accept: boolean) => {
     try {

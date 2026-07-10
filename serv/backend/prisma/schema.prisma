@@ -89,29 +89,46 @@ enum DelegationRole {
   GUEST
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
-  id          String   @id @default(uuid())
-  email       String   @unique
-  name        String?
-  createdAt   DateTime @default(now())
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
+  id                      String                   @id @default(uuid())
+  email                   String                   @unique
+  name                    String?
+  passwordHash            String
+  emailVerified           Boolean                  @default(false)
+  role                    Role                     @default(USER)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
 
-  ownedRoom   Room?
+  ownedRoom               Room?
+  invitedRooms            Room[]                   @relation("RoomInvitedUsers")
+  votes                   Vote[]
+  refreshTokens           RefreshToken[]
+  activationTokenHash     String?
+  activationExpiresAt     DateTime?
+  delegationsGiven        Delegation[]             @relation("DelegationOwner")
+  delegationsReceived     Delegation[]             @relation("DelegationDelegate")
+  emailVerificationTokens EmailVerificationToken[]
+}
 
-  invitedRooms  Room[] @relation("RoomInvitedUsers")
-  votes         Vote[]
+model Delegation {
+  id         Int              @id @default(autoincrement())
+  ownerId    String
+  delegateId String
+  roomId     Int
+  role       DelegationRole   @default(GUEST)
+  status     DelegationStatus @default(PENDING)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  expiresAt  DateTime?
 
-  passwordHash        String
-  emailVerified       Boolean  @default(false)
-  role                String?
-  refreshToken        RefreshToken[]
-  activationToken     String?
-  activationExpiresAt DateTime?
-  resetToken          String?
-  resetTokenExpiresAt DateTime?
+  owner    User @relation("DelegationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  delegate User @relation("DelegationDelegate", fields: [delegateId], references: [id], onDelete: Cascade)
+  room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
 
 model RefreshToken {
@@ -125,7 +142,7 @@ model RefreshToken {
 
 model EmailVerificationToken {
   id        String   @id @default(uuid())
-  token     String   @unique
+  tokenHash String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   expiresAt DateTime

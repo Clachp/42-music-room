@@ -1,4 +1,4 @@
-import { OauthService } from "../services/OauthService.js";
+import { OauthService } from "@services/OauthService";
 import { AuthService } from "@services/AuthService";
 import { prisma } from "@lib/prisma";
 
