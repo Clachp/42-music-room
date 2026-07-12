@@ -285,9 +285,11 @@ export default function Login({ initialMode = "login", setUser }: {
 
               {authError && (<p style={{ color: 'red' }}>{authError}</p>)}
 
-              {isValid
-                ? <IonButton type="submit" disabled={!isFormValid}>Validate</IonButton>
-                : <IonButton onClick={handleNext}>Next</IonButton>}
+              {mode !== "password-reset" && (
+                isValid
+                  ? <IonButton type="submit" disabled={!isFormValid}>Validate</IonButton>
+                  : <IonButton onClick={handleNext}>Next</IonButton>
+              )}
 
               <p className="auth-divider">ou</p>
 

@@ -101,7 +101,7 @@ export class AuthHandler {
 
       const user = await prisma.user.findFirst({
         where: {
-          verificationToken: token,
+          verificationTokenHash: token,
           emailVerified: false
         }
       })
@@ -115,7 +115,7 @@ export class AuthHandler {
         where: { id: user.id },
         data: {
           emailVerified: true,
-          activationToken: null,
+          activationTokenHash: null,
           activationExpiresAt: null
         }
       })

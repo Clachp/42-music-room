@@ -22,7 +22,7 @@ export default function ResetPassword() {
 
   const token = new URLSearchParams(location.search).get('token');
 
-  const { control, handleSubmit, formState: { errors, isValid } } = useForm<NewPasswordBody>({
+  const { control, handleSubmit, formState: { isValid } } = useForm<NewPasswordBody>({
     resolver: zodResolver(authSchema.newPassword),
     mode: "onChange"
   });
@@ -82,7 +82,7 @@ export default function ResetPassword() {
               <Controller
                 control={control}
                 name="password"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <div>
                     <p>new password</p>
                     <IonInput
@@ -90,10 +90,11 @@ export default function ResetPassword() {
                       autocomplete="new-password"
                       fill="outline"
                       class="custom"
+                      className={fieldState.isTouched ? (fieldState.invalid ? 'ion-invalid ion-touched' : 'ion-valid ion-touched') : ''}
                       labelPlacement="stacked"
                       enterkeyhint="next"
                       value={field.value}
-                      errorText={errors.password?.message}
+                      errorText={fieldState.error?.message}
                       onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null); }}
                       onIonBlur={field.onBlur}
                     >
@@ -106,7 +107,7 @@ export default function ResetPassword() {
               <Controller
                 control={control}
                 name="password_confirmation"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <div>
                     <p>confirm your password</p>
                     <IonInput
@@ -114,10 +115,11 @@ export default function ResetPassword() {
                       autocomplete="new-password"
                       fill="outline"
                       class="custom"
+                      className={fieldState.isTouched ? (fieldState.invalid ? 'ion-invalid ion-touched' : 'ion-valid ion-touched') : ''}
                       labelPlacement="stacked"
                       enterkeyhint="done"
                       value={field.value}
-                      errorText={errors.password_confirmation?.message}
+                      errorText={fieldState.error?.message}
                       onIonInput={(e) => { field.onChange(e.detail.value); setAuthError(null); }}
                       onIonBlur={field.onBlur}
                     >

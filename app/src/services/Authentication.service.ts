@@ -1,23 +1,36 @@
 import type { AuthUser } from '@dto';
 import { API_BASE_URL, type LoginPayload, type SignupPayload } from './types';
 
+type AuthErrorBody = { error?: string; errors?: Record<string, string[]> };
+
+// Normalizes the backend's two error shapes: ApiError responses (`{ error: string }`)
+// and zod validation responses from bodyMiddleware (`{ errors: Record<string, string[]> }`).
+function toAuthResult(status: number, ok: boolean, body: AuthUser | AuthErrorBody): AuthUser | { error: string } {
+  if (ok) return body as AuthUser;
+  const errorBody = body as AuthErrorBody;
+  if (typeof errorBody.error === 'string') return { error: errorBody.error };
+  if (errorBody.errors) return { error: Object.values(errorBody.errors).flat().join(', ') };
+  return { error: `Erreur ${status}` };
+}
 
 export async function loginUser(data: LoginPayload): Promise<AuthUser | { error: string }> {
-  return fetch(`${API_BASE_URL}/api/login`, {
+  const res = await fetch(`${API_BASE_URL}/api/login`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
-  }).then(res => res.json());
+  });
+  return toAuthResult(res.status, res.ok, await res.json());
 }
 
 export async function signupUser(data: SignupPayload): Promise<AuthUser | { error: string }> {
-  return fetch(`${API_BASE_URL}/api/signup`, {
+  const res = await fetch(`${API_BASE_URL}/api/signup`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
-  }).then(res => res.json());
+  });
+  return toAuthResult(res.status, res.ok, await res.json());
 }
 
 export async function getMe(): Promise<AuthUser | null> {

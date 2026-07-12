@@ -51,7 +51,7 @@ export class AuthService {
         await prisma.user.update({
             where: { id: userId },
             data: {
-                activationToken: token,
+                activationTokenHash: token,
                 activationExpiresAt: expiresAt
             }
         })
@@ -77,11 +77,11 @@ export class AuthService {
         if (!user) return
 
         const token = randomBytes(32).toString('hex')
-        const expiresAt = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
+        const expiresAt = new Date(Date.now() + 1 * 60 * 1000) // 10 minutes
 
         await prisma.user.update({
             where: { id: user.id },
-            data: { resetToken: token, resetTokenExpiresAt: expiresAt }
+            data: { resetTokenHash: token, resetTokenExpiresAt: expiresAt }
         })   
 
         const resetUrl = `${Bun.env.APP_URL}/reset-password?token=${token}`
@@ -92,7 +92,7 @@ export class AuthService {
             subject: 'Reset your password',
             html: `
       <h2>Password Reset Request</h2>
-      <p>Click the link below to reset your password. This link expires in 1 hour.</p>
+      <p>Click the link below to reset your password. This link expires in 10 minutes.</p>
       <a href="${resetUrl}">Reset Password</a>
       <p>If you didn't request this, ignore this email. Your password won't change.</p>
     `
@@ -101,7 +101,7 @@ export class AuthService {
 
     resetPassword = async (token: string, newPassword: string) => {
       const user = await prisma.user.findFirst({
-        where: { resetToken: token }
+        where: { resetTokenHash: token }
       })
 
       if (!user) {
@@ -118,7 +118,7 @@ export class AuthService {
         where: { id: user.id },
         data: {
           passwordHash: passwordHash,
-          resetToken: null,
+          resetTokenHash: null,
           resetTokenExpiresAt: null
         }
       })
