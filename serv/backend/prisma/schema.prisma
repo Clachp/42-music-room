@@ -110,6 +110,8 @@ model User {
   refreshTokens           RefreshToken[]
   activationTokenHash     String?
   activationExpiresAt     DateTime?
+  resetTokenHash          String?
+  resetTokenExpiresAt     DateTime?
   delegationsGiven        Delegation[]             @relation("DelegationOwner")
   delegationsReceived     Delegation[]             @relation("DelegationDelegate")
   emailVerificationTokens EmailVerificationToken[]
