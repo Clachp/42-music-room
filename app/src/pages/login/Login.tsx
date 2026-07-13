@@ -76,22 +76,35 @@ export default function Login({ initialMode = "login", setUser }: {
     setIsTouched(!valid);
   };
 
-
-
   const onSubmit = async (data: LoginBody | RegisterBody) => {
     setAuthError(null);
     try {
-      const res = isLogin
-        ? await loginUser(data as LoginBody)
-        : await signupUser(data as RegisterBody);
+      if (isLogin) {
+        const res = await loginUser(data as LoginBody);
+        if ('error' in res) {
+          setAuthError(res.error);
+          return;
+        }
+        setUser(res);
+        history.replace(location.state?.from ?? '/home');
+        console.log("login: ", res);
+      } else {
+        const res = await signupUser(data as RegisterBody);
+        if ('error' in res) {
+          setAuthError(res.error);
+          return;
+        }
+        console.log("signup : ", res);
+        presentToast({
+          message: res.message|| 'Un email de réinitialisation a été envoyé si l\'email existe.' ,
+          duration: 3000,
+          color: 'success',
+          position: 'top',
+        });
 
-      if ('error' in res) {
-        setAuthError(res.error);
-        return;
+
       }
 
-      setUser(res);
-      history.replace(location.state?.from ?? '/home');
     } catch {
       setAuthError('Une erreur est survenue, réessaie.');
     }

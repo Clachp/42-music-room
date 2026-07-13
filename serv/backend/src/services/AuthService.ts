@@ -1,4 +1,4 @@
-import { prisma } from '../lib/prisma';
+import { prisma } from '@lib/prisma';
 import jwt from 'jsonwebtoken';
 import authConfig from '@lib/auth.config';
 import nodemailer from "nodemailer";
@@ -14,7 +14,7 @@ const transporter = nodemailer.createTransport({
     auth: { user: Bun.env.SMTP_USER, pass: Bun.env.SMTP_PASS }
 })
 
-export class AuthService {
+class AuthService {
 
     createAccessToken = (userId: string): string => {
         return jwt.sign(
@@ -44,9 +44,13 @@ export class AuthService {
     }
 
     sendActivationEmail = async (userId: string, email: string): Promise<void> => {
+        const user = await prisma.user.findUnique({ where: { email } })
+        // Don't reveal whether the email exists
+        if (!user) return
+
         const token = randomBytes(32).toString('hex')
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
-        const activationUrl = `${Bun.env.APP_URL}/auth/verify-email?token=${token}`
+        const activationUrl = `${Bun.env.APP_URL}/verify-email?token=${token}`
 
         await prisma.user.update({
             where: { id: userId },
@@ -77,7 +81,7 @@ export class AuthService {
         if (!user) return
 
         const token = randomBytes(32).toString('hex')
-        const expiresAt = new Date(Date.now() + 1 * 60 * 1000) // 10 minutes
+        const expiresAt = new Date(Date.now() + 60 * 1000) // 10 minutes
 
         await prisma.user.update({
             where: { id: user.id },
@@ -127,5 +131,7 @@ export class AuthService {
 
 
 }
+
+export default AuthService
 
 

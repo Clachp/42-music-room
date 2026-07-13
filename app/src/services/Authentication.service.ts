@@ -23,14 +23,14 @@ export async function loginUser(data: LoginPayload): Promise<AuthUser | { error:
   return toAuthResult(res.status, res.ok, await res.json());
 }
 
-export async function signupUser(data: SignupPayload): Promise<AuthUser | { error: string }> {
+export async function signupUser(data: SignupPayload): Promise<{ message : string, status: number} | { error: string }> {
   const res = await fetch(`${API_BASE_URL}/api/signup`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
-  return toAuthResult(res.status, res.ok, await res.json());
+  return await res.json();
 }
 
 export async function getMe(): Promise<AuthUser | null> {
