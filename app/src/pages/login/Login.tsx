@@ -11,7 +11,7 @@ import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
-import { buildGoogleOauthUrl, loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
+import { activateUser, buildGoogleOauthUrl, loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
 import type { AuthUser } from '@dto';
 import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router-dom"
@@ -78,8 +78,19 @@ export default function Login({ initialMode = "login", setUser }: {
 
   const onSubmit = async (data: LoginBody | RegisterBody) => {
     setAuthError(null);
+    const params = new URLSearchParams(location.search);
+    const activationToken = params.get('token');
+
     try {
       if (isLogin) {
+        if (activationToken) {
+          const activation = await activateUser(activationToken);
+          if ('error' in activation) {
+            setAuthError(activation.error);
+            return;
+          }
+        }
+
         const res = await loginUser(data as LoginBody);
         if ('error' in res) {
           setAuthError(res.error);
@@ -87,7 +98,6 @@ export default function Login({ initialMode = "login", setUser }: {
         }
         setUser(res);
         history.replace(location.state?.from ?? '/home');
-        console.log("login: ", res);
       } else {
         const res = await signupUser(data as RegisterBody);
         if ('error' in res) {

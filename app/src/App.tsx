@@ -69,6 +69,9 @@ function AppRoutes() {
       <Route exact path="/signup">
         <Login initialMode="signup" setUser={setUser} />
       </Route>
+      <Route exact path="/verify-email">
+        <Login initialMode="login" setUser={setUser} />
+      </Route>
       <Route exact path="/reset-password">
         <ResetPassword />
       </Route>

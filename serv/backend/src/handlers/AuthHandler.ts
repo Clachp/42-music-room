@@ -1,7 +1,7 @@
 import { prisma } from '@lib/prisma';
 import { AuthenticationError, BadRequestError, NotFoundError } from '@lib/errors';
 import authConfig from '@lib/auth.config';
-import type { LoginBody, RegisterBody, ResetBody } from '@shared/validations/auth.schema';
+import type { ActivateBody, LoginBody, RegisterBody, ResetBody } from '@shared/validations/auth.schema';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { UserService } from '@services/UserService';
 import { json } from '@lib/response';
@@ -43,6 +43,10 @@ export class AuthHandler {
         const user = await userService.getUserByMail(body.email);
         if (!user) return handleError(new NotFoundError('User'));
 
+        if (!user.emailVerified) {
+          return handleError(new BadRequestError('Email not verified. Please check your email for the verification link.'));
+        }
+
         const valid = await Bun.password.verify(body.password, user.passwordHash);
         if (!valid) {
           return handleError(new AuthenticationError('Invalid credentials'));
@@ -53,7 +57,7 @@ export class AuthHandler {
         const headers = setHeader(accessToken, refreshToken, ACCESS_TOKEN_MAX_AGE, REFRESH_TOKEN_MAX_AGE);
 
         return new Response(
-          JSON.stringify({ id: user.id, email: user.email, name: user.name }),
+          JSON.stringify({ id: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified }),
           { status: 200, headers }
         );
 
@@ -86,41 +90,40 @@ export class AuthHandler {
       }
     }
 
-  static activate = async (_req: Request, _params: Record<string, string>): Promise<Response> => {
-    try {
-      const token = _params.query
-      if (!token) return handleError(new BadRequestError('Token not found'));
+  static activate: ValidatedHandler<ActivateBody> =
+    async (_req, _params, body) => {
+      try {
+        const token = body.token;
 
-      const user = await prisma.user.findFirst({
-        where: {
-          activationTokenHash: token,
-          emailVerified: false
-        }
-      })
+        const user = await prisma.user.findFirst({
+          where: {
+            activationTokenHash: token,
+            emailVerified: false
+          }
+        })
 
-      if (!user) return handleError(new NotFoundError('User'));
+        if (!user) return handleError(new NotFoundError('User'));
 
-      if (user.activationExpiresAt && user.activationExpiresAt < new Date())
-        return handleError(new BadRequestError('Token expired. Request a new verification email.'));
+        if (user.activationExpiresAt && user.activationExpiresAt < new Date())
+          return handleError(new BadRequestError('Token expired. Request a new verification email.'));
 
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          emailVerified: true,
-          activationTokenHash: null,
-          activationExpiresAt: null
-        }
-      })
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            emailVerified: true,
+            activationTokenHash: null,
+            activationExpiresAt: null
+          }
+        })
 
-      return new Response(
-        JSON.stringify({ message: 'Email verified successfully. You can now log in.' }),
-        { status: 201 }
-      );
-    } catch (err) {
-      return handleError(err);
+        return new Response(
+          JSON.stringify({ message: 'Email verified successfully. You can now log in.' }),
+          { status: 201 }
+        );
+      } catch (err) {
+        return handleError(err);
+      }
     }
-
-  }
 
   static me = async (req: Request, _params: Record<string, string>): Promise<Response> => {
     try {

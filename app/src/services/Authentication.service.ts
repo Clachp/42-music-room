@@ -5,8 +5,8 @@ type AuthErrorBody = { error?: string; errors?: Record<string, string[]> };
 
 // Normalizes the backend's two error shapes: ApiError responses (`{ error: string }`)
 // and zod validation responses from bodyMiddleware (`{ errors: Record<string, string[]> }`).
-function toAuthResult(status: number, ok: boolean, body: AuthUser | AuthErrorBody): AuthUser | { error: string } {
-  if (ok) return body as AuthUser;
+function toAuthResult<T>(status: number, ok: boolean, body: T | AuthErrorBody): T | { error: string } {
+  if (ok) return body as T;
   const errorBody = body as AuthErrorBody;
   if (typeof errorBody.error === 'string') return { error: errorBody.error };
   if (errorBody.errors) return { error: Object.values(errorBody.errors).flat().join(', ') };
@@ -20,7 +20,7 @@ export async function loginUser(data: LoginPayload): Promise<AuthUser | { error:
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
-  return toAuthResult(res.status, res.ok, await res.json());
+  return toAuthResult<AuthUser>(res.status, res.ok, await res.json());
 }
 
 export async function signupUser(data: SignupPayload): Promise<{ message : string, status: number} | { error: string }> {
@@ -31,6 +31,16 @@ export async function signupUser(data: SignupPayload): Promise<{ message : strin
     body: JSON.stringify(data)
   });
   return await res.json();
+}
+
+export async function activateUser(token: string): Promise<{ message: string } | { error: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/activate`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token })
+  });
+  return toAuthResult<{ message: string }>(res.status, res.ok, await res.json());
 }
 
 export async function getMe(): Promise<AuthUser | null> {
