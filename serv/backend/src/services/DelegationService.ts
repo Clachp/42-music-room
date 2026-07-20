@@ -5,11 +5,11 @@ import type { DelegationStatus } from "../../prisma/generated/client.js";
 
 type PlayerAction = "play" | "pause" | "next" | "addTrack" | "volume";
 
-const HOST_ACTIONS: PlayerAction[] = ["play", "pause", "next", "addTrack", "volume"];
+const COHOST_ACTIONS: PlayerAction[] = ["play", "pause", "next", "addTrack", "volume"];
 const GUEST_ACTIONS: PlayerAction[] = ["addTrack"];
 
 function canPerformAction(role: string, action: PlayerAction): boolean {
-  if (role === "HOST") return HOST_ACTIONS.includes(action);
+  if (role === "COHOST") return COHOST_ACTIONS.includes(action);
   if (role === "GUEST") return GUEST_ACTIONS.includes(action);
   return false;
 }
@@ -52,7 +52,7 @@ export class DelegationService {
     for (const sub of subs) sub.send(data);
   }
 
-  static async createDelegation(ownerId: string, delegateId: string, roomId: number, role: "HOST" | "GUEST" = "GUEST") {
+  static async createDelegation(ownerId: string, delegateId: string, roomId: number, role: "COHOST" | "GUEST" = "GUEST") {
     if (ownerId === delegateId) {
       throw new BadRequestError("You cannot delegate to yourself");
     }
@@ -169,7 +169,7 @@ export class DelegationService {
     return delegation;
   }
 
-  static async updateRole(ownerId: string, delegationId: number, role: "HOST" | "GUEST") {
+  static async updateRole(ownerId: string, delegationId: number, role: "COHOST" | "GUEST") {
     const delegation = await prisma.delegation.findUnique({ where: { id: delegationId } });
 
     if (!delegation || delegation.ownerId !== ownerId) {

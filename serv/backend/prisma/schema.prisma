@@ -22,7 +22,7 @@ model Room {
   id   Int    @id @default(autoincrement())
   name String
 
-  isPublic Boolean @default(true)
+  isPublic Boolean @default(false)
 
   spotifyAccessToken  String?
   spotifyRefreshToken String?
@@ -85,7 +85,7 @@ enum DelegationStatus {
 }
 
 enum DelegationRole {
-  HOST
+  COHOST
   GUEST
 }
 

@@ -14,7 +14,7 @@ export class DelegationHandler {
       const body = await req.json() as Record<string, unknown>;
       const delegateId = typeof body.delegateId === "string" ? body.delegateId : null;
       const roomId = typeof body.roomId === "number" ? body.roomId : null;
-      const role = body.role === "HOST" ? "HOST" : "GUEST";
+      const role = body.role === "COHOST" ? "COHOST" : "GUEST";
 
       if (!delegateId || !roomId) throw new BadRequestError("Missing delegateId or roomId");
 
@@ -101,8 +101,8 @@ export class DelegationHandler {
 
       const body = await req.json() as Record<string, unknown>;
       const role = body.role;
-      if (role !== "HOST" && role !== "GUEST") {
-        throw new BadRequestError("Invalid role. Must be HOST or GUEST");
+      if (role !== "COHOST" && role !== "GUEST") {
+        throw new BadRequestError("Invalid role. Must be COHOST or GUEST");
       }
 
       const delegation = await DelegationService.updateRole(user.id, id, role);
