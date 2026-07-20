@@ -85,7 +85,7 @@ enum DelegationStatus {
 }
 
 enum DelegationRole {
-  HOST
+  COHOST
   GUEST
 }
 

@@ -42,12 +42,14 @@ services:
       - "4000:4000"
       - "5555:5555"
     volumes:
-      - ./backend:/app 
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
     networks:
       - backend_net
 
 volumes:
   postgres_data:
+  backend_node_modules:
 
 networks: 
   backend_net:
