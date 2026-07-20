@@ -89,25 +89,32 @@ enum DelegationRole {
   GUEST
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
+  id                      String                   @id @default(uuid())
+  email                   String                   @unique
+  name                    String?
+  passwordHash            String
+  emailVerified           Boolean                  @default(false)
+  role                    Role                     @default(USER)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
 
-  ownedRoom Room?
-
-  invitedRooms Room[] @relation("RoomInvitedUsers")
-  votes        Vote[]
-
-  passwordHash  String
-  emailVerified Boolean  @default(false)
-  role          String?
-  refreshToken  RefreshToken[]
-  emailToken    EmailVerificationToken[]
-
-  delegationsGiven    Delegation[] @relation("DelegationOwner")
-  delegationsReceived Delegation[] @relation("DelegationDelegate")
+  ownedRoom               Room?
+  invitedRooms            Room[]                   @relation("RoomInvitedUsers")
+  votes                   Vote[]
+  refreshTokens           RefreshToken[]
+  activationTokenHash     String?
+  activationExpiresAt     DateTime?
+  resetTokenHash          String?
+  resetTokenExpiresAt     DateTime?
+  delegationsGiven        Delegation[]             @relation("DelegationOwner")
+  delegationsReceived     Delegation[]             @relation("DelegationDelegate")
+  emailVerificationTokens EmailVerificationToken[]
 }
 
 model Delegation {
@@ -137,7 +144,7 @@ model RefreshToken {
 
 model EmailVerificationToken {
   id        String   @id @default(uuid())
-  token     String   @unique
+  tokenHash String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   expiresAt DateTime

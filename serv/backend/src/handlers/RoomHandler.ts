@@ -1,5 +1,5 @@
-import { RoomService } from "../services/RoomService.js";
-import { SpotifyService } from "../services/SpotifyService.js";
+import { RoomService } from "@services/RoomService";
+import { SpotifyService } from "@services/SpotifyService";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

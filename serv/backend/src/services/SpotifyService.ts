@@ -45,12 +45,10 @@ export class SpotifyService {
       throw new Error("Room not found or access denied.");
     }
 
-    const response = await fetch(`${SPOTIFY_API_BASE_URL}${path}`, {
+    return await fetch(`${SPOTIFY_API_BASE_URL}${path}`, {
       ...init,
       headers: buildSpotifyHeaders(credentials.accessToken, init?.headers)
     });
-
-    return response;
   }
 
   static async search(

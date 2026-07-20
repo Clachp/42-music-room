@@ -17,7 +17,7 @@ import {
   IonToolbar,
 } from '@ionic/react';
 import { close, personCircleOutline } from 'ionicons/icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   type Delegation,
   type DelegationRole,
@@ -49,7 +49,7 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
   const [searchResults, setSearchResults] = useState<UserResult[]>([]);
   const [inviteRole, setInviteRole] = useState<DelegationRole>('GUEST');
   const [inviteLoading, setInviteLoading] = useState(false);
-  const modal = useRef<HTMLIonModalElement>(null);
+  // const modal = useRef<HTMLIonModalElement>(null);
 
   const load = async () => {
     try {
@@ -67,7 +67,7 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
 
   useEffect(() => {
     if (isOpen) void load();
-  }, [isOpen, roomId]);
+  }, [isOpen, load, roomId]);
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);

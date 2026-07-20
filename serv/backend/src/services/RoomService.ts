@@ -1,4 +1,4 @@
-import { prisma } from "../lib/prisma.js";
+import { prisma } from "@lib/prisma";
 import { OauthService } from "./OauthService.js";
 import { SpotifyService } from "./SpotifyService.js";
 
@@ -314,7 +314,7 @@ export class RoomService {
   }
 
   private static async consumeNextQueueTrack(roomId: number) {
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx: any) => {
       const nextQueueItem = await tx.queueItem.findFirst({
         where: { roomId },
         include: {

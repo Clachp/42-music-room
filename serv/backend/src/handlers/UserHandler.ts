@@ -47,7 +47,6 @@ export class UserHandler {
   static updateUser: ValidatedHandler<UpdateBody> =
     async (_req, params, body) => {
       try {
-        console.log("body = ", body);
         if (!params.id) throw new BadRequestError('Missing user id');
 
         const existing = await userService.getUser(params.id);

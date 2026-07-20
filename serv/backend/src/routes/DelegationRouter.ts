@@ -1,6 +1,6 @@
 import { DelegationHandler } from "../handlers/DelegationHandler.js";
 import { router } from "./router";
-import { withAuth } from "../middlewares/auth.middleware.js";
+import { withAuth } from "@middlewares/auth.middleware";
 
 router.post("/delegation", withAuth(DelegationHandler.create));
 router.get("/delegations", withAuth(DelegationHandler.list));

@@ -1,5 +1,5 @@
-import { OauthService } from "../services/OauthService.js";
-import { AuthService } from "@services/AuthService";
+import { OauthService } from "@services/OauthService";
+import  AuthService  from "@services/AuthService";
 import { prisma } from "@lib/prisma";
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;
