@@ -9,7 +9,7 @@ import {
 import { useForm, Controller } from 'react-hook-form';
 import { useState } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
-import "../login/Login.css"
+import "./login/Login.css"
 import { resetPassword } from '@services/Authentication.service';
 import authSchema, { type NewPasswordBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router"

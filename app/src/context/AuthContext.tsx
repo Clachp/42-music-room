@@ -16,10 +16,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getMe().then(data => {
-      setUser(data);
-      setLoading(false);
-    });
+    getMe()
+    .then(data => setUser(data))
+    .catch(() => {})
+    .finally(() => setLoading(false))
   }, []);
 
   const logout = async () => {

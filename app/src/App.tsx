@@ -4,7 +4,7 @@ import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
 import Room from '@pages/room/Room';
 import Login from '@pages/login/Login';
-import ResetPassword from '@pages/reset-password/ResetPassword';
+import ResetPassword from '@pages/ResetPassword';
 import DelegationList from '@pages/delegation/DelegationList';
 import DelegationControl from '@pages/delegation/DelegationControl';
 import DelegationInvite from '@pages/delegation/DelegationInvite';
@@ -40,6 +40,7 @@ import '@ionic/react/css/palettes/dark.system.css';
 
 /* Theme variables */
 import './theme/variables.css';
+import VerifyEmail from './pages/VerifyEmail';
 
 setupIonicReact();
 
@@ -50,7 +51,7 @@ function PrivateRoute({ children, ...rest }: React.PropsWithChildren<React.Compo
 
   return (
     <Route {...rest}>
-      {user
+      {user && user.emailVerified 
         ? children
         : <Redirect to="/login" />
       }
@@ -70,7 +71,7 @@ function AppRoutes() {
         <Login initialMode="signup" setUser={setUser} />
       </Route>
       <Route exact path="/verify-email">
-        <Login initialMode="login" setUser={setUser} />
+        <VerifyEmail />
       </Route>
       <Route exact path="/reset-password">
         <ResetPassword />

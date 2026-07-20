@@ -11,7 +11,7 @@ import type { Resolver } from 'react-hook-form';
 import { useState, useRef, useCallback } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod"
 import "./Login.css"
-import { activateUser, buildGoogleOauthUrl, loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
+import { buildGoogleOauthUrl, loginUser, signupUser, sendPasswordResetEmail } from '@services/Authentication.service';
 import type { AuthUser } from '@dto';
 import authSchema, { type LoginBody, type RegisterBody } from '@shared/validations/auth.schema';
 import { useLocation, useHistory } from "react-router-dom"
@@ -78,19 +78,9 @@ export default function Login({ initialMode = "login", setUser }: {
 
   const onSubmit = async (data: LoginBody | RegisterBody) => {
     setAuthError(null);
-    const params = new URLSearchParams(location.search);
-    const activationToken = params.get('token');
 
     try {
       if (isLogin) {
-        if (activationToken) {
-          const activation = await activateUser(activationToken);
-          if ('error' in activation) {
-            setAuthError(activation.error);
-            return;
-          }
-        }
-
         const res = await loginUser(data as LoginBody);
         if ('error' in res) {
           setAuthError(res.error);
@@ -104,7 +94,6 @@ export default function Login({ initialMode = "login", setUser }: {
           setAuthError(res.error);
           return;
         }
-        console.log("signup : ", res);
         presentToast({
           message: res.message|| 'Un email de réinitialisation a été envoyé si l\'email existe.' ,
           duration: 3000,
