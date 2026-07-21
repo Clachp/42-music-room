@@ -19,7 +19,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { SpotifySession } from '@dto';
 import "./Header.css";
 import { useAuth } from '@context/AuthContext';
-import SettingsModal from './SettingsModal';
+import SettingsModal from '../setting-modal/SettingsModal';
 
 const SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const USER_SETTINGS_MODAL = 'user-settings';
