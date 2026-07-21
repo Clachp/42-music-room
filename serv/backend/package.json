@@ -11,9 +11,12 @@
     "@prisma/adapter-pg": "^7.3.0",
     "@prisma/client": "^7.4.2",
     "crypto": "^1.0.1",
+    "@types/js-yaml": "^4.0.9",
+    "js-yaml": "^4.2.0",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^8.0.7",
     "pg": "^8.17.2",
+    "swagger-ui-dist": "^5.32.6",
     "zod": "^4.4.3"
   },
   "devDependencies": {

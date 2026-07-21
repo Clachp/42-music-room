@@ -3,6 +3,7 @@ import '@routes/AuthRouter'; // enregistre les routes sur le router (side-effect
 import '@routes/RoomRouter';
 import '@routes/OauthRouter';
 import '@routes/DelegationRouter';
+import '@routes/DocsRouter';
 import { middlewareChain } from '@middlewares/middleware.chain';
 import { router } from '@routes/router';
 import { createCorsMiddleware } from '@middlewares/cors';
@@ -40,3 +41,5 @@ const server = Bun.serve({
 
 console.log(`Server running on http://localhost:${PORT}`);
 console.log(`Health check: http://localhost:${server.port}/health`);
+console.log(`API documentation: http://localhost:${server.port}/docs`);
+console.log(`Prisma Studio: http://localhost:5555`);
