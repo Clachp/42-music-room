@@ -1,0 +1,1592 @@
+openapi: 3.0.0
+info:
+  title: Music Room API
+  description: Real-time collaborative music room management with Spotify integration, room delegation, and role-based access control.
+  version: 1.0.0
+  contact:
+    name: Music Room Team
+
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+
+tags:
+  - name: Health
+    description: System health checks
+  - name: Authentication
+    description: User authentication and session management
+  - name: OAuth
+    description: Third-party OAuth integration (Spotify, Google)
+  - name: Users
+    description: User management and profiles
+  - name: Delegations
+    description: Room delegation and role-based access control
+  - name: Rooms
+    description: Room creation and management
+  - name: Queue
+    description: Music queue management
+  - name: Playback
+    description: Music playback control
+  - name: Spotify
+    description: Spotify integration and search
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: '2024-06-10T10:30:00.000Z'
+
+  /api/signup:
+    post:
+      tags:
+        - Authentication
+      summary: Register new user
+      description: "See @handlers/AuthHandler.ts :: signup"
+      operationId: signup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterBody'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/UserResponse'
+                  accessToken:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login user
+      description: "See @handlers/AuthHandler.ts :: login"
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginBody'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/UserResponse'
+                  accessToken:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get current authenticated user
+      description: "See @handlers/AuthHandler.ts :: getCurrentUser"
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout user
+      description: "See @handlers/AuthHandler.ts :: logout"
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logged out successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Logged out successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh authentication token
+      description: "See @handlers/AuthHandler.ts :: refreshToken"
+      operationId: refreshToken
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /oauth/spotify/config:
+    get:
+      tags:
+        - OAuth
+      summary: Get Spotify OAuth configuration
+      description: Returns public Spotify OAuth configuration (client ID, scopes)
+      operationId: getSpotifyConfig
+      responses:
+        '200':
+          description: Spotify config
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clientId:
+                    type: string
+                    example: abc123def456
+                  redirectUri:
+                    type: string
+                    format: uri
+                    example: http://localhost:4000/oauth/spotify/callback
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+                    example: [user-read-private, user-read-email, streaming]
+
+  /oauth/spotify/login:
+    get:
+      tags:
+        - OAuth
+      summary: Start Spotify OAuth flow
+      description: "Redirects to Spotify login. See @handlers/OauthHandler.ts :: spotifyLogin"
+      operationId: spotifyLogin
+      parameters:
+        - name: redirectTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+          description: URL to redirect to after OAuth callback
+      responses:
+        '302':
+          description: Redirect to Spotify login
+
+  /oauth/spotify/callback:
+    get:
+      tags:
+        - OAuth
+      summary: Handle Spotify OAuth callback
+      description: "See @handlers/OauthHandler.ts :: spotifyCallback"
+      operationId: spotifyCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Authorization code from Spotify
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+          description: State parameter for CSRF protection
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Error code if authorization failed
+      responses:
+        '302':
+          description: Redirect with authentication result
+
+  /oauth/google/login:
+    get:
+      tags:
+        - OAuth
+      summary: Start Google OAuth flow
+      description: "Redirects to Google login. See @handlers/OauthHandler.ts :: googleLogin"
+      operationId: googleLogin
+      parameters:
+        - name: redirectTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+          description: URL to redirect to after OAuth callback
+      responses:
+        '302':
+          description: Redirect to Google login
+
+  /oauth/google/callback:
+    get:
+      tags:
+        - OAuth
+      summary: Handle Google OAuth callback
+      description: "See @handlers/OauthHandler.ts :: googleCallback"
+      operationId: googleCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Authorization code from Google
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+          description: State parameter for CSRF protection
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Error code if authorization failed
+      responses:
+        '302':
+          description: Redirect with authentication result
+
+  /api/users:
+    get:
+      tags:
+        - Users
+      summary: Get all users
+      description: "See @handlers/UserHandler.ts :: getAllUsers"
+      operationId: getAllUsers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/user:
+    post:
+      tags:
+        - Users
+      summary: Create new user
+      description: "See @handlers/UserHandler.ts :: createUser"
+      operationId: createUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserDto'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/user/{id}:
+    get:
+      tags:
+        - Users
+      summary: Get user by ID
+      description: "See @handlers/UserHandler.ts :: getUserById"
+      operationId: getUserById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: User ID
+      responses:
+        '200':
+          description: User data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Users
+      summary: Update user
+      description: "See @handlers/UserHandler.ts :: updateUser"
+      operationId: updateUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserDto'
+      responses:
+        '200':
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Users
+      summary: Delete user
+      description: "See @handlers/UserHandler.ts :: deleteUser"
+      operationId: deleteUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /delegation:
+    post:
+      tags:
+        - Delegations
+      summary: Create delegation
+      description: "Delegate room control to another user. See @handlers/DelegationHandler.ts :: createDelegation"
+      operationId: createDelegation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - delegateId
+                - roomId
+                - role
+              properties:
+                delegateId:
+                  type: string
+                  example: user_123
+                roomId:
+                  type: string
+                  example: room_456
+                role:
+                  type: string
+                  enum: [owner, moderator, user]
+                  example: moderator
+      responses:
+        '201':
+          description: Delegation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /delegations:
+    get:
+      tags:
+        - Delegations
+      summary: List delegations
+      description: "Get delegations with optional filters. See @handlers/DelegationHandler.ts :: listDelegations"
+      operationId: listDelegations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [owner, moderator, user]
+          description: Filter by role
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, accepted, rejected]
+          description: Filter by delegation status
+        - name: roomId
+          in: query
+          schema:
+            type: string
+          description: Filter by room ID
+      responses:
+        '200':
+          description: List of delegations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Delegation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /delegation/{id}:
+    get:
+      tags:
+        - Delegations
+      summary: Get delegation by ID
+      description: "See @handlers/DelegationHandler.ts :: getDelegation"
+      operationId: getDelegation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Delegation data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /delegation/{id}/respond:
+    post:
+      tags:
+        - Delegations
+      summary: Respond to delegation
+      description: "Accept or reject a delegation. See @handlers/DelegationHandler.ts :: respondToDelegation"
+      operationId: respondToDelegation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - accept
+              properties:
+                accept:
+                  type: boolean
+                  example: true
+      responses:
+        '200':
+          description: Response recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /delegation/{id}/revoke:
+    post:
+      tags:
+        - Delegations
+      summary: Revoke delegation
+      description: "Remove delegated access. See @handlers/DelegationHandler.ts :: revokeDelegation"
+      operationId: revokeDelegation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Delegation revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /delegation/{id}/role:
+    patch:
+      tags:
+        - Delegations
+      summary: Update delegation role
+      description: "Change the delegated role. See @handlers/DelegationHandler.ts :: updateDelegationRole"
+      operationId: updateDelegationRole
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - role
+              properties:
+                role:
+                  type: string
+                  enum: [owner, moderator, user]
+                  example: moderator
+      responses:
+        '200':
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /delegation/{id}/action:
+    post:
+      tags:
+        - Delegations
+      summary: Perform delegation action
+      description: "Execute an action with delegated permissions. See @handlers/DelegationHandler.ts :: performDelegationAction"
+      operationId: performDelegationAction
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - action
+              properties:
+                action:
+                  type: string
+                  example: control_playback
+      responses:
+        '200':
+          description: Action performed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /delegation/{id}/stream:
+    get:
+      tags:
+        - Delegations
+      summary: Delegation event stream
+      description: "Server-Sent Events stream. Heartbeat every 15s. See @handlers/DelegationHandler.ts :: delegationStream"
+      operationId: delegationStream
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /room/{roomId}/members:
+    get:
+      tags:
+        - Delegations
+      summary: Get room members
+      description: "List all members with access to a room. See @handlers/DelegationHandler.ts :: getRoomMembers"
+      operationId: getRoomMembers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of room members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    userId:
+                      type: string
+                    role:
+                      type: string
+                      enum: [owner, moderator, user]
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /room:
+    post:
+      tags:
+        - Rooms
+      summary: Create room
+      description: "Create a new music room. See @handlers/RoomHandler.ts :: createRoom"
+      operationId: createRoom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - ownerId
+              properties:
+                name:
+                  type: string
+                  example: Jazz Night
+                ownerId:
+                  type: string
+                  example: user_123
+                isPublic:
+                  type: boolean
+                  default: false
+                  example: true
+                spotifySession:
+                  type: object
+                  example: {}
+      responses:
+        '201':
+          description: Room created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    get:
+      tags:
+        - Rooms
+      summary: Get room details
+      description: "Get a specific room with full details. See @handlers/RoomHandler.ts :: getRoomDetails"
+      operationId: getRoomDetails
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Room details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /rooms:
+    get:
+      tags:
+        - Rooms
+      summary: Get rooms for user
+      description: "List rooms accessible to user. See @handlers/RoomHandler.ts :: getUserRooms"
+      operationId: getUserRooms
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
+
+  /room/stream:
+    get:
+      tags:
+        - Rooms
+      summary: Room event stream
+      description: "Server-Sent Events stream for room updates. Heartbeat every 15s. See @handlers/RoomHandler.ts :: roomStream"
+      operationId: roomStream
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /queue:
+    post:
+      tags:
+        - Queue
+      summary: Add track to queue
+      description: "Add a track to the room's queue. See @handlers/RoomHandler.ts :: addToQueue"
+      operationId: addToQueue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+                - track
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+                track:
+                  type: object
+                  example: { id: spotify_123, name: Song Name, artist: Artist }
+      responses:
+        '201':
+          description: Track added to queue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queueItemId:
+                    type: string
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    get:
+      tags:
+        - Queue
+      summary: Get queue
+      description: "Get all tracks in room queue. See @handlers/RoomHandler.ts :: getQueue"
+      operationId: getQueue
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Queue contents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    track:
+                      type: object
+                    votes:
+                      type: integer
+
+  /queue/remove:
+    post:
+      tags:
+        - Queue
+      summary: Remove queue item
+      description: "Remove a track from the queue. See @handlers/RoomHandler.ts :: removeFromQueue"
+      operationId: removeFromQueue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - queueItemId
+                - userId
+              properties:
+                queueItemId:
+                  type: string
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Item removed
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /vote:
+    post:
+      tags:
+        - Queue
+      summary: Vote on queue item
+      description: "Upvote or downvote a queue item. See @handlers/RoomHandler.ts :: voteOnQueueItem"
+      operationId: voteOnQueueItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - queueItemId
+                - userId
+                - voteStatus
+              properties:
+                queueItemId:
+                  type: string
+                userId:
+                  type: string
+                voteStatus:
+                  type: string
+                  enum: [up, down, none]
+      responses:
+        '200':
+          description: Vote recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  votes:
+                    type: integer
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /playback:
+    get:
+      tags:
+        - Playback
+      summary: Get room playback state
+      description: "Get current playback state for a room. See @handlers/RoomHandler.ts :: getPlaybackState"
+      operationId: getPlaybackState
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Playback state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  isPlaying:
+                    type: boolean
+                  currentTrack:
+                    type: object
+                  progress:
+                    type: integer
+
+  /playback/play:
+    post:
+      tags:
+        - Playback
+      summary: Start playback
+      description: "Start or resume playback. See @handlers/RoomHandler.ts :: startPlayback"
+      operationId: startPlayback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Playback started
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /playback/next:
+    post:
+      tags:
+        - Playback
+      summary: Play next track
+      description: "Skip to next track in queue. See @handlers/RoomHandler.ts :: nextTrack"
+      operationId: nextTrack
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Next track playing
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /spotify/search:
+    get:
+      tags:
+        - Spotify
+      summary: Search Spotify
+      description: "Search for tracks, artists, or albums on Spotify. See @handlers/RoomHandler.ts :: spotifySearch"
+      operationId: spotifySearch
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+          example: "Taylor Swift"
+        - name: types
+          in: query
+          required: false
+          schema:
+            type: string
+            example: track,artist,album
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tracks:
+                    type: array
+                    items:
+                      type: object
+                  artists:
+                    type: array
+                    items:
+                      type: object
+
+  /spotify/albums/{albumId}/tracks:
+    get:
+      tags:
+        - Spotify
+      summary: Get album tracks
+      description: "Get all tracks from a Spotify album. See @handlers/RoomHandler.ts :: getAlbumTracks"
+      operationId: getAlbumTracks
+      parameters:
+        - name: albumId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Album tracks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+
+  /spotify/playback/current:
+    get:
+      tags:
+        - Spotify
+      summary: Get current Spotify playback
+      description: "Get currently playing track on Spotify. See @handlers/RoomHandler.ts :: getCurrentPlayback"
+      operationId: getCurrentPlayback
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current playback info
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /spotify/playback/play:
+    post:
+      tags:
+        - Spotify
+      summary: Play on Spotify
+      description: "Start playback on user's Spotify device. See @handlers/RoomHandler.ts :: playOnSpotify"
+      operationId: playOnSpotify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+                positionMs:
+                  type: integer
+                  example: 0
+                uris:
+                  type: array
+                  items:
+                    type: string
+                  example: ["spotify:track:123abc"]
+      responses:
+        '200':
+          description: Playback started on Spotify
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /spotify/playback/pause:
+    post:
+      tags:
+        - Spotify
+      summary: Pause Spotify
+      description: "Pause playback on user's Spotify device. See @handlers/RoomHandler.ts :: pauseSpotify"
+      operationId: pauseSpotify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Playback paused
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /spotify/playback/next:
+    post:
+      tags:
+        - Spotify
+      summary: Next track on Spotify
+      description: "Skip to next track on Spotify. See @handlers/RoomHandler.ts :: nextSpotifyTrack"
+      operationId: nextSpotifyTrack
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+      responses:
+        '200':
+          description: Next track playing
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /spotify/playback/volume:
+    get:
+      tags:
+        - Spotify
+      summary: Get volume
+      description: "Get current Spotify playback volume. See @handlers/RoomHandler.ts :: getVolume"
+      operationId: getVolume
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current volume
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  volumePercent:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+
+    put:
+      tags:
+        - Spotify
+      summary: Set volume
+      description: "Set Spotify playback volume. See @handlers/RoomHandler.ts :: setVolume"
+      operationId: setVolume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - roomId
+                - userId
+                - volumePercent
+              properties:
+                roomId:
+                  type: string
+                userId:
+                  type: string
+                volumePercent:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  example: 50
+      responses:
+        '200':
+          description: Volume set
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  schemas:
+    UserResponse:
+      type: object
+      required:
+        - id
+        - email
+        - emailVerified
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: user_123abc
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        name:
+          type: string
+          nullable: true
+          example: John Doe
+        emailVerified:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-06-10T10:30:00Z"
+
+    RegisterBody:
+      type: object
+      required:
+        - username
+        - email
+        - password
+        - password_confirmation
+      properties:
+        username:
+          type: string
+          minLength: 4
+          maxLength: 20
+          pattern: '^[a-zA-Z0-9_-]+$'
+          example: john_doe
+          description: Alphanumeric, hyphens, underscores (4-20 chars)
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          example: SecurePass123!
+          description: Min 8 chars, must include uppercase, lowercase, digit, special char
+        password_confirmation:
+          type: string
+          minLength: 8
+          example: SecurePass123!
+          description: Must match password
+
+    LoginBody:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          example: SecurePass123!
+
+    CreateUserDto:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 4
+          maxLength: 20
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          example: SecurePass123!
+
+    UpdateUserDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 4
+          maxLength: 20
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: newmail@example.com
+
+    Delegation:
+      type: object
+      required:
+        - id
+        - delegateeId
+        - delegatorId
+        - roomId
+        - role
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: del_123abc
+        delegateeId:
+          type: string
+          example: user_123
+        delegatorId:
+          type: string
+          example: user_456
+        roomId:
+          type: string
+          example: room_789
+        role:
+          type: string
+          enum: [owner, moderator, user]
+          example: moderator
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+          example: accepted
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-06-10T10:30:00Z"
+
+    Room:
+      type: object
+      required:
+        - id
+        - name
+        - ownerId
+        - isPublic
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: room_123abc
+        name:
+          type: string
+          example: Jazz Night
+        ownerId:
+          type: string
+          example: user_456
+        isPublic:
+          type: boolean
+          example: true
+        currentTrack:
+          type: object
+          nullable: true
+        currentIndex:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-06-10T10:30:00Z"
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Invalid input
+
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Unauthorized
+
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Forbidden
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Not found
+
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+                example: Validation failed
+              fields:
+                type: object
+                example:
+                  email: Invalid email format
+                  password: Password too short
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token in Authorization header or HttpOnly cookie
