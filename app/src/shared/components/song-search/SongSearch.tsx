@@ -17,7 +17,7 @@ import {
   IonToolbar,
   useIonToast
 } from '@ionic/react';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { memo, startTransition, useEffect, useRef, useState } from 'react';
 import {
   QueueTrackRequest,
   SpotifyAlbumSummary,
@@ -81,7 +81,7 @@ const normalizeTrack = (
 const matchesArtist = (track: SpotifyTrackSummary, artistId: string) =>
   track.artists.some((artist) => artist.id === artistId);
 
-const SongSearch: React.FC<SongSearchProps> = ({
+const SongSearch: React.FC<SongSearchProps> = memo(({
   isOpen,
   onClose,
   roomId,
@@ -507,6 +507,6 @@ const SongSearch: React.FC<SongSearchProps> = ({
       </IonContent>
     </IonModal>
   );
-};
+});
 
 export default SongSearch;

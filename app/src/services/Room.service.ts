@@ -8,6 +8,7 @@ import type {
   RoomQueueItem,
   RoomSummary
 } from '@dto';
+import type { Delegation } from '@services/Delegation.service';
 
 const API_BASE_URL = 'http://localhost:4000';
 
@@ -25,8 +26,34 @@ export async function getOwnedRoom(userId: string): Promise<OwnedRoomResponse> {
 }
 
 export async function getRooms(userId: string): Promise<RoomSummary[]> {
-  const response = await fetch(`${API_BASE_URL}/rooms?userId=${userId}`);
+  const response = await fetch(`${API_BASE_URL}/rooms?userId=${userId}`, { credentials: 'include' });
   return readJson(response, 'Failed to fetch rooms.');
+}
+
+export async function joinRoom(roomId: number): Promise<Delegation | null> {
+  const response = await fetch(`${API_BASE_URL}/room/join`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ roomId })
+  });
+
+  return readJson(response, 'Failed to join room.');
+}
+
+export async function updateRoomVisibility(roomId: number, isPublic: boolean): Promise<RoomSummary> {
+  const response = await fetch(`${API_BASE_URL}/room/visibility`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ roomId, isPublic })
+  });
+
+  return readJson(response, 'Failed to update room visibility.');
 }
 
 export async function createRoom(payload: CreateRoomRequest): Promise<RoomSummary> {

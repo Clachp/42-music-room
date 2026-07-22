@@ -13,7 +13,7 @@ export interface DelegationRoom {
   name: string;
 }
 
-export type DelegationRole = 'HOST' | 'GUEST';
+export type DelegationRole = 'COHOST' | 'GUEST';
 
 export interface Delegation {
   id: number;
@@ -41,7 +41,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   return res.json() as Promise<T>;
 };
 
-export async function createDelegation(delegateId: string, roomId: number, role: 'HOST' | 'GUEST' = 'GUEST'): Promise<Delegation> {
+export async function createDelegation(delegateId: string, roomId: number, role: DelegationRole = 'GUEST'): Promise<Delegation> {
   return request<Delegation>('/delegation', {
     method: 'POST',
     body: JSON.stringify({ delegateId, roomId, role }),
