@@ -45,7 +45,7 @@ const statusColor: Record<string, string> = {
 };
 
 const roleDescription: Record<DelegationRole, string> = {
-  HOST: 'Play, pause, skip, add tracks',
+  COHOST: 'Play, pause, skip, add tracks',
   GUEST: 'Add tracks only',
 };
 
@@ -212,7 +212,7 @@ const DelegationList: React.FC = () => {
                   value={selected.role}
                   onIonChange={(e) => void handleRoleChange(e.detail.value as DelegationRole)}
                 >
-                  <IonSelectOption value="HOST">Host — play, pause, skip, add tracks</IonSelectOption>
+                  <IonSelectOption value="COHOST">Cohost — play, pause, skip, add tracks</IonSelectOption>
                   <IonSelectOption value="GUEST">Guest — add tracks only</IonSelectOption>
                 </IonSelect>
               </IonItem>
