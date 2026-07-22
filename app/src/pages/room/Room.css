@@ -122,6 +122,11 @@
     text-align: center;
 }
 
+.room-empty-player-message {
+    padding: 12px 16px;
+    color: var(--ion-color-medium-shade);
+}
+
 .room-banner-message {
     margin: 0 16px 16px;
     text-align: center;

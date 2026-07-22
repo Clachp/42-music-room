@@ -161,12 +161,12 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
                       style={{ maxWidth: 80 }}
                       onIonChange={(e) => void handleRoleChange(d.id, e.detail.value as DelegationRole)}
                     >
-                      <IonSelectOption value="HOST">Host</IonSelectOption>
+                      <IonSelectOption value="COHOST">Cohost</IonSelectOption>
                       <IonSelectOption value="GUEST">Guest</IonSelectOption>
                     </IonSelect>
                   ) : (
                     <IonText color="medium" style={{ fontSize: 13 }}>
-                      {d.role === 'HOST' ? 'Host' : 'Guest'}
+                      {d.role === 'COHOST' ? 'Cohost' : 'Guest'}
                     </IonText>
                   )}
 
@@ -205,7 +205,7 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
             <IonItem style={{ marginTop: 16 }}>
               <IonLabel>Role</IonLabel>
               <IonSelect value={inviteRole} onIonChange={(e) => setInviteRole(e.detail.value as DelegationRole)}>
-                <IonSelectOption value="HOST">Host — play, pause, skip, add tracks</IonSelectOption>
+                <IonSelectOption value="COHOST">Cohost — play, pause, skip, add tracks</IonSelectOption>
                 <IonSelectOption value="GUEST">Guest — add tracks only</IonSelectOption>
               </IonSelect>
             </IonItem>

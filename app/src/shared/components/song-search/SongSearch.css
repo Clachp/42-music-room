@@ -149,6 +149,28 @@
   transition: background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
+.song-search-result-item ion-label {
+  min-width: 0;
+}
+
+.song-search-track-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline-start: 8px;
+}
+
+.song-search-track-actions ion-button {
+  --border-radius: 999px;
+  margin: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.song-search-track-actions ion-button::part(native) {
+  padding: 0;
+}
+
 .song-search-result-item::part(native) {
   border-radius: 16px;
 }

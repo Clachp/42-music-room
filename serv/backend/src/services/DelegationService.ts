@@ -4,6 +4,10 @@ import { ForbiddenError, BadRequestError, NotFoundError } from "@lib/errors";
 import type { DelegationStatus } from "../../prisma/generated/client.js";
 
 type PlayerAction = "play" | "pause" | "next" | "addTrack" | "volume";
+type PlayerActionPayload = {
+  positionMs?: number;
+  uris?: string[];
+};
 
 const COHOST_ACTIONS: PlayerAction[] = ["play", "pause", "next", "addTrack", "volume"];
 const GUEST_ACTIONS: PlayerAction[] = ["addTrack"];
@@ -212,7 +216,12 @@ export class DelegationService {
     });
   }
 
-  static async playerAction(delegateId: string, delegationId: number, action: PlayerAction) {
+  static async playerAction(
+    delegateId: string,
+    delegationId: number,
+    action: PlayerAction,
+    payload: PlayerActionPayload = {}
+  ) {
     const delegation = await prisma.delegation.findUnique({
       where: { id: delegationId },
     });
@@ -232,7 +241,11 @@ export class DelegationService {
 
     switch (action) {
       case "play":
-        await SpotifyService.play(context);
+        await SpotifyService.play({
+          ...context,
+          ...(typeof payload.positionMs === "number" ? { positionMs: payload.positionMs } : {}),
+          ...(payload.uris ? { uris: payload.uris } : {})
+        });
         break;
       case "pause":
         await SpotifyService.pause(context);

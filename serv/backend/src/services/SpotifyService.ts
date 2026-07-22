@@ -14,6 +14,12 @@ type SpotifyPlayerPlayInput = RoomSpotifyContext & {
 
 const SPOTIFY_API_BASE_URL = "https://api.spotify.com/v1";
 
+type SpotifyDeviceSummary = {
+  id?: string | null;
+  is_active?: boolean;
+  is_restricted?: boolean;
+};
+
 const buildSpotifyHeaders = (accessToken: string, init?: RequestInit["headers"]) => {
   const headers = new Headers(init);
   headers.set("Authorization", `Bearer ${accessToken}`);
@@ -82,7 +88,7 @@ export class SpotifyService {
   }
 
   static async getCurrentlyPlaying(context: RoomSpotifyContext) {
-    const response = await this.fetchRoomSpotify(context, "/me/player/currently-playing");
+    const response = await this.fetchRoomSpotify(context, "/me/player");
 
     if (response.status === 204) {
       return {
@@ -93,6 +99,21 @@ export class SpotifyService {
     }
 
     return readSpotifyResponse(response);
+  }
+
+  private static async getPlayableDeviceId(context: RoomSpotifyContext) {
+    const response = await this.fetchRoomSpotify(context, "/me/player/devices");
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = await response.json() as { devices?: SpotifyDeviceSummary[] };
+    const devices = data.devices ?? [];
+    const device = devices.find((item) => item.is_active && !item.is_restricted)
+      ?? devices.find((item) => !item.is_restricted);
+
+    return device?.id ?? null;
   }
 
   static async getVolume(context: RoomSpotifyContext): Promise<number | null> {
@@ -117,9 +138,14 @@ export class SpotifyService {
   }
 
   static async play({ roomId, userId, positionMs, uris }: SpotifyPlayerPlayInput) {
+    const deviceId = await this.getPlayableDeviceId({ roomId, userId }).catch(() => null);
+    const path = deviceId
+      ? `/me/player/play?device_id=${encodeURIComponent(deviceId)}`
+      : "/me/player/play";
+
     const response = await this.fetchRoomSpotify(
       { roomId, userId },
-      "/me/player/play",
+      path,
       {
         method: "PUT",
         headers: {
