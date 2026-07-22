@@ -20,39 +20,14 @@ import { SpotifySession } from '@dto';
 import "./Header.css";
 import { useAuth } from '@context/AuthContext';
 import SettingsModal from './SettingsModal';
+import {
+  clearStoredSpotifySession,
+  hasSpotifySessionExpired,
+  persistSpotifySession,
+  readStoredSpotifySession
+} from '@/shared/spotifySessionStorage';
 
-const SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const USER_SETTINGS_MODAL = 'user-settings';
-
-const clearStoredSpotifySession = () => {
-  window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-};
-
-const hasSpotifySessionExpired = (session: SpotifySession) =>
-  !session.expiresAt || Date.now() >= session.expiresAt;
-
-const readStoredSpotifySession = () => {
-  const rawSession = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
-
-  if (!rawSession) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(rawSession) as SpotifySession;
-
-    if (hasSpotifySessionExpired(parsed)) {
-      clearStoredSpotifySession();
-      return null;
-    }
-
-    return parsed;
-  } catch (error) {
-    console.error(error);
-    clearStoredSpotifySession();
-    return null;
-  }
-};
 
 const parseSpotifySessionFromHash = (hash: string) => {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
@@ -76,10 +51,6 @@ const parseSpotifySessionFromHash = (hash: string) => {
     tokenType,
     user
   } satisfies SpotifySession;
-};
-
-const persistSpotifySession = (session: SpotifySession) => {
-  window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 };
 
 type HeaderProps = {
@@ -163,6 +134,15 @@ const Header: React.FC<HeaderProps> = ({
     return () => window.clearInterval(intervalId);
   }, []);
 
+  useEffect(() => {
+    const handleStorageChange = () => {
+      setSpotifySession(readStoredSpotifySession());
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
   const syncModalQueryParam = (isOpen: boolean) => {
     const searchParams = new URLSearchParams(location.search);
 
@@ -204,7 +184,7 @@ const Header: React.FC<HeaderProps> = ({
     setIsUserMenuOpen(true);
   };
 
-  const closeUserMenu = (event?: CustomEvent<any>) => {
+  const closeUserMenu = (event?: CustomEvent<{ role?: string }>) => {
     if (!event || event.detail.role !== 'backdrop') {
       setUserMenuEvent(undefined);
     }
