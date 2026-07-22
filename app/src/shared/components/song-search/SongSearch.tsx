@@ -6,6 +6,7 @@ import {
   IonCardContent,
   IonContent,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
@@ -17,6 +18,7 @@ import {
   IonToolbar,
   useIonToast
 } from '@ionic/react';
+import { addOutline, playOutline } from 'ionicons/icons';
 import { memo, startTransition, useEffect, useRef, useState } from 'react';
 import {
   QueueTrackRequest,
@@ -32,10 +34,14 @@ const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_RESULT_LIMIT = 10;
 
 type SongSearchProps = {
+  canControlPlayer: boolean;
+  hasCurrentTrack: boolean;
   isOpen: boolean;
   roomId: number;
   userId: string;
   onClose: () => void;
+  onPlayTrack: (track: SpotifyTrackSummary) => Promise<void>;
+  onPlayerPermissionDenied: () => void;
 };
 
 const emptySearchResults: SpotifySearchResults = {
@@ -82,8 +88,12 @@ const matchesArtist = (track: SpotifyTrackSummary, artistId: string) =>
   track.artists.some((artist) => artist.id === artistId);
 
 const SongSearch: React.FC<SongSearchProps> = memo(({
+  canControlPlayer,
+  hasCurrentTrack,
   isOpen,
   onClose,
+  onPlayTrack,
+  onPlayerPermissionDenied,
   roomId,
   userId
 }) => {
@@ -266,7 +276,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       return;
     }
 
-    setIsSubmitting(track.id);
+    setIsSubmitting(`queue:${track.id}`);
 
     const payload: QueueTrackRequest = {
       roomId,
@@ -294,6 +304,41 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       await presentToast({
         duration: 2200,
         message: 'Unable to add this track to the queue',
+        position: 'bottom',
+        color: 'danger'
+      });
+    } finally {
+      setIsSubmitting(null);
+    }
+  };
+
+  const handlePlayTrack = async (track: SpotifyTrackSummary) => {
+    if (isSubmitting) {
+      return;
+    }
+
+    if (!canControlPlayer) {
+      onPlayerPermissionDenied();
+      return;
+    }
+
+    setIsSubmitting(`play:${track.id}`);
+
+    try {
+      await onPlayTrack(track);
+      onClose();
+
+      await presentToast({
+        duration: 1800,
+        message: 'Track is now playing',
+        position: 'bottom',
+        color: 'success'
+      });
+    } catch (error) {
+      console.error(error);
+      await presentToast({
+        duration: 2200,
+        message: 'Unable to play this track',
         position: 'bottom',
         color: 'danger'
       });
@@ -479,12 +524,8 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
                   <IonList lines='none' className='song-search-result-list'>
                     {results.tracks.map((track) => (
                       <IonItem
-                        button
                         key={track.id}
                         className='song-search-result-item'
-                        onClick={() => {
-                          void handleQueueTrack(track);
-                        }}
                       >
                         <IonAvatar slot='start'>
                           <img src={track.album.images[0]?.url ?? ''} alt={track.name} />
@@ -495,7 +536,34 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
                             {track.artists.map((artist) => artist.name).join(', ')}
                           </div>
                         </IonLabel>
-                        {isSubmitting === track.id && <IonSpinner slot='end' name='crescent' />}
+                        <IonButtons slot='end' className='song-search-track-actions'>
+                          <IonButton
+                            fill='clear'
+                            aria-label={`Play ${track.name}`}
+                            disabled={isSubmitting !== null}
+                            onClick={() => void handlePlayTrack(track)}
+                          >
+                            {isSubmitting === `play:${track.id}` ? (
+                              <IonSpinner name='crescent' />
+                            ) : (
+                              <IonIcon icon={playOutline} />
+                            )}
+                          </IonButton>
+                          {hasCurrentTrack && (
+                            <IonButton
+                              fill='clear'
+                              aria-label={`Add ${track.name} to queue`}
+                              disabled={isSubmitting !== null}
+                              onClick={() => void handleQueueTrack(track)}
+                            >
+                              {isSubmitting === `queue:${track.id}` ? (
+                                <IonSpinner name='crescent' />
+                              ) : (
+                                <IonIcon icon={addOutline} />
+                              )}
+                            </IonButton>
+                          )}
+                        </IonButtons>
                       </IonItem>
                     ))}
                   </IonList>

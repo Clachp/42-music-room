@@ -112,7 +112,7 @@ const DelegationInvite: React.FC = () => {
         <IonItem>
           <IonLabel>Role</IonLabel>
           <IonSelect value={selectedRole} onIonChange={(e) => setSelectedRole(e.detail.value as DelegationRole)}>
-            <IonSelectOption value="COHOST">Co-host — full control (play, pause, skip, add tracks)</IonSelectOption>
+            <IonSelectOption value="COHOST">Cohost — full control (play, pause, skip, add tracks)</IonSelectOption>
             <IonSelectOption value="GUEST">Guest — add tracks only</IonSelectOption>
           </IonSelect>
         </IonItem>

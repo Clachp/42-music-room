@@ -85,11 +85,12 @@ export async function updateDelegationRole(id: number, role: DelegationRole): Pr
 
 export async function sendPlayerAction(
   id: number,
-  action: 'play' | 'pause' | 'next'
+  action: 'play' | 'pause' | 'next',
+  payload?: { positionMs?: number; uris?: string[] }
 ): Promise<{ playerState: unknown }> {
   return request<{ playerState: unknown }>(`/delegation/${id}/action`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, ...payload }),
   });
 }
 

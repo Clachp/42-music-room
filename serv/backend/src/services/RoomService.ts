@@ -194,6 +194,29 @@ export class RoomService {
     });
   }
 
+  static async canControlRoomPlayback(roomId: number, userId: string) {
+    const room = await prisma.room.findFirst({
+      where: {
+        id: roomId,
+        OR: [
+          { ownerId: userId },
+          {
+            delegations: {
+              some: {
+                delegateId: userId,
+                role: "COHOST",
+                status: "ACCEPTED"
+              }
+            }
+          }
+        ]
+      },
+      select: { id: true }
+    });
+
+    return Boolean(room);
+  }
+
   private static toRoomSpotifyCredentials(room: {
     spotifyAccessToken: string | null;
     spotifyExpiresAt: Date | null;
@@ -815,9 +838,7 @@ export class RoomService {
   }
 
   static async startRoomPlayback({ roomId, userId }: RoomPlaybackInput) {
-    const room = await this.ensureRoomAccess(roomId, userId);
-
-    if (!room) {
+    if (!(await this.canControlRoomPlayback(roomId, userId))) {
       return null;
     }
 
@@ -831,9 +852,7 @@ export class RoomService {
   }
 
   static async playNextRoomTrack({ roomId, userId }: RoomPlaybackInput) {
-    const room = await this.ensureRoomAccess(roomId, userId);
-
-    if (!room) {
+    if (!(await this.canControlRoomPlayback(roomId, userId))) {
       return null;
     }
 

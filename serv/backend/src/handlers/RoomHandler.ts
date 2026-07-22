@@ -521,6 +521,10 @@ export class RoomHandler {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
       }
 
+      if (!(await RoomService.canControlRoomPlayback(roomId, userId))) {
+        return jsonResponse({ error: "You must be HOST or COHOST to control the player" }, { status: 403 });
+      }
+
       await SpotifyService.play({
         roomId,
         userId,
@@ -547,6 +551,10 @@ export class RoomHandler {
 
       if (!roomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      if (!(await RoomService.canControlRoomPlayback(roomId, userId))) {
+        return jsonResponse({ error: "You must be HOST or COHOST to control the player" }, { status: 403 });
       }
 
       await SpotifyService.pause({ roomId, userId });
@@ -587,6 +595,10 @@ export class RoomHandler {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
       }
 
+      if (!(await RoomService.canControlRoomPlayback(roomId, userId))) {
+        return jsonResponse({ error: "You must be HOST or COHOST to control the player" }, { status: 403 });
+      }
+
       await SpotifyService.setVolume({ roomId, userId }, volumePercent);
       return jsonResponse({ ok: true });
     } catch (error) {
@@ -606,6 +618,10 @@ export class RoomHandler {
 
       if (!roomId || !userId) {
         return jsonResponse({ error: "Missing roomId or userId" }, { status: 400 });
+      }
+
+      if (!(await RoomService.canControlRoomPlayback(roomId, userId))) {
+        return jsonResponse({ error: "You must be HOST or COHOST to control the player" }, { status: 403 });
       }
 
       await SpotifyService.next({ roomId, userId });
