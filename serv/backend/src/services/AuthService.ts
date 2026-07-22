@@ -26,7 +26,7 @@ class AuthService {
 
     createRefreshToken = async (userId: string): Promise<string> => {
         const token = jwt.sign(
-            { userId },
+            { userId, jti: randomBytes(16).toString('hex') },
             authConfig.refresh_secret,
             { expiresIn: REFRESH_TOKEN_MAX_AGE }
         );

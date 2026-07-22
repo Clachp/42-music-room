@@ -59,7 +59,7 @@ export class UserHandler {
 
         const user = await userService.updateUser(params.id, body);
         return new Response(
-          JSON.stringify({ id: user.id, email: user.email, name: user.name }),
+          JSON.stringify({ id: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified }),
           { status: 200 }
         );
       } catch (err) {
