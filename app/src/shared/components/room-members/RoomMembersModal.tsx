@@ -126,7 +126,7 @@ const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwn
   };
 
   return (
-    <IonModal isOpen={isOpen} onDidDismiss={onClose} initialBreakpoint={0.75} breakpoints={[0, 0.75, 1]}>
+    <IonModal isOpen={isOpen} onDidDismiss={onClose} initialBreakpoint={1} breakpoints={[1]}>
       <IonHeader>
         <IonToolbar>
           <IonTitle>Members</IonTitle>
@@ -153,6 +153,13 @@ const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwn
                 </IonToggle>
               </IonItem>
             )}
+
+            {isOwner && (
+              <IonButton expand="block" style={{ marginTop: 16, marginBottom: 16 }} onClick={() => setShowInvite(true)}>
+                + Add a member
+              </IonButton>
+            )}
+
             <IonList>
               {delegations.length === 0 && (
                 <IonItem>
@@ -191,12 +198,6 @@ const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwn
                 </IonItem>
               ))}
             </IonList>
-
-            {isOwner && (
-              <IonButton expand="block" style={{ marginTop: 16 }} onClick={() => setShowInvite(true)}>
-                + Add a member
-              </IonButton>
-            )}
           </>
         ) : (
           <>
