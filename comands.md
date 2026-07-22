@@ -42,6 +42,18 @@ http://localhost:5555
 
 http://localhost:4000/docs
 
+## Loadtests
+
+Once the loadtest container is running, from serv/ folder 
+
+create testing data 
+```bash loadtest/seed.sh```
+
+run the ramp-up
+```bash loadtest/rampup.sh```
+
+check the results file in loadtest/results
+
 ## Stop and reset
 
 After docker compose down, clean system :

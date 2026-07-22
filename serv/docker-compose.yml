@@ -52,6 +52,16 @@ services:
     networks:
       - backend_net
 
+  loadtest:
+    build:
+      context: ./loadtest
+      dockerfile: Dockerfile
+    container_name: apache_bench
+    depends_on:
+      - backend
+    networks:
+      - backend_net
+
 volumes:
   postgres_data:
   backend_node_modules:
