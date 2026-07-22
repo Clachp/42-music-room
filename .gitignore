@@ -16,3 +16,7 @@ serv/backend/bun.lock
 
 .codex
 .history
+
+# Markdown (keep README.md tracked)
+*.md
+!README.md
