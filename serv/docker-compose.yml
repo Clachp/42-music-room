@@ -62,6 +62,15 @@ services:
     networks:
       - backend_net
 
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: app_ngrok
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    command: http 5173
+
 volumes:
   postgres_data:
   backend_node_modules:

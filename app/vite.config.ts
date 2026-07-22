@@ -5,6 +5,21 @@ import path from 'path';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  server: {
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app'],
+    proxy: {
+      '/api': 'http://localhost:4000',
+      '/oauth': 'http://localhost:4000',
+      '/room': 'http://localhost:4000',
+      '/rooms': 'http://localhost:4000',
+      '/queue': 'http://localhost:4000',
+      '/playback': 'http://localhost:4000',
+      '/spotify': 'http://localhost:4000',
+      '/vote': 'http://localhost:4000',
+      '/delegation': 'http://localhost:4000',
+      '/delegations': 'http://localhost:4000',
+    },
+  },
   resolve: {
     dedupe: ['zod'],
     alias: {

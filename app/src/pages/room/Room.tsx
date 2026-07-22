@@ -31,6 +31,7 @@ import {
 } from '@services/Room.service';
 import { pauseSpotify, playSpotify, setSpotifyVolume } from '@services/Spotify.service';
 import { listDelegations, sendPlayerAction } from '@services/Delegation.service';
+import { API_BASE_URL } from '@services/types';
 
 const getVoteButtonColor = (
   userVote: QueueVoteStatus | null,
@@ -149,7 +150,7 @@ const Room: React.FC = () => {
   // Fetch volume once when room loads
   useEffect(() => {
     if (!userId || !roomId) return;
-    fetch(`http://localhost:4000/spotify/playback/volume?roomId=${roomId}&userId=${userId}`, { credentials: 'include' })
+    fetch(`${API_BASE_URL}/spotify/playback/volume?roomId=${roomId}&userId=${userId}`, { credentials: 'include' })
       .then((r) => r.json())
       .then((data: { volume_percent: number | null }) => {
         if (typeof data.volume_percent === 'number') setVolumePercent(data.volume_percent);
