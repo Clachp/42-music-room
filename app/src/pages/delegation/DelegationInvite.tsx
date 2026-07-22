@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { createDelegation } from '@services/Delegation.service';
+import type { DelegationRole } from '@services/Delegation.service';
 import { API_BASE_URL } from '@services/types';
 import { useAuth } from '@context/AuthContext';
 
@@ -38,7 +39,7 @@ const DelegationInvite: React.FC = () => {
   const [myRooms, setMyRooms] = useState<RoomResult[]>([]);
   const [selectedRoom, setSelectedRoom] = useState<number | null>(null);
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
-  const [selectedRole, setSelectedRole] = useState<'HOST' | 'GUEST'>('GUEST');
+  const [selectedRole, setSelectedRole] = useState<DelegationRole>('GUEST');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<UserResult[]>([]);
   const [error, setError] = useState('');
@@ -111,8 +112,8 @@ const DelegationInvite: React.FC = () => {
         <h3 style={{ marginTop: 24 }}>Select a role:</h3>
         <IonItem>
           <IonLabel>Role</IonLabel>
-          <IonSelect value={selectedRole} onIonChange={(e) => setSelectedRole(e.detail.value as 'HOST' | 'GUEST')}>
-            <IonSelectOption value="HOST">Host — full control (play, pause, skip, add tracks)</IonSelectOption>
+          <IonSelect value={selectedRole} onIonChange={(e) => setSelectedRole(e.detail.value as DelegationRole)}>
+            <IonSelectOption value="COHOST">Cohost — full control (play, pause, skip, add tracks)</IonSelectOption>
             <IonSelectOption value="GUEST">Guest — add tracks only</IonSelectOption>
           </IonSelect>
         </IonItem>

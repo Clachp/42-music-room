@@ -126,7 +126,18 @@ export class DelegationHandler {
         throw new BadRequestError("Invalid action. Must be play, pause, next or addTrack");
       }
 
-      const playerState = await DelegationService.playerAction(user.id, id, action);
+      const positionMs =
+        typeof body.positionMs === "number" && Number.isFinite(body.positionMs)
+          ? body.positionMs
+          : undefined;
+      const uris = Array.isArray(body.uris)
+        ? body.uris.filter((uri): uri is string => typeof uri === "string")
+        : undefined;
+
+      const playerState = await DelegationService.playerAction(user.id, id, action, {
+        ...(typeof positionMs === "number" ? { positionMs } : {}),
+        ...(uris ? { uris } : {})
+      });
       return json({ playerState });
     } catch (err) {
       return handleError(err);

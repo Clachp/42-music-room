@@ -18,7 +18,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Room.css';
 import Header from '../../shared/components/header/Header';
-import { QueueVoteRequest, QueueVoteStatus, RoomLiveState, RoomQueueItem } from '@dto';
+import {
+  QueueVoteRequest,
+  QueueVoteStatus,
+  RoomLiveState,
+  RoomPlaybackResponse,
+  RoomPlaybackTrack,
+  RoomQueueItem,
+  SpotifyTrackSummary
+} from '@dto';
 import PlayerController from '@components/player-controller/PlayerController';
 import SongSearch from '@components/song-search/SongSearch';
 import RoomMembersModal from '@components/room-members/RoomMembersModal';
@@ -74,10 +82,9 @@ const Room: React.FC = () => {
     null
   );
   const [myDelegationId, setMyDelegationId] = useState<number | null>(null);
-  const [permissionToast, setPermissionToast] = useState(false);
+  const [permissionToastMessage, setPermissionToastMessage] = useState('');
   const [progressMs, setProgressMs] = useState(0);
   const [volumePercent, setVolumePercent] = useState<number | undefined>(undefined);
-  const lastSyncedPlaybackSignature = useRef('');
   const hasReceivedLiveState = useRef(false);
 
   useEffect(() => {
@@ -123,8 +130,8 @@ const Room: React.FC = () => {
     if (!userId || !roomId || isRoomOwner) { setMyDelegationId(null); return; }
     listDelegations('delegate', 'ACCEPTED', roomId)
       .then(({ delegations }) => {
-        const host = delegations.find((d) => d.role === 'HOST');
-        setMyDelegationId(host?.id ?? null);
+        const cohost = delegations.find((d) => d.role === 'COHOST');
+        setMyDelegationId(cohost?.id ?? null);
       })
       .catch(() => setMyDelegationId(null));
   }, [userId, roomId, isRoomOwner]);
@@ -157,42 +164,25 @@ const Room: React.FC = () => {
       .catch(() => {});
   }, [roomId, userId]);
 
-  useEffect(() => {
-    if (!isRoomOwner || !roomPlayback?.hasCustomQueue || !roomPlayback.currentTrack || !roomId || !userId) {
-      lastSyncedPlaybackSignature.current = '';
-      return;
+  const buildRoomPlaybackUris = (playback: RoomPlaybackResponse | null) => {
+    if (!playback?.currentTrack) {
+      return [];
     }
 
-    const uris = [
-      roomPlayback.currentTrack.path,
-      ...roomPlayback.upcomingTracks.map((track) => track.path)
+    return [
+      playback.currentTrack.path,
+      ...playback.upcomingTracks.map((track: RoomPlaybackTrack) => track.path)
     ]
       .map((path) => spotifyTrackPathToUri(path))
       .filter((uri): uri is string => Boolean(uri));
-    const playbackSignature = uris.join('|');
+  };
 
-    if (uris.length === 0 || lastSyncedPlaybackSignature.current === playbackSignature) {
-      return;
-    }
-
-    if (currentlyPlaying?.uri === uris[0]) {
-      lastSyncedPlaybackSignature.current = playbackSignature;
-      return;
-    }
-
-    lastSyncedPlaybackSignature.current = playbackSignature;
-
-    void playSpotify({
-      roomId,
-      userId,
-      positionMs: 0,
-      uris
-    }).catch((error) => {
-      console.error(error);
-      lastSyncedPlaybackSignature.current = '';
-      setRoomError(error instanceof Error ? error.message : 'Unable to sync the room playback.');
-    });
-  }, [currentlyPlaying?.uri, isRoomOwner, roomId, roomPlayback, userId]);
+  const buildDirectPlaybackUris = (track: SpotifyTrackSummary) => [
+    track.uri,
+    ...queueTracks
+      .map((queueItem) => spotifyTrackPathToUri(queueItem.track.path))
+      .filter((uri): uri is string => Boolean(uri))
+  ];
 
   const updateQueue = (queue: RoomQueueItem[]) => {
     setLiveState((currentState) =>
@@ -246,7 +236,19 @@ const Room: React.FC = () => {
     setRoomError('');
 
     try {
-      await (endpoint === 'next' ? playNextRoomTrack(roomId, userId) : playRoomPlayback(roomId, userId));
+      const playback = await (endpoint === 'next'
+        ? playNextRoomTrack(roomId, userId)
+        : playRoomPlayback(roomId, userId));
+      const uris = buildRoomPlaybackUris(playback);
+
+      if (uris.length > 0) {
+        await playSpotify({
+          roomId,
+          userId,
+          positionMs: 0,
+          uris
+        });
+      }
     } catch (error) {
       console.error(error);
       setRoomError(error instanceof Error ? error.message : 'Unable to update room playback.');
@@ -260,8 +262,9 @@ const Room: React.FC = () => {
     endpoint: 'pause' | 'play'
   ) => {
     if (!userId || !roomId) {
-      setRoomError('Open a room while logged in to control Spotify playback.');
-      return;
+      const message = 'Open a room while logged in to control Spotify playback.';
+      setRoomError(message);
+      throw new Error(message);
     }
 
     setActivePlayerAction(action);
@@ -290,7 +293,57 @@ const Room: React.FC = () => {
     }
   };
 
-  const isHostDelegate = myDelegationId !== null;
+  const isCohostDelegate = myDelegationId !== null;
+  const canControlPlayer = isRoomOwner || isCohostDelegate;
+
+  const showPlayerPermissionToast = () => {
+    setPermissionToastMessage('You must be HOST or COHOST to control the player');
+  };
+
+  const handleSearchTrackPlay = async (track: SpotifyTrackSummary) => {
+    if (!canControlPlayer) {
+      showPlayerPermissionToast();
+      return;
+    }
+
+    if (!userId || !roomId) {
+      setRoomError('Open a room while logged in to control Spotify playback.');
+      return;
+    }
+
+    const uris = buildDirectPlaybackUris(track);
+
+    if (uris.length === 0) {
+      const message = 'Unable to play this track.';
+      setRoomError(message);
+      throw new Error(message);
+    }
+
+    setActivePlayerAction('play');
+    setRoomError('');
+
+    try {
+      if (isRoomOwner) {
+        await playSpotify({
+          roomId,
+          userId,
+          positionMs: 0,
+          uris
+        });
+      } else if (myDelegationId) {
+        await sendPlayerAction(myDelegationId, 'play', {
+          positionMs: 0,
+          uris
+        });
+      }
+    } catch (error) {
+      console.error(error);
+      setRoomError(error instanceof Error ? error.message : 'Unable to play this track.');
+      throw error;
+    } finally {
+      setActivePlayerAction(null);
+    }
+  };
 
   const handleVolumeChange = async (vol: number) => {
     if (!userId || !roomId) return;
@@ -313,13 +366,13 @@ const Room: React.FC = () => {
   const hasQueuedTracks = queueTracks.length > 0;
   const nextTrackLabel = queueTracks[0]
     ? `${queueTracks[0].track.name} - ${queueTracks[0].track.artist}`
-    : 'No queued track found.';
+    : '';
 
   return (
     <IonPage>
       <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
-        <div className={`room-page-content ${isRoomOwner ? 'room-page-content-with-player' : ''}`}>
+        <div className={`room-page-content ${!isRoomLoading ? 'room-page-content-with-player' : ''}`}>
           <div className='ion-display-flex ion-justify-content-center' style={{ gap: 8 }}>
             <IonButton
               className='ion-padding'
@@ -345,27 +398,23 @@ const Room: React.FC = () => {
               <p className='room-banner-message'>Open a room from the room list to propose songs.</p>
             </IonText>
           )}
-          <IonCard>
-            <IonCardSubtitle className='ion-padding-top ion-padding-start'>
-              Currently playing :
-            </IonCardSubtitle>
-            <IonCardContent>
-              {isRoomLoading && (
-                <div className='currently-playing-state'>
-                  <IonSpinner name='crescent' />
-                </div>
-              )}
-              {!isRoomLoading && !!roomError && (
-                <IonText color='danger'>
-                  <p className='currently-playing-state'>{roomError}</p>
-                </IonText>
-              )}
-              {!isRoomLoading && !roomError && !currentlyPlaying && (
-                <p className='currently-playing-state'>
-                  No track is currently playing on the connected Spotify account.
-                </p>
-              )}
-              {!isRoomLoading && !roomError && currentlyPlaying && (
+          {(isRoomLoading || !!roomError || currentlyPlaying) && (
+            <IonCard>
+              <IonCardSubtitle className='ion-padding-top ion-padding-start'>
+                Currently playing :
+              </IonCardSubtitle>
+              <IonCardContent>
+                {isRoomLoading && (
+                  <div className='currently-playing-state'>
+                    <IonSpinner name='crescent' />
+                  </div>
+                )}
+                {!isRoomLoading && !!roomError && (
+                  <IonText color='danger'>
+                    <p className='currently-playing-state'>{roomError}</p>
+                  </IonText>
+                )}
+                {!isRoomLoading && !roomError && currentlyPlaying && (
                 <div>
                   <div className='currently-playing-card'>
                     {coverArtUrl && (
@@ -391,14 +440,25 @@ const Room: React.FC = () => {
                       </a>
                     )}
                   </div>
-                  <div className='next-track-container'>
-                    Next track :
-                    <div className='next-track-label'>{nextTrackLabel}</div>
-                  </div>
+                  {hasQueuedTracks && (
+                    <div className='next-track-container'>
+                      Next track :
+                      <div className='next-track-label'>{nextTrackLabel}</div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </IonCardContent>
-          </IonCard>
+                )}
+              </IonCardContent>
+            </IonCard>
+          )}
+          {!isRoomLoading && !roomError && !currentlyPlaying && (
+            <IonText color='medium'>
+              <p className='currently-playing-state room-empty-player-message'>
+                Select and play a song from the propose a song menu.
+              </p>
+            </IonText>
+          )}
+          {(isRoomLoading || !!roomError || queueTracks.length > 0) && (
           <IonList>
             {isRoomLoading && (
               <IonItem lines='none'>
@@ -411,13 +471,6 @@ const Room: React.FC = () => {
               <IonItem lines='none'>
                 <IonLabel className='queue-state ion-text-wrap'>
                   <IonText color='danger'>{roomError}</IonText>
-                </IonLabel>
-              </IonItem>
-            )}
-            {!isRoomLoading && !roomError && queueTracks.length === 0 && (
-              <IonItem lines='none'>
-                <IonLabel className='queue-state ion-text-wrap'>
-                  No queued tracks were found in this room.
                 </IonLabel>
               </IonItem>
             )}
@@ -463,6 +516,7 @@ const Room: React.FC = () => {
                 );
               })}
           </IonList>
+          )}
         </div>
       </IonContent>
       {!isRoomLoading && (
@@ -474,31 +528,33 @@ const Room: React.FC = () => {
           progressMs={progressMs}
           durationMs={currentlyPlaying?.duration_ms}
           volumePercent={volumePercent}
-          canControlVolume={isRoomOwner || isHostDelegate}
+          canControlVolume={canControlPlayer}
           onVolumeChange={(vol) => void handleVolumeChange(vol)}
           onNext={() => {
-            if (!isRoomOwner && !isHostDelegate) {
-              setPermissionToast(true);
+            if (!canControlPlayer) {
+              showPlayerPermissionToast();
               return;
             }
-            void (isRoomOwner
-              ? callRoomPlaybackEndpoint('next', 'next')
-              : callDelegatePlayerAction('next'));
+            void callRoomPlaybackEndpoint('next', 'next');
           }}
           onTogglePlayback={() => {
-            if (!isRoomOwner && !isHostDelegate) {
-              setPermissionToast(true);
+            if (!canControlPlayer) {
+              showPlayerPermissionToast();
               return;
             }
-            void (isRoomOwner
-              ? isCurrentTrackPlaying
+            void (isCurrentTrackPlaying
+              ? isRoomOwner
                 ? callSpotifyPlayerEndpoint('pause', 'pause')
-                : currentlyPlaying
+                : callDelegatePlayerAction('pause')
+              : currentlyPlaying
+                ? isRoomOwner
                   ? callSpotifyPlayerEndpoint('play', 'play')
-                  : roomPlayback?.hasCustomQueue
-                    ? callRoomPlaybackEndpoint('play', 'play')
-                    : callSpotifyPlayerEndpoint('play', 'play')
-              : callDelegatePlayerAction(isCurrentTrackPlaying ? 'pause' : 'play'));
+                  : callDelegatePlayerAction('play')
+                : roomPlayback?.hasCustomQueue
+                  ? callRoomPlaybackEndpoint('play', 'play')
+                  : isRoomOwner
+                    ? callSpotifyPlayerEndpoint('play', 'play')
+                    : callDelegatePlayerAction('play'));
           }}
         />
       )}
@@ -507,6 +563,10 @@ const Room: React.FC = () => {
         onClose={() => setIsSongSearchOpen(false)}
         roomId={roomId}
         userId={userId ?? ''}
+        canControlPlayer={canControlPlayer}
+        hasCurrentTrack={Boolean(currentlyPlaying)}
+        onPlayTrack={handleSearchTrackPlay}
+        onPlayerPermissionDenied={showPlayerPermissionToast}
       />
       <RoomMembersModal
         isOpen={isMembersOpen}
@@ -515,9 +575,9 @@ const Room: React.FC = () => {
         isOwner={isRoomOwner}
       />
       <IonToast
-        isOpen={permissionToast}
-        onDidDismiss={() => setPermissionToast(false)}
-        message="Only Hosts can control playback."
+        isOpen={Boolean(permissionToastMessage)}
+        onDidDismiss={() => setPermissionToastMessage('')}
+        message={permissionToastMessage}
         duration={2500}
         position="bottom"
         color="warning"
