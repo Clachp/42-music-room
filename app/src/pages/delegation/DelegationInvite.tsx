@@ -18,8 +18,7 @@ import {
 } from '@ionic/react';
 import { useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import { createDelegation } from '@services/Delegation.service';
-import type { DelegationRole } from '@services/Delegation.service';
+import { createDelegation, type DelegationRole } from '@services/Delegation.service';
 import { API_BASE_URL } from '@services/types';
 import { useAuth } from '@context/AuthContext';
 

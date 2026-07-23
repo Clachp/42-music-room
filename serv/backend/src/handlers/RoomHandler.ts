@@ -1,5 +1,8 @@
 import { RoomService } from "@services/RoomService";
 import { SpotifyService } from "@services/SpotifyService";
+import { DelegationService } from "@services/DelegationService";
+import { getUser } from "@middlewares/auth.middleware";
+import { handleError } from "@lib/errors";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +36,7 @@ export class RoomHandler {
       const body = await req.json() as Record<string, unknown>;
       const name = typeof body.name === "string" ? body.name : "";
       const ownerId = String(body.ownerId);
-      const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : false;
+      const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
       const spotifySession =
         body.spotifySession && typeof body.spotifySession === "object"
           ? body.spotifySession as Record<string, unknown>
@@ -74,18 +77,59 @@ export class RoomHandler {
 
   static getRooms = async (req: Request, _params: Record<string, string>) => {
     try {
-      const url = new URL(req.url);
-      const userId = url.searchParams.get("userId");
-
-      if (!userId) {
-        return jsonResponse({ error: "Missing userId" }, { status: 400 });
+      const user = getUser(req);
+      if (!user) {
+        return jsonResponse({ error: "Unauthorized" }, { status: 401 });
       }
 
-      const rooms = await RoomService.getRoomsForUser(userId);
+      const rooms = await RoomService.getRoomsForUser(user.id);
       return jsonResponse(rooms);
     } catch (error) {
       console.error(error);
       return jsonResponse({ error: "Failed to fetch rooms" }, { status: 500 });
+    }
+  };
+
+  static joinRoom = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const user = getUser(req);
+      if (!user) {
+        return jsonResponse({ error: "Unauthorized" }, { status: 401 });
+      }
+
+      const body = await req.json() as Record<string, unknown>;
+      const roomId = Number(body.roomId);
+      if (!roomId || Number.isNaN(roomId)) {
+        return jsonResponse({ error: "Missing roomId" }, { status: 400 });
+      }
+
+      const result = await DelegationService.joinPublicRoom(user.id, roomId);
+      await this.broadcastRoomState(roomId);
+      return jsonResponse(result);
+    } catch (error) {
+      return handleError(error);
+    }
+  };
+
+  static updateVisibility = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const user = getUser(req);
+      if (!user) {
+        return jsonResponse({ error: "Unauthorized" }, { status: 401 });
+      }
+
+      const body = await req.json() as Record<string, unknown>;
+      const roomId = Number(body.roomId);
+      const isPublic = body.isPublic;
+      if (!roomId || Number.isNaN(roomId) || typeof isPublic !== "boolean") {
+        return jsonResponse({ error: "Missing roomId or isPublic" }, { status: 400 });
+      }
+
+      const room = await RoomService.updateRoomVisibility(user.id, roomId, isPublic);
+      await this.broadcastRoomState(roomId);
+      return jsonResponse(room);
+    } catch (error) {
+      return handleError(error);
     }
   };
 

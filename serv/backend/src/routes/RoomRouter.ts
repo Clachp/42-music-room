@@ -1,8 +1,11 @@
 import { RoomHandler } from "../handlers/RoomHandler.js";
+import { withAuth } from "@middlewares/auth.middleware";
 import { router } from "./router";
 
 router.post("/room", RoomHandler.createRoom);
-router.get("/rooms", RoomHandler.getRooms);
+router.get("/rooms", withAuth(RoomHandler.getRooms));
+router.post("/room/join", withAuth(RoomHandler.joinRoom));
+router.patch("/room/visibility", withAuth(RoomHandler.updateVisibility));
 router.get("/room", RoomHandler.getRoom);
 router.get("/room/stream", RoomHandler.getRoomStream);
 router.post("/queue", RoomHandler.addTrackToQueue);

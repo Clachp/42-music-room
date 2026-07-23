@@ -20,3 +20,7 @@ serv/loadtest/results
 
 .codex
 .history
+
+# Markdown (keep README.md tracked)
+*.md
+!README.md

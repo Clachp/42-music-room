@@ -175,6 +175,7 @@ export type RoomPlaybackResponse = {
 export type RoomLiveState = {
   name: string | null;
   ownerId: string | null;
+  isPublic: boolean | null;
   queue: RoomQueueItem[];
   roomId: number | null;
   roomPlayback: RoomPlaybackResponse | null;

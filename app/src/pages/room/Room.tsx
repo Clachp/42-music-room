@@ -14,7 +14,7 @@ import {
   IonToast
 } from '@ionic/react';
 import { arrowDownOutline, arrowUpOutline, addOutline, peopleOutline } from 'ionicons/icons';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Room.css';
 import Header from '../../shared/components/header/Header';
@@ -32,9 +32,11 @@ import SongSearch from '@components/song-search/SongSearch';
 import RoomMembersModal from '@components/room-members/RoomMembersModal';
 import { useAuth } from '@context/AuthContext';
 import {
+  joinRoom,
   playNextRoomTrack,
   playRoomPlayback,
   subscribeToRoomLiveState,
+  updateRoomVisibility,
   voteOnQueueItem as voteOnQueueItemRequest
 } from '@services/Room.service';
 import { pauseSpotify, playSpotify, setSpotifyVolume } from '@services/Spotify.service';
@@ -78,11 +80,15 @@ const Room: React.FC = () => {
   const [roomError, setRoomError] = useState('');
   const [isSongSearchOpen, setIsSongSearchOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
+  const closeSongSearch = useCallback(() => setIsSongSearchOpen(false), []);
+  const closeMembersModal = useCallback(() => setIsMembersOpen(false), []);
   const [isVotingQueueItemId, setIsVotingQueueItemId] = useState<number | null>(null);
   const [activePlayerAction, setActivePlayerAction] = useState<'next' | 'pause' | 'play' | null>(
     null
   );
   const [myDelegationId, setMyDelegationId] = useState<number | null>(null);
+  const [hasDelegation, setHasDelegation] = useState<boolean | null>(null);
+  const hasAttemptedJoinRef = useRef(false);
   const [permissionToastMessage, setPermissionToastMessage] = useState('');
   const [progressMs, setProgressMs] = useState(0);
   const [volumePercent, setVolumePercent] = useState<number | undefined>(undefined);
@@ -128,14 +134,47 @@ const Room: React.FC = () => {
   const isRoomOwner = liveState?.ownerId === userId;
 
   useEffect(() => {
-    if (!userId || !roomId || isRoomOwner) { setMyDelegationId(null); return; }
+    if (!userId || !roomId || isRoomOwner) { setMyDelegationId(null); setHasDelegation(null); return; }
     listDelegations('delegate', 'ACCEPTED', roomId)
       .then(({ delegations }) => {
         const cohost = delegations.find((d) => d.role === 'COHOST');
         setMyDelegationId(cohost?.id ?? null);
+        setHasDelegation(delegations.length > 0);
       })
-      .catch(() => setMyDelegationId(null));
+      .catch(() => { setMyDelegationId(null); setHasDelegation(null); });
   }, [userId, roomId, isRoomOwner]);
+
+  useEffect(() => {
+    hasAttemptedJoinRef.current = false;
+  }, [roomId]);
+
+  // Auto-join a public room as GUEST the first time a non-member opens it.
+  useEffect(() => {
+    if (
+      hasAttemptedJoinRef.current ||
+      !userId ||
+      !roomId ||
+      isRoomOwner ||
+      !liveState?.isPublic ||
+      hasDelegation !== false
+    ) {
+      return;
+    }
+
+    hasAttemptedJoinRef.current = true;
+
+    void joinRoom(roomId)
+      .then((delegation) => {
+        setHasDelegation(true);
+        if (delegation?.role === 'COHOST') {
+          setMyDelegationId(delegation.id);
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        hasAttemptedJoinRef.current = false;
+      });
+  }, [userId, roomId, isRoomOwner, liveState?.isPublic, hasDelegation]);
 
   const queueTracks = liveState?.queue ?? [];
   const roomPlayback = liveState?.roomPlayback ?? null;
@@ -297,8 +336,15 @@ const Room: React.FC = () => {
   const isCohostDelegate = myDelegationId !== null;
   const canControlPlayer = isRoomOwner || isCohostDelegate;
 
+  const handleVisibilityChange = useCallback((next: boolean) => {
+    if (!roomId) return;
+    void updateRoomVisibility(roomId, next).catch((error) => {
+      console.error(error);
+    });
+  }, [roomId]);
+
   const showPlayerPermissionToast = () => {
-    setPermissionToastMessage('You must be HOST or COHOST to control the player');
+    setPermissionToastMessage('Only the room owner or a Co-host can control playback.');
   };
 
   const handleSearchTrackPlay = async (track: SpotifyTrackSummary) => {
@@ -561,7 +607,7 @@ const Room: React.FC = () => {
       )}
       <SongSearch
         isOpen={isSongSearchOpen}
-        onClose={() => setIsSongSearchOpen(false)}
+        onClose={closeSongSearch}
         roomId={roomId}
         userId={userId ?? ''}
         canControlPlayer={canControlPlayer}
@@ -571,9 +617,11 @@ const Room: React.FC = () => {
       />
       <RoomMembersModal
         isOpen={isMembersOpen}
-        onClose={() => setIsMembersOpen(false)}
+        onClose={closeMembersModal}
         roomId={roomId}
         isOwner={isRoomOwner}
+        isPublic={liveState?.isPublic ?? false}
+        onVisibilityChange={handleVisibilityChange}
       />
       <IonToast
         isOpen={Boolean(permissionToastMessage)}

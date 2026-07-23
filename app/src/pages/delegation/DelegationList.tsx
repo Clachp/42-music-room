@@ -25,7 +25,7 @@ import {
   IonToolbar,
 } from '@ionic/react';
 import { add, close, settingsOutline } from 'ionicons/icons';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import {
   type Delegation,
@@ -58,7 +58,7 @@ const DelegationList: React.FC = () => {
   const modal = useRef<HTMLIonModalElement>(null);
   const history = useHistory();
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setError('');
       const { delegations: data } = await listDelegations(segment);
@@ -66,9 +66,9 @@ const DelegationList: React.FC = () => {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
     }
-  };
+  }, [segment]);
 
-  useEffect(() => { void load(); }, [load, segment]);
+  useEffect(() => { void load(); }, [load]);
 
   const handleRespond = async (id: number, accept: boolean) => {
     try {

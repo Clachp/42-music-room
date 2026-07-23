@@ -88,6 +88,40 @@ export class DelegationService {
     });
   }
 
+  static async joinPublicRoom(userId: string, roomId: number) {
+    const room = await prisma.room.findUnique({ where: { id: roomId } });
+    if (!room) {
+      throw new NotFoundError("Room");
+    }
+    if (!room.isPublic) {
+      throw new BadRequestError("This room is not public");
+    }
+    if (room.ownerId === userId) {
+      return null;
+    }
+
+    const existing = await prisma.delegation.findFirst({
+      where: { roomId, delegateId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
+      include: {
+        owner: { select: userSelect },
+        delegate: { select: userSelect },
+        room: { select: roomSelect },
+      },
+    });
+    if (existing) {
+      return existing;
+    }
+
+    return prisma.delegation.create({
+      data: { ownerId: room.ownerId, delegateId: userId, roomId, role: "GUEST", status: "ACCEPTED" },
+      include: {
+        owner: { select: userSelect },
+        delegate: { select: userSelect },
+        room: { select: roomSelect },
+      },
+    });
+  }
+
   static async respondDelegation(delegateId: string, delegationId: number, accept: boolean) {
     const delegation = await prisma.delegation.findUnique({ where: { id: delegationId } });
 

@@ -22,6 +22,7 @@ import {
   IonSegmentView,
   IonText,
   IonTitle,
+  IonToggle,
   IonToolbar,
   useIonToast,
   useIonRouter
@@ -50,6 +51,7 @@ const Home: React.FC = () => {
   const [availableRooms, setAvailableRooms] = useState<RoomSummary[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
+  const [newRoomIsPublic, setNewRoomIsPublic] = useState(true);
   const [isLoadingOwnedRoom, setIsLoadingOwnedRoom] = useState(true);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
@@ -208,11 +210,13 @@ const Home: React.FC = () => {
       const room: RoomSummary = await createRoom({
         name: trimmedName,
         ownerId: userId,
+        isPublic: newRoomIsPublic,
         spotifySession
       });
 
       setOwnedRoom(room);
       setNewRoomName('');
+      setNewRoomIsPublic(true);
       setIsCreateModalOpen(false);
       goToRoom(room.id);
     } catch (error) {
@@ -410,6 +414,14 @@ const Home: React.FC = () => {
                   value={newRoomName}
                   onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
                 />
+                <IonItem lines="none" className="ion-no-padding">
+                  <IonToggle
+                    checked={newRoomIsPublic}
+                    onIonChange={(event) => setNewRoomIsPublic(event.detail.checked)}
+                  >
+                    Public room
+                  </IonToggle>
+                </IonItem>
                 {!!createRoomError && (
                   <IonText color="danger">
                     <p className='home-message'>{createRoomError}</p>
