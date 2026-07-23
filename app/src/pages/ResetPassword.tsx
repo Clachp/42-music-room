@@ -31,7 +31,7 @@ export default function ResetPassword() {
     setAuthError(null);
 
     if (!token) {
-      setAuthError('Lien de réinitialisation invalide.');
+      setAuthError('Invalid reset link.');
       return;
     }
 
@@ -50,14 +50,14 @@ export default function ResetPassword() {
       }
 
       presentToast({
-        message: res.message || 'Mot de passe réinitialisé avec succès.',
+        message: res.message || 'Password reset successfully.',
         duration: 3000,
         color: 'success',
         position: 'top',
       });
       history.replace('/login');
     } catch {
-      setAuthError('Une erreur est survenue, réessaie.');
+      setAuthError('An error occurred, please try again.');
     }
   };
 
@@ -71,7 +71,7 @@ export default function ResetPassword() {
 
             {!token && (
               <p className="auth-error">
-                Ce lien de réinitialisation est invalide ou incomplet. Merci de refaire une demande.
+                This reset link is invalid or incomplete. Please request a new one.
               </p>
             )}
 
@@ -131,7 +131,7 @@ export default function ResetPassword() {
 
               {authError && (<p className="auth-error">{authError}</p>)}
 
-              <IonButton type="submit" disabled={!isValid || !token}>Réinitialiser le mot de passe</IonButton>
+              <IonButton type="submit" disabled={!isValid || !token}>Reset password</IonButton>
             </form>
 
           </div>

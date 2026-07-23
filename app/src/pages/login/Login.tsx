@@ -95,7 +95,7 @@ export default function Login({ initialMode = "login", setUser }: {
           return;
         }
         presentToast({
-          message: res.message|| 'Un email de réinitialisation a été envoyé si l\'email existe.' ,
+          message: res.message|| 'A password reset email has been sent if the address exists.' ,
           duration: 3000,
           color: 'success',
           position: 'top',
@@ -105,7 +105,7 @@ export default function Login({ initialMode = "login", setUser }: {
       }
 
     } catch {
-      setAuthError('Une erreur est survenue, réessaie.');
+      setAuthError('An error occurred, please try again.');
     }
   };
 
@@ -115,9 +115,9 @@ export default function Login({ initialMode = "login", setUser }: {
       const res = await sendPasswordResetEmail(data);
 
       if (res.error) {
-        setAuthError(res.error || 'Une erreur est survenue, réessaie.');
+        setAuthError(res.error || 'An error occurred, please try again.');
           presentToast({
-          message: res.message || 'Une erreur est survenue, réessaie.',
+          message: res.message || 'An error occurred, please try again.',
           duration: 3000,
           color: 'danger',
           position: 'top',
@@ -126,13 +126,13 @@ export default function Login({ initialMode = "login", setUser }: {
       }
 
         presentToast({
-        message: res.message || 'Un email de réinitialisation a été envoyé si l\'email existe.' ,
+        message: res.message || 'A password reset email has been sent if the address exists.' ,
         duration: 3000,
         color: 'success',
         position: 'top',
       });
     } catch {
-      setAuthError('Une erreur est survenue, réessaie.');
+      setAuthError('An error occurred, please try again.');
     }
   }
 
@@ -208,7 +208,7 @@ export default function Login({ initialMode = "login", setUser }: {
                       </IonInput>
                       {isLogin && (
                         <div>
-                          <button type="button" onClick={() => setMode("password-reset")}>Mot de passe oublié ?</button>
+                          <button type="button" onClick={() => setMode("password-reset")}>Forgot your password?</button>
                         </div>
                       )}
                     </div>
@@ -240,7 +240,7 @@ export default function Login({ initialMode = "login", setUser }: {
                       </div>
                     )}
                   />
-                  <IonButton type="button" disabled={!isFormValid} onClick={handleSubmit(onResetPassword)}>Envoyer le lien de réinitialisation</IonButton>
+                  <IonButton type="button" disabled={!isFormValid} onClick={handleSubmit(onResetPassword)}>Send reset link</IonButton>
 
                 </div>
               }
@@ -303,16 +303,16 @@ export default function Login({ initialMode = "login", setUser }: {
                   : <IonButton onClick={handleNext}>Next</IonButton>
               )}
 
-              <p className="auth-divider">ou</p>
+              <p className="auth-divider">or</p>
 
               <IonButton type="button" fill="outline" onClick={handleGoogleOauth}>
-                {"Continuer avec Google"}
+                {"Continue with Google"}
               </IonButton>
 
             </form>
 
             <p className='auth-switch'>
-              {isLogin ? "Pas encore de compte ?" : "Déjà un compte ?"}
+              {isLogin ? "Don't have an account yet?" : "Already have an account?"}
               <button onClick={() => {
                 setMode(isLogin ? "signup" : "login");
                 setStep(0);
@@ -320,7 +320,7 @@ export default function Login({ initialMode = "login", setUser }: {
                 setAuthError(null);
                 reset();
               }}>
-                {isLogin ? "S'inscrire" : "Se connecter"}
+                {isLogin ? "Sign up" : "Log in"}
               </button>
             </p>
           </div>

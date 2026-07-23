@@ -1,4 +1,4 @@
-import { Route, Redirect } from 'react-router-dom';
+import { Route, Redirect, Switch } from 'react-router-dom';
 import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
@@ -51,7 +51,7 @@ function PrivateRoute({ children, ...rest }: React.PropsWithChildren<React.Compo
 
   return (
     <Route {...rest}>
-      {user && user.emailVerified 
+      {user && user.emailVerified
         ? children
         : <Redirect to="/login" />
       }
@@ -64,39 +64,44 @@ function AppRoutes() {
 
   return (
     <IonRouterOutlet>
-      <Route exact path="/login">
-        <Login initialMode="login" setUser={setUser} />
-      </Route>
-      <Route exact path="/signup">
-        <Login initialMode="signup" setUser={setUser} />
-      </Route>
-      <Route exact path="/verify-email">
-        <VerifyEmail />
-      </Route>
-      <Route exact path="/reset-password">
-        <ResetPassword />
-      </Route>
-      <PrivateRoute exact path="/home">
-        <Home />
-      </PrivateRoute>
-      <PrivateRoute exact path="/room/:roomId">
-        <Room />
-      </PrivateRoute>
-      <PrivateRoute exact path="/delegation">
-        <DelegationList />
-      </PrivateRoute>
-      <PrivateRoute exact path="/delegation/new">
-        <DelegationInvite />
-      </PrivateRoute>
-      <PrivateRoute exact path="/delegation/:id/control">
-        <DelegationControl />
-      </PrivateRoute>
-      <Route exact path="/404">
-        <NotFound />
-      </Route>
-       <Route exact path="/">
-        <Redirect to="/home" />
-      </Route>
+      <Switch>
+        <Route exact path="/login">
+          <Login initialMode="login" setUser={setUser} />
+        </Route>
+        <Route exact path="/signup">
+          <Login initialMode="signup" setUser={setUser} />
+        </Route>
+        <Route exact path="/verify-email">
+          <VerifyEmail />
+        </Route>
+        <Route exact path="/reset-password">
+          <ResetPassword />
+        </Route>
+        <PrivateRoute exact path="/home">
+          <Home />
+        </PrivateRoute>
+        <PrivateRoute exact path="/room/:roomId">
+          <Room />
+        </PrivateRoute>
+        <PrivateRoute exact path="/delegation">
+          <DelegationList />
+        </PrivateRoute>
+        <PrivateRoute exact path="/delegation/new">
+          <DelegationInvite />
+        </PrivateRoute>
+        <PrivateRoute exact path="/delegation/:id/control">
+          <DelegationControl />
+        </PrivateRoute>
+        <Route exact path="/404">
+          <NotFound />
+        </Route>
+        <Route exact path="/">
+          <Redirect to="/home" />
+        </Route>
+        <Route path="*">
+          <Redirect to="/404" />
+        </Route>
+      </Switch>
     </IonRouterOutlet>
   )
 }

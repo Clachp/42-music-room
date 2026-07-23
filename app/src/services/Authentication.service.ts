@@ -10,7 +10,7 @@ function toAuthResult<T>(status: number, ok: boolean, body: T | AuthErrorBody): 
   const errorBody = body as AuthErrorBody;
   if (typeof errorBody.error === 'string') return { error: errorBody.error };
   if (errorBody.errors) return { error: Object.values(errorBody.errors).flat().join(', ') };
-  return { error: `Erreur ${status}` };
+  return { error: `Error ${status}` };
 }
 
 export async function loginUser(data: LoginPayload): Promise<AuthUser | { error: string }> {
