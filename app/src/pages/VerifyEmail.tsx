@@ -14,7 +14,7 @@ export default function VerifyEmail() {
   useEffect(() => {
     const token = new URLSearchParams(location.search).get('token');
     if (!token) {
-      setError('Lien de vérification invalide.');
+      setError('Invalid verification link.');
       return;
     }
 
@@ -26,11 +26,11 @@ export default function VerifyEmail() {
         }
         const user = await getMe();
         if (user) {
-          setUser(user);          // emailVerified: true vient du refresh DB
+          setUser(user);
           history.replace('/home');
         } else {
           await presentToast({
-            message: 'Email vérifié ! Connectez-vous pour continuer.',
+            message: 'Email verified! Log in to continue.',
             duration: 4000,
             color: 'success',
             position: 'top',
@@ -38,7 +38,7 @@ export default function VerifyEmail() {
           history.replace('/login');
         }
       })
-      .catch(() => setError('Une erreur est survenue.'));
+      .catch(() => setError('An error occurred.'));
   }, []);
 
   if (error) {
@@ -46,7 +46,7 @@ export default function VerifyEmail() {
       <IonPage>
         <IonContent className="ion-padding">
           <p style={{ color: 'red' }}>{error}</p>
-          <a href="/login">Se connecter</a>
+          <a href="/login">Log in</a>
         </IonContent>
       </IonPage>
     );

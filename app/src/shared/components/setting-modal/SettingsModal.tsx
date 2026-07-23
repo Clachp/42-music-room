@@ -62,7 +62,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
 
       setUser(res);
       presentToast({
-        message: 'Profil mis à jour avec succès',
+        message: 'Profile updated successfully',
         duration: 1800,
         color: 'success',
         position: 'bottom',
@@ -86,7 +86,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
     setUser(null);
   } catch {
     presentToast({
-      message: 'Erreur lors de la suppression du compte',
+      message: 'Error deleting account',
       duration: 1800,
       color: 'danger',
       position: 'bottom',
