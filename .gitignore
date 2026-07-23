@@ -12,6 +12,10 @@ serv/backend/node_modules
 serv/backend/prisma/generated
 serv/backend/bun.lock
 
+# Load testing
+serv/loadtest/data
+serv/loadtest/results
+
 # Other
 
 .codex

@@ -31,40 +31,14 @@ import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
-import { OwnedRoomResponse, RoomSummary, SpotifySession } from '@dto';
+import { OwnedRoomResponse, RoomSummary } from '@dto';
 import { useAuth } from '@context/AuthContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
+import { readStoredSpotifySession } from '@/shared/spotifySessionStorage';
 
-const SPOTIFY_SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
   'Connect your Spotify account in User Settings before creating or joining your room.';
-
-const hasSpotifySessionExpired = (session: SpotifySession) =>
-  !session.expiresAt || Date.now() >= session.expiresAt;
-
-const readStoredSpotifySession = () => {
-  const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
-
-  if (!rawSession) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(rawSession) as SpotifySession;
-
-    if (hasSpotifySessionExpired(parsed)) {
-      window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-      return null;
-    }
-
-    return parsed;
-  } catch (error) {
-    console.error(error);
-    window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-    return null;
-  }
-};
 
 const Home: React.FC = () => {
   const router = useIonRouter();
