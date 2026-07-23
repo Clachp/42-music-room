@@ -1,6 +1,7 @@
 import { OauthService } from "@services/OauthService";
-import  AuthService  from "@services/AuthService";
+import AuthService from "@services/AuthService";
 import { prisma } from "@lib/prisma";
+import authSchema from "@shared/validations/auth.schema";
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
@@ -67,6 +68,23 @@ export class OauthHandler {
     }
   };
 
+
+
+static sanitizeUsername(raw: string, emailLocalPart: string): string {
+  const base = raw
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")   // strip accents
+    .replace(/[^a-zA-Z0-9_-]/g, "_")                     // spaces/punct -> "_"
+    .replace(/_+/g, "_")
+    .slice(0, 20);
+
+  const candidate = base.length >= 4 && !/^\d+$/.test(base) ? base : `user_${emailLocalPart}`.slice(0, 20);
+
+  return authSchema.register.shape.username.safeParse(candidate).success
+    ? candidate
+    : `user_${crypto.randomUUID().slice(0, 8)}`;
+}
+
+
   static handleGoogleCallback = async (request: Request, _params: Record<string, string>) => {
     const url = new URL(request.url);
     const { redirectTo } = OauthService.decodeGoogleState(url.searchParams.get("state"));
@@ -102,15 +120,20 @@ export class OauthHandler {
         where: { email: profile.email }
       });
 
-      const name = profile.name || profile.given_name || profile.email.split("@")[0] || null;
-      const user = existingUser ?? await prisma.user.create({
-        data: {
-          email: profile.email,
-          name,
-          emailVerified: profile.email_verified ?? true,
-          passwordHash: await Bun.password.hash(crypto.randomUUID())
-        }
-      });
+      const emailLocalPart = profile.email.split("@")[0] ?? "";
+      const name = OauthHandler.sanitizeUsername(profile.name || profile.given_name || profile.email.split("@")[0] || "", emailLocalPart);
+      const user = existingUser
+        ? (!existingUser.emailVerified && profile.email_verified
+          ? await prisma.user.update({ where: { id: existingUser.id }, data: { emailVerified: true } })
+          : existingUser)
+        : await prisma.user.create({
+          data: {
+            email: profile.email,
+            name,
+            emailVerified: profile.email_verified ?? true,
+            passwordHash: await Bun.password.hash(crypto.randomUUID())
+          }
+        });
 
       const accessToken = authService.createAccessToken(user.id);
       const refreshToken = await authService.createRefreshToken(user.id);
