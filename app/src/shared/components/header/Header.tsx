@@ -20,12 +20,7 @@ import { SpotifySession } from '@dto';
 import "./Header.css";
 import { useAuth } from '@context/AuthContext';
 import SettingsModal from '../setting-modal/SettingsModal';
-import {
-  clearStoredSpotifySession,
-  hasSpotifySessionExpired,
-  persistSpotifySession,
-  readStoredSpotifySession
-} from '@/shared/spotifySessionStorage';
+import { useSpotifySession } from '@/context/SpotifySessionContext';
 
 const USER_SETTINGS_MODAL = 'user-settings';
 
@@ -67,11 +62,11 @@ const Header: React.FC<HeaderProps> = ({
   const history = useHistory();
   const location = useLocation();
 
+  const { spotifySession, authError, setAuthError, connectSpotifySession, disconnectSpotifySession } = useSpotifySession();
+
   const [isUserSettingsModalOpen, setIsUserSettingsModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [userMenuEvent, setUserMenuEvent] = useState<Event | undefined>(undefined);
-  const [spotifySession, setSpotifySession] = useState<SpotifySession | null>(() => readStoredSpotifySession());
-  const [authError, setAuthError] = useState('');
   const { user } = useAuth();
 
   useEffect(() => {
@@ -87,16 +82,13 @@ const Header: React.FC<HeaderProps> = ({
     }
 
     if (spotifyResult === 'success' && nextSession) {
-      persistSpotifySession(nextSession);
-      setSpotifySession(nextSession);
-      setAuthError('');
+      connectSpotifySession(nextSession);
       setIsUserSettingsModalOpen(true);
       shouldCleanupUrl = true;
     }
 
     if (spotifyResult === 'error') {
-      clearStoredSpotifySession();
-      setSpotifySession(null);
+      disconnectSpotifySession();
       setAuthError(`Spotify connection failed${reason ? `: ${reason}` : '.'}`);
       setIsUserSettingsModalOpen(true);
       shouldCleanupUrl = true;
@@ -117,31 +109,6 @@ const Header: React.FC<HeaderProps> = ({
       });
     }
   }, [history, location.hash, location.pathname, location.search]);
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setSpotifySession((currentSession) => {
-        if (!currentSession || !hasSpotifySessionExpired(currentSession)) {
-          return currentSession;
-        }
-
-        clearStoredSpotifySession();
-        setAuthError('Spotify session expired. Please reconnect.');
-        return null;
-      });
-    }, 60_000);
-
-    return () => window.clearInterval(intervalId);
-  }, []);
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      setSpotifySession(readStoredSpotifySession());
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
 
   const syncModalQueryParam = (isOpen: boolean) => {
     const searchParams = new URLSearchParams(location.search);
@@ -174,8 +141,7 @@ const Header: React.FC<HeaderProps> = ({
 
   const handleDisconnectSpotify = () => {
     setIsUserMenuOpen(false);
-    clearStoredSpotifySession();
-    setSpotifySession(null);
+    disconnectSpotifySession();
     setAuthError('');
   };
 

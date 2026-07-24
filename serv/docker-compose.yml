@@ -69,7 +69,7 @@ services:
     network_mode: host
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
-    command: http 5173
+    command: http 5173 --url=${APP_URL} --pooling-enabled
 
 volumes:
   postgres_data:

@@ -31,7 +31,7 @@ import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
-import { OwnedRoomResponse, RoomSummary } from '@dto';
+import { OwnedRoomResponse, RoomSummary, SpotifySession } from '@dto';
 import { useAuth } from '@context/AuthContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
@@ -227,6 +227,7 @@ const Home: React.FC = () => {
     void fetchPlaylists();
   }, [userId]);
 
+
   const handleCreatePlaylist = async () => {
     const trimmedName = newPlaylistName.trim();
 
@@ -316,7 +317,7 @@ const Home: React.FC = () => {
 
   return (
     <IonPage>
-      <Header/>
+      <Header />
       <IonContent fullscreen className="ion-padding">
         <div className='home-container'>
           <div className='left-home-container'>

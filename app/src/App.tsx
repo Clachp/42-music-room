@@ -1,4 +1,4 @@
-import { Route, Redirect, Switch } from "react-router-dom";
+import { Route, Redirect } from "react-router-dom";
 import { IonApp, IonRouterOutlet, setupIonicReact } from "@ionic/react";
 import { IonReactRouter } from "@ionic/react-router";
 import Home from "@pages/home/Home";
@@ -42,6 +42,7 @@ import "@ionic/react/css/palettes/dark.system.css";
 /* Theme variables */
 import "./theme/variables.css";
 import VerifyEmail from "./pages/VerifyEmail";
+import { SpotifySessionProvider } from "./context/SpotifySessionContext";
 
 setupIonicReact();
 
@@ -109,7 +110,9 @@ const App: React.FC = () => (
   <IonReactRouter>
     <IonApp>
       <AuthProvider>
-        <AppRoutes />
+        <SpotifySessionProvider>
+          <AppRoutes />
+        </SpotifySessionProvider>
       </AuthProvider>
     </IonApp>
   </IonReactRouter>

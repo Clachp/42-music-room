@@ -14,7 +14,7 @@ export default defineConfig({
       '/rooms': 'http://localhost:4000',
       '/queue': 'http://localhost:4000',
       '/playback': 'http://localhost:4000',
-      '/spotify': 'http://localhost:4000',
+      '/spotify': 'http://127.0.0.1:4000',
       '/vote': 'http://localhost:4000',
       '/delegation': 'http://localhost:4000',
       '/delegations': 'http://localhost:4000',
