@@ -1,5 +1,6 @@
 import { OauthService } from "@services/OauthService";
 import AuthService from "@services/AuthService";
+import { SpotifyUserTokenService, getUserIdFromRequestCookie } from "@services/SpotifyUserTokenService";
 import { prisma } from "@lib/prisma";
 import authSchema from "@shared/validations/auth.schema";
 
@@ -46,7 +47,8 @@ export class OauthHandler {
     try {
       const url = new URL(request.url);
       const redirectTo = url.searchParams.get("redirectTo") ?? undefined;
-      const authorizationUrl = OauthService.buildSpotifyAuthorizationUrl(redirectTo);
+      const userId = getUserIdFromRequestCookie(request);
+      const authorizationUrl = OauthService.buildSpotifyAuthorizationUrl(redirectTo, userId);
 
       return Response.redirect(authorizationUrl, 302);
     } catch (error) {
@@ -150,7 +152,7 @@ static sanitizeUsername(raw: string, emailLocalPart: string): string {
 
   static handleSpotifyCallback = async (request: Request, _params: Record<string, string>) => {
     const url = new URL(request.url);
-    const { redirectTo } = OauthService.decodeState(url.searchParams.get("state"));
+    const { redirectTo, userId } = OauthService.decodeState(url.searchParams.get("state"));
     const error = url.searchParams.get("error");
     const code = url.searchParams.get("code");
 
@@ -171,6 +173,14 @@ static sanitizeUsername(raw: string, emailLocalPart: string): string {
     try {
       const tokens = await OauthService.exchangeSpotifyCodeForTokens(code);
       const profile = await OauthService.fetchSpotifyProfile(tokens.access_token);
+
+      if (userId) {
+        try {
+          await SpotifyUserTokenService.persistTokens(userId, tokens);
+        } catch (persistError) {
+          console.error(persistError);
+        }
+      }
 
       return Response.redirect(
         OauthService.buildSpotifySuccessRedirect(redirectTo, tokens, profile),

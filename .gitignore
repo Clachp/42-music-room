@@ -20,6 +20,8 @@ serv/loadtest/results
 
 .codex
 .history
+app/cookies.txt
+cookies.txt
 
 # Markdown (keep README.md tracked)
 *.md
