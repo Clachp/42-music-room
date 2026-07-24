@@ -114,3 +114,10 @@
     justify-content: center;
     margin-top: 8px;
 }
+
+.playlist-modal-submit-button {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+}

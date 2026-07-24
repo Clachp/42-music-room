@@ -3,6 +3,7 @@ import { IonApp, IonRouterOutlet, setupIonicReact } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import Home from '@pages/home/Home';
 import Room from '@pages/room/Room';
+import Playlist from '@pages/playlist/Playlist';
 import Login from '@pages/login/Login';
 import ResetPassword from '@pages/ResetPassword';
 import DelegationList from '@pages/delegation/DelegationList';

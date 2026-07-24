@@ -18,6 +18,18 @@ export default defineConfig({
       '/vote': 'http://localhost:4000',
       '/delegation': 'http://localhost:4000',
       '/delegations': 'http://localhost:4000',
+      '/playlist': {
+        target: 'http://localhost:4000',
+        bypass(req) {
+          // Une vraie navigation navigateur (reload sur /playlist/:id) doit
+          // recevoir l'app React, pas la réponse JSON de l'API — seuls les
+          // appels fetch() (sans "text/html" dans Accept) doivent être proxyfiés.
+          if (req.headers.accept?.includes('text/html')) {
+            return '/index.html';
+          }
+        }
+      },
+      '/playlists': 'http://localhost:4000',
     },
   },
   resolve: {

@@ -1,6 +1,18 @@
 import { API_BASE_URL } from "./types";
 import { type UpdatePayload } from "./types";
 
+export type UserSummary = { id: string; name: string | null; email: string };
+
+export async function getUsers(): Promise<UserSummary[]> {
+  const res = await fetch(`${API_BASE_URL}/api/users`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  if (!res.ok) throw new Error('Failed to fetch users');
+  return res.json();
+}
+
 export async function updateUser(data: UpdatePayload, userId: string) {
   return fetch(`${API_BASE_URL}/api/user/${userId}`, {
     method: 'PUT',
