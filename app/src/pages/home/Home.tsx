@@ -31,7 +31,7 @@ import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
-import { OwnedRoomResponse, RoomSummary, SpotifySession } from '@dto';
+import { OwnedRoomResponse, RoomSummary } from '@dto';
 import { useAuth } from '@context/AuthContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
