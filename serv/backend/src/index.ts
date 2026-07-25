@@ -29,6 +29,7 @@ router.get("/health", async () => {
 
 const server = Bun.serve({
   port: PORT,
+  idleTimeout: 30,
 
   async fetch(request: Request): Promise<Response> {
     try {
@@ -43,4 +44,3 @@ const server = Bun.serve({
 console.log(`Server running on http://localhost:${PORT}`);
 console.log(`Health check: http://localhost:${server.port}/health`);
 console.log(`API documentation: http://localhost:${server.port}/docs`);
-console.log(`Prisma Studio: http://localhost:5555`);
