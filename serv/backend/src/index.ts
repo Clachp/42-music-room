@@ -29,6 +29,7 @@ router.get("/health", async () => {
 
 const server = Bun.serve({
   port: PORT,
+  idleTimeout: 30,
 
   async fetch(request: Request): Promise<Response> {
     try {
