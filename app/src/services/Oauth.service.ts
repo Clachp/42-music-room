@@ -1,6 +1,5 @@
 import type { SpotifyOauthConfiguration } from '@dto';
-
-const API_BASE_URL = 'http://localhost:4000';
+import { API_BASE_URL } from './types';
 
 export async function getSpotifyOauthConfiguration(): Promise<SpotifyOauthConfiguration> {
   const response = await fetch(`${API_BASE_URL}/oauth/spotify/config`);

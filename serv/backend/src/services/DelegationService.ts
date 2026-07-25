@@ -4,12 +4,16 @@ import { ForbiddenError, BadRequestError, NotFoundError } from "@lib/errors";
 import type { DelegationStatus } from "../../prisma/generated/client.js";
 
 type PlayerAction = "play" | "pause" | "next" | "addTrack" | "volume";
+type PlayerActionPayload = {
+  positionMs?: number;
+  uris?: string[];
+};
 
-const HOST_ACTIONS: PlayerAction[] = ["play", "pause", "next", "addTrack", "volume"];
+const COHOST_ACTIONS: PlayerAction[] = ["play", "pause", "next", "addTrack", "volume"];
 const GUEST_ACTIONS: PlayerAction[] = ["addTrack"];
 
 function canPerformAction(role: string, action: PlayerAction): boolean {
-  if (role === "HOST") return HOST_ACTIONS.includes(action);
+  if (role === "COHOST") return COHOST_ACTIONS.includes(action);
   if (role === "GUEST") return GUEST_ACTIONS.includes(action);
   return false;
 }
@@ -52,7 +56,7 @@ export class DelegationService {
     for (const sub of subs) sub.send(data);
   }
 
-  static async createDelegation(ownerId: string, delegateId: string, roomId: number, role: "HOST" | "GUEST" = "GUEST") {
+  static async createDelegation(ownerId: string, delegateId: string, roomId: number, role: "COHOST" | "GUEST" = "GUEST") {
     if (ownerId === delegateId) {
       throw new BadRequestError("You cannot delegate to yourself");
     }
@@ -76,6 +80,40 @@ export class DelegationService {
 
     return prisma.delegation.create({
       data: { ownerId, delegateId, roomId, role, status: "ACCEPTED" },
+      include: {
+        owner: { select: userSelect },
+        delegate: { select: userSelect },
+        room: { select: roomSelect },
+      },
+    });
+  }
+
+  static async joinPublicRoom(userId: string, roomId: number) {
+    const room = await prisma.room.findUnique({ where: { id: roomId } });
+    if (!room) {
+      throw new NotFoundError("Room");
+    }
+    if (!room.isPublic) {
+      throw new BadRequestError("This room is not public");
+    }
+    if (room.ownerId === userId) {
+      return null;
+    }
+
+    const existing = await prisma.delegation.findFirst({
+      where: { roomId, delegateId: userId, status: { in: ["PENDING", "ACCEPTED"] } },
+      include: {
+        owner: { select: userSelect },
+        delegate: { select: userSelect },
+        room: { select: roomSelect },
+      },
+    });
+    if (existing) {
+      return existing;
+    }
+
+    return prisma.delegation.create({
+      data: { ownerId: room.ownerId, delegateId: userId, roomId, role: "GUEST", status: "ACCEPTED" },
       include: {
         owner: { select: userSelect },
         delegate: { select: userSelect },
@@ -169,7 +207,7 @@ export class DelegationService {
     return delegation;
   }
 
-  static async updateRole(ownerId: string, delegationId: number, role: "HOST" | "GUEST") {
+  static async updateRole(ownerId: string, delegationId: number, role: "COHOST" | "GUEST") {
     const delegation = await prisma.delegation.findUnique({ where: { id: delegationId } });
 
     if (!delegation || delegation.ownerId !== ownerId) {
@@ -212,7 +250,12 @@ export class DelegationService {
     });
   }
 
-  static async playerAction(delegateId: string, delegationId: number, action: PlayerAction) {
+  static async playerAction(
+    delegateId: string,
+    delegationId: number,
+    action: PlayerAction,
+    payload: PlayerActionPayload = {}
+  ) {
     const delegation = await prisma.delegation.findUnique({
       where: { id: delegationId },
     });
@@ -232,7 +275,11 @@ export class DelegationService {
 
     switch (action) {
       case "play":
-        await SpotifyService.play(context);
+        await SpotifyService.play({
+          ...context,
+          ...(typeof payload.positionMs === "number" ? { positionMs: payload.positionMs } : {}),
+          ...(payload.uris ? { uris: payload.uris } : {})
+        });
         break;
       case "pause":
         await SpotifyService.pause(context);

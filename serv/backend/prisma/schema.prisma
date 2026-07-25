@@ -85,29 +85,45 @@ enum DelegationStatus {
 }
 
 enum DelegationRole {
-  HOST
+  COHOST
   GUEST
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
+  id                      String                   @id @default(uuid())
+  email                   String                   @unique
+  name                    String?
+  passwordHash            String
+  emailVerified           Boolean                  @default(false)
+  role                    Role                     @default(USER)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @default(now()) @updatedAt
+  
+  ownedRoom               Room?
+  invitedRooms            Room[]                   @relation("RoomInvitedUsers")
+  votes                   Vote[]
+  refreshTokens           RefreshToken[]
+  activationTokenHash     String?
+  activationExpiresAt     DateTime?
+  resetTokenHash          String?
+  resetTokenExpiresAt     DateTime?
+  delegationsGiven        Delegation[]             @relation("DelegationOwner")
+  delegationsReceived     Delegation[]             @relation("DelegationDelegate")
+  emailVerificationTokens EmailVerificationToken[]
 
-  ownedRoom Room?
+  spotifyAccessToken      String?
+  spotifyRefreshToken     String?
+  spotifyTokenType        String?
+  spotifyScope            String?
+  spotifyExpiresAt        DateTime?
 
-  invitedRooms Room[] @relation("RoomInvitedUsers")
-  votes        Vote[]
-
-  passwordHash  String
-  emailVerified Boolean  @default(false)
-  role          String?
-  refreshToken  RefreshToken[]
-  emailToken    EmailVerificationToken[]
-
-  delegationsGiven    Delegation[] @relation("DelegationOwner")
-  delegationsReceived Delegation[] @relation("DelegationDelegate")
+  ownedPlaylists          Playlist[]
+  playlistMemberships     PlaylistMember[]
 }
 
 model Delegation {
@@ -137,8 +153,37 @@ model RefreshToken {
 
 model EmailVerificationToken {
   id        String   @id @default(uuid())
-  token     String   @unique
+  tokenHash String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   expiresAt DateTime
+}
+
+model Playlist {
+  id                Int              @id @default(autoincrement())
+  name              String
+  spotifyPlaylistId String
+  isPublic          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+
+  ownerId String
+  owner   User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members PlaylistMember[]
+}
+
+model PlaylistMember {
+  id         Int          @id @default(autoincrement())
+  userId     String
+  playlistId Int
+  role       PlaylistRole @default(VIEWER)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, playlistId])
+}
+
+enum PlaylistRole {
+  VIEWER
+  EDITOR
 }

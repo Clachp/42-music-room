@@ -32,10 +32,27 @@ From backend service container run :
 ## Run Prisma Studio
 From backend service container run :
 
-```bunx prisma studio --port 5555 --browser none```
+```bun studio``` 
+
 
 Then acces in browser : 
 http://localhost:5555
+
+## Swagger doc
+
+http://localhost:4000/docs
+
+## Loadtests
+
+Once the loadtest container is running, from serv/ folder 
+
+create testing data 
+```bash loadtest/seed.sh```
+
+run the ramp-up
+```bash loadtest/rampup.sh```
+
+check the results file in loadtest/results
 
 ## Stop and reset
 

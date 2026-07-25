@@ -1,6 +1,7 @@
-import { prisma } from "../lib/prisma.js";
+import { prisma } from "@lib/prisma";
 import { OauthService } from "./OauthService.js";
 import { SpotifyService } from "./SpotifyService.js";
+import { NotFoundError } from "@lib/errors";
 
 type CreateRoomInput = {
   isPublic?: boolean;
@@ -75,6 +76,7 @@ type RoomQueueSnapshotItem = {
 type RoomLiveState = {
   name: string | null;
   ownerId: string | null;
+  isPublic: boolean | null;
   queue: RoomQueueSnapshotItem[];
   roomId: number | null;
   roomPlayback: {
@@ -102,7 +104,8 @@ const accessibleRoomWhere = (roomId: number, userId: string) => ({
   OR: [
     { isPublic: true },
     { ownerId: userId },
-    { invitedUsers: { some: { id: userId } } }
+    { invitedUsers: { some: { id: userId } } },
+    { delegations: { some: { delegateId: userId, status: "ACCEPTED" } } }
   ]
 });
 
@@ -189,6 +192,29 @@ export class RoomService {
       where: accessibleRoomWhere(roomId, userId),
       select: { id: true }
     });
+  }
+
+  static async canControlRoomPlayback(roomId: number, userId: string) {
+    const room = await prisma.room.findFirst({
+      where: {
+        id: roomId,
+        OR: [
+          { ownerId: userId },
+          {
+            delegations: {
+              some: {
+                delegateId: userId,
+                role: "COHOST",
+                status: "ACCEPTED"
+              }
+            }
+          }
+        ]
+      },
+      select: { id: true }
+    });
+
+    return Boolean(room);
   }
 
   private static toRoomSpotifyCredentials(room: {
@@ -314,7 +340,7 @@ export class RoomService {
   }
 
   private static async consumeNextQueueTrack(roomId: number) {
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx: any) => {
       const nextQueueItem = await tx.queueItem.findFirst({
         where: { roomId },
         include: {
@@ -381,16 +407,36 @@ export class RoomService {
     });
   }
 
+  static async updateRoomVisibility(userId: string, roomId: number, isPublic: boolean) {
+    const room = await prisma.room.findUnique({ where: { id: roomId } });
+    if (!room || room.ownerId !== userId) {
+      throw new NotFoundError("Room");
+    }
+
+    return prisma.room.update({
+      where: { id: roomId },
+      data: { isPublic }
+    });
+  }
+
   static getRoomsForUser(userId: string) {
     return prisma.room.findMany({
       where: {
         OR: [
           { isPublic: true },
-          { invitedUsers: { some: { id: userId } } }
+          { ownerId: userId },
+          { invitedUsers: { some: { id: userId } } },
+          { delegations: { some: { delegateId: userId, status: "ACCEPTED" } } }
         ]
       },
-      include: {
-        owner: true
+      select: {
+        id: true,
+        name: true,
+        isPublic: true,
+        ownerId: true,
+        owner: {
+          select: { id: true, name: true, email: true }
+        }
       }
     });
   }
@@ -409,6 +455,7 @@ export class RoomService {
           ownerId: null,
           roomId: null,
           name: null,
+          isPublic: null,
           queue: []
         };
       }
@@ -421,7 +468,8 @@ export class RoomService {
       select: {
         id: true,
         name: true,
-        ownerId: true
+        ownerId: true,
+        isPublic: true
       }
     });
 
@@ -433,6 +481,7 @@ export class RoomService {
       ownerId: room.ownerId,
       roomId: room.id,
       name: room.name,
+      isPublic: room.isPublic,
       queue: await this.getQueue(resolvedRoomId, userId)
     };
   }
@@ -732,6 +781,7 @@ export class RoomService {
     return {
       name: room.name,
       ownerId: room.ownerId,
+      isPublic: room.isPublic,
       queue: room.queue ?? [],
       roomId: room.roomId,
       roomPlayback: await this.getRoomPlayback({ roomId, userId }),
@@ -788,9 +838,7 @@ export class RoomService {
   }
 
   static async startRoomPlayback({ roomId, userId }: RoomPlaybackInput) {
-    const room = await this.ensureRoomAccess(roomId, userId);
-
-    if (!room) {
+    if (!(await this.canControlRoomPlayback(roomId, userId))) {
       return null;
     }
 
@@ -804,9 +852,7 @@ export class RoomService {
   }
 
   static async playNextRoomTrack({ roomId, userId }: RoomPlaybackInput) {
-    const room = await this.ensureRoomAccess(roomId, userId);
-
-    if (!room) {
+    if (!(await this.canControlRoomPlayback(roomId, userId))) {
       return null;
     }
 

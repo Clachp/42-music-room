@@ -1,0 +1,38 @@
+.playlist-state {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    text-align: center;
+}
+
+.playlist-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.playlist-owner-line {
+    color: var(--ion-color-medium-shade);
+    margin: 0 0 8px;
+}
+
+.playlist-spotify-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ion-color-success-shade);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.playlist-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.playlist-visibility-toggle {
+    margin-top: 12px;
+}

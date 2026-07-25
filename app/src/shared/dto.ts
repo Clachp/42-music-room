@@ -4,6 +4,7 @@ export type AuthUser = {
   id: string;
   email: string;
   name: string | null;
+  emailVerified: boolean;
 };
 
 export type RoomSummary = {
@@ -174,6 +175,7 @@ export type RoomPlaybackResponse = {
 export type RoomLiveState = {
   name: string | null;
   ownerId: string | null;
+  isPublic: boolean | null;
   queue: RoomQueueItem[];
   roomId: number | null;
   roomPlayback: RoomPlaybackResponse | null;

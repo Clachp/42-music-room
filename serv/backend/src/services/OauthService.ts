@@ -20,6 +20,7 @@ const DEFAULT_GOOGLE_SCOPES = "openid email profile";
 
 type SpotifyStatePayload = {
   redirectTo: string;
+  userId?: string;
 };
 
 type OauthStatePayload = {
@@ -184,7 +185,7 @@ export class OauthService {
     return url.toString();
   }
 
-  static buildSpotifyAuthorizationUrl(redirectTo?: string) {
+  static buildSpotifyAuthorizationUrl(redirectTo?: string, userId?: string) {
     const { clientId, redirectUri, scopes, isConfigured } = this.getSpotifyConfiguration();
 
     if (!isConfigured) {
@@ -192,7 +193,7 @@ export class OauthService {
     }
 
     const destination = redirectTo?.trim() || Bun.env.SPOTIFY_FRONTEND_REDIRECT_URI || DEFAULT_FRONTEND_REDIRECT_URI;
-    const state = this.encodeState({ redirectTo: destination });
+    const state = this.encodeState({ redirectTo: destination, ...(userId ? { userId } : {}) });
     const params = new URLSearchParams({
       client_id: clientId,
       response_type: "code",
@@ -284,7 +285,8 @@ export class OauthService {
   static decodeState(state: string | null) {
     if (!state) {
       return {
-        redirectTo: Bun.env.SPOTIFY_FRONTEND_REDIRECT_URI || DEFAULT_FRONTEND_REDIRECT_URI
+        redirectTo: Bun.env.SPOTIFY_FRONTEND_REDIRECT_URI || DEFAULT_FRONTEND_REDIRECT_URI,
+        userId: undefined as string | undefined
       };
     }
 
@@ -295,7 +297,8 @@ export class OauthService {
       redirectTo:
         typeof parsed.redirectTo === "string" && parsed.redirectTo.trim()
           ? parsed.redirectTo
-          : Bun.env.SPOTIFY_FRONTEND_REDIRECT_URI || DEFAULT_FRONTEND_REDIRECT_URI
+          : Bun.env.SPOTIFY_FRONTEND_REDIRECT_URI || DEFAULT_FRONTEND_REDIRECT_URI,
+      userId: typeof parsed.userId === "string" ? parsed.userId : undefined
     };
   }
 

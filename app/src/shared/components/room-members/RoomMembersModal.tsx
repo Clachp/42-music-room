@@ -14,10 +14,11 @@ import {
   IonSelectOption,
   IonText,
   IonTitle,
+  IonToggle,
   IonToolbar,
 } from '@ionic/react';
 import { close, personCircleOutline } from 'ionicons/icons';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import {
   type Delegation,
   type DelegationRole,
@@ -32,6 +33,8 @@ interface Props {
   onClose: () => void;
   roomId: number;
   isOwner: boolean;
+  isPublic: boolean;
+  onVisibilityChange: (next: boolean) => void;
 }
 
 interface UserResult {
@@ -41,7 +44,7 @@ interface UserResult {
 }
 
 
-const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner }) => {
+const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwner, isPublic, onVisibilityChange }) => {
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [error, setError] = useState('');
   const [showInvite, setShowInvite] = useState(false);
@@ -49,9 +52,9 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
   const [searchResults, setSearchResults] = useState<UserResult[]>([]);
   const [inviteRole, setInviteRole] = useState<DelegationRole>('GUEST');
   const [inviteLoading, setInviteLoading] = useState(false);
-  const modal = useRef<HTMLIonModalElement>(null);
+  // const modal = useRef<HTMLIonModalElement>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/room/${roomId}/members`, { credentials: 'include' });
       if (!res.ok) {
@@ -63,11 +66,11 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load members');
     }
-  };
+  }, [roomId]);
 
   useEffect(() => {
     if (isOpen) void load();
-  }, [isOpen, roomId]);
+  }, [isOpen, load]);
 
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
@@ -123,7 +126,7 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
   };
 
   return (
-    <IonModal isOpen={isOpen} onDidDismiss={onClose} initialBreakpoint={0.75} breakpoints={[0, 0.75, 1]}>
+    <IonModal isOpen={isOpen} onDidDismiss={onClose} initialBreakpoint={1} breakpoints={[1]}>
       <IonHeader>
         <IonToolbar>
           <IonTitle>Members</IonTitle>
@@ -140,6 +143,23 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
 
         {!showInvite ? (
           <>
+            {isOwner && (
+              <IonItem lines="full">
+                <IonToggle
+                  checked={isPublic}
+                  onIonChange={(e) => onVisibilityChange(e.detail.checked)}
+                >
+                  Public room
+                </IonToggle>
+              </IonItem>
+            )}
+
+            {isOwner && (
+              <IonButton expand="block" style={{ marginTop: 16, marginBottom: 16 }} onClick={() => setShowInvite(true)}>
+                + Add a member
+              </IonButton>
+            )}
+
             <IonList>
               {delegations.length === 0 && (
                 <IonItem>
@@ -161,12 +181,12 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
                       style={{ maxWidth: 80 }}
                       onIonChange={(e) => void handleRoleChange(d.id, e.detail.value as DelegationRole)}
                     >
-                      <IonSelectOption value="HOST">Host</IonSelectOption>
+                      <IonSelectOption value="COHOST">Co-host</IonSelectOption>
                       <IonSelectOption value="GUEST">Guest</IonSelectOption>
                     </IonSelect>
                   ) : (
                     <IonText color="medium" style={{ fontSize: 13 }}>
-                      {d.role === 'HOST' ? 'Host' : 'Guest'}
+                      {d.role === 'COHOST' ? 'Co-host' : 'Guest'}
                     </IonText>
                   )}
 
@@ -178,12 +198,6 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
                 </IonItem>
               ))}
             </IonList>
-
-            {isOwner && (
-              <IonButton expand="block" style={{ marginTop: 16 }} onClick={() => setShowInvite(true)}>
-                + Add a member
-              </IonButton>
-            )}
           </>
         ) : (
           <>
@@ -205,7 +219,7 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
             <IonItem style={{ marginTop: 16 }}>
               <IonLabel>Role</IonLabel>
               <IonSelect value={inviteRole} onIonChange={(e) => setInviteRole(e.detail.value as DelegationRole)}>
-                <IonSelectOption value="HOST">Host — play, pause, skip, add tracks</IonSelectOption>
+                <IonSelectOption value="COHOST">Co-host — play, pause, skip, add tracks</IonSelectOption>
                 <IonSelectOption value="GUEST">Guest — add tracks only</IonSelectOption>
               </IonSelect>
             </IonItem>
@@ -231,6 +245,6 @@ const RoomMembersModal: React.FC<Props> = ({ isOpen, onClose, roomId, isOwner })
       </IonContent>
     </IonModal>
   );
-};
+});
 
 export default RoomMembersModal;

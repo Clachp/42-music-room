@@ -22,6 +22,7 @@ import {
   IonSegmentView,
   IonText,
   IonTitle,
+  IonToggle,
   IonToolbar,
   useIonToast,
   useIonRouter
@@ -30,40 +31,15 @@ import { useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
-import { OwnedRoomResponse, RoomSummary, SpotifySession } from '@dto';
+import { OwnedRoomResponse, RoomSummary } from '@dto';
 import { useAuth } from '@context/AuthContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
+import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
+import { readStoredSpotifySession } from '@/shared/spotifySessionStorage';
 
-const SPOTIFY_SESSION_STORAGE_KEY = 'spotify_oauth_session';
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
   'Connect your Spotify account in User Settings before creating or joining your room.';
-
-const hasSpotifySessionExpired = (session: SpotifySession) =>
-  !session.expiresAt || Date.now() >= session.expiresAt;
-
-const readStoredSpotifySession = () => {
-  const rawSession = window.sessionStorage.getItem(SPOTIFY_SESSION_STORAGE_KEY);
-
-  if (!rawSession) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(rawSession) as SpotifySession;
-
-    if (hasSpotifySessionExpired(parsed)) {
-      window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-      return null;
-    }
-
-    return parsed;
-  } catch (error) {
-    console.error(error);
-    window.sessionStorage.removeItem(SPOTIFY_SESSION_STORAGE_KEY);
-    return null;
-  }
-};
 
 const Home: React.FC = () => {
   const router = useIonRouter();
@@ -76,6 +52,7 @@ const Home: React.FC = () => {
   const [availableRooms, setAvailableRooms] = useState<RoomSummary[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
+  const [newRoomIsPublic, setNewRoomIsPublic] = useState(true);
   const [isLoadingOwnedRoom, setIsLoadingOwnedRoom] = useState(true);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
@@ -83,6 +60,14 @@ const Home: React.FC = () => {
   const [roomsError, setRoomsError] = useState('');
   const [createRoomError, setCreateRoomError] = useState('');
   const [roomSearchTerm, setRoomSearchTerm] = useState('');
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(true);
+  const [playlistsError, setPlaylistsError] = useState('');
+  const [playlistSearchTerm, setPlaylistSearchTerm] = useState('');
+  const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
+  const [createPlaylistError, setCreatePlaylistError] = useState('');
 
   const joinableRooms = useMemo(() => {
     if (!ownedRoom) {
@@ -104,8 +89,34 @@ const Home: React.FC = () => {
     );
   }, [joinableRooms, roomSearchTerm]);
 
+  const myPlaylists = useMemo(
+    () => playlists.filter((playlist) => playlist.ownerId === userId || playlist.members.some((member) => member.userId === userId)),
+    [playlists, userId]
+  );
+
+  const discoverablePlaylists = useMemo(
+    () => playlists.filter((playlist) => playlist.ownerId !== userId),
+    [playlists, userId]
+  );
+
+  const filteredPlaylists = useMemo(() => {
+    const normalizedSearch = playlistSearchTerm.trim().toLowerCase();
+
+    if (!normalizedSearch) {
+      return discoverablePlaylists;
+    }
+
+    return discoverablePlaylists.filter((playlist) =>
+      playlist.name.toLowerCase().includes(normalizedSearch)
+    );
+  }, [discoverablePlaylists, playlistSearchTerm]);
+
   const goToRoom = (roomId: number) => {
     router.push(`/room/${roomId}`, 'forward');
+  };
+
+  const goToPlaylist = (playlistId: number) => {
+    router.push(`/playlist/${playlistId}`, 'forward');
   };
 
   const openSpotifyConnectionModal = () => {
@@ -190,6 +201,58 @@ const Home: React.FC = () => {
     void Promise.all([fetchOwnedRoom(), fetchRooms()]);
   }, [userId]);
 
+  useEffect(() => {
+    if (!userId) {
+      setPlaylists([]);
+      setIsLoadingPlaylists(false);
+      return;
+    }
+
+    const fetchPlaylists = async () => {
+      setIsLoadingPlaylists(true);
+      setPlaylistsError('');
+
+      try {
+        const { playlists: fetchedPlaylists } = await listPlaylists();
+        setPlaylists(fetchedPlaylists);
+      } catch (error) {
+        console.error(error);
+        setPlaylists([]);
+        setPlaylistsError('Unable to load playlists right now.');
+      } finally {
+        setIsLoadingPlaylists(false);
+      }
+    };
+
+    void fetchPlaylists();
+  }, [userId]);
+
+  const handleCreatePlaylist = async () => {
+    const trimmedName = newPlaylistName.trim();
+
+    if (!trimmedName) {
+      setCreatePlaylistError('Please enter a playlist name.');
+      return;
+    }
+
+    setIsCreatingPlaylist(true);
+    setCreatePlaylistError('');
+
+    try {
+      const playlist = await createPlaylist(trimmedName, true);
+      setPlaylists((current) => [playlist, ...current]);
+      setNewPlaylistName('');
+      setIsCreatePlaylistModalOpen(false);
+      goToPlaylist(playlist.id);
+    } catch (error) {
+      setCreatePlaylistError(
+        error instanceof Error ? error.message : 'Unable to create the playlist right now.'
+      );
+    } finally {
+      setIsCreatingPlaylist(false);
+    }
+  };
+
   const handleMyRoomCardClick = () => {
     if (!canUseOwnRoomActions()) {
       return;
@@ -234,11 +297,13 @@ const Home: React.FC = () => {
       const room: RoomSummary = await createRoom({
         name: trimmedName,
         ownerId: userId,
+        isPublic: newRoomIsPublic,
         spotifySession
       });
 
       setOwnedRoom(room);
       setNewRoomName('');
+      setNewRoomIsPublic(true);
       setIsCreateModalOpen(false);
       goToRoom(room.id);
     } catch (error) {
@@ -309,31 +374,32 @@ const Home: React.FC = () => {
               <IonCardHeader>
                 <IonCardTitle>
                   <div className='playlist-card-header'>
-                    Playlist colaboration
-                    <IonButton color='dark'>
+                    Your collaborative Playlists
+                    <IonButton color='dark' onClick={() => { setCreatePlaylistError(''); setIsCreatePlaylistModalOpen(true); }}>
                       <IonIcon icon={addOutline} />
                     </IonButton>
                   </div>
                 </IonCardTitle>
               </IonCardHeader>
               <IonCardContent>
-                    <IonList>
-                      <IonItem>
-                        <IonLabel>Pokémon Yellow</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>Mega Man X</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>The Legend of Zelda</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>Pac-Man</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>Super Mario World</IonLabel>
-                      </IonItem>
-                    </IonList>
+                    {isLoadingPlaylists && <p className='home-message'>Loading your playlists...</p>}
+                    {!isLoadingPlaylists && !!playlistsError && (
+                      <IonText color="danger">
+                        <p className='home-message'>{playlistsError}</p>
+                      </IonText>
+                    )}
+                    {!isLoadingPlaylists && !playlistsError && myPlaylists.length === 0 && (
+                      <p className='home-message'>No playlists yet, create one with the + button.</p>
+                    )}
+                    {!isLoadingPlaylists && !playlistsError && myPlaylists.length > 0 && (
+                      <IonList>
+                        {myPlaylists.map((playlist) => (
+                          <IonItem key={playlist.id} button={true} onClick={() => goToPlaylist(playlist.id)}>
+                            <IonLabel>{playlist.name}</IonLabel>
+                          </IonItem>
+                        ))}
+                      </IonList>
+                    )}
               </IonCardContent>
             </IonCard>
           </div>
@@ -389,24 +455,39 @@ const Home: React.FC = () => {
                     )}
                   </IonSegmentContent>
                   <IonSegmentContent id="second">
-                    <IonSearchbar></IonSearchbar>
-                    <IonList>
-                      <IonItem>
-                        <IonLabel>Pokémon Yellow</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>Mega Man X</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>The Legend of Zelda</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>Pac-Man</IonLabel>
-                      </IonItem>
-                      <IonItem>
-                        <IonLabel>Super Mario World</IonLabel>
-                      </IonItem>
-                    </IonList>
+                    <IonSearchbar
+                      value={playlistSearchTerm}
+                      onIonInput={(event) => setPlaylistSearchTerm(event.detail.value ?? '')}
+                    ></IonSearchbar>
+                    {isLoadingPlaylists && <p className='home-message'>Loading playlists...</p>}
+                    {!isLoadingPlaylists && !!playlistsError && (
+                      <IonText color="danger">
+                        <p className='home-message'>{playlistsError}</p>
+                      </IonText>
+                    )}
+                    {!isLoadingPlaylists && !playlistsError && filteredPlaylists.length === 0 && (
+                      <p className='home-message'>
+                        {discoverablePlaylists.length === 0
+                          ? 'There are no available playlists yet.'
+                          : 'No playlists match your search.'}
+                      </p>
+                    )}
+                    {!isLoadingPlaylists && !playlistsError && filteredPlaylists.length > 0 && (
+                      <IonList>
+                        {filteredPlaylists.map((playlist) => (
+                          <IonItem
+                            key={playlist.id}
+                            button={true}
+                            onClick={() => goToPlaylist(playlist.id)}
+                          >
+                            <IonLabel>
+                              <h2>{playlist.name}</h2>
+                              {playlist.owner?.name && <p>Owner: {playlist.owner.name}</p>}
+                            </IonLabel>
+                          </IonItem>
+                        ))}
+                      </IonList>
+                    )}
                   </IonSegmentContent>
                 </IonSegmentView>
             </IonCard>
@@ -436,6 +517,14 @@ const Home: React.FC = () => {
                   value={newRoomName}
                   onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
                 />
+                <IonItem lines="none" className="ion-no-padding">
+                  <IonToggle
+                    checked={newRoomIsPublic}
+                    onIonChange={(event) => setNewRoomIsPublic(event.detail.checked)}
+                  >
+                    Public room
+                  </IonToggle>
+                </IonItem>
                 {!!createRoomError && (
                   <IonText color="danger">
                     <p className='home-message'>{createRoomError}</p>
@@ -444,6 +533,44 @@ const Home: React.FC = () => {
                 <div className='create-room-button'>
                   <IonButton onClick={handleCreateRoom} disabled={isCreatingRoom}>
                     {isCreatingRoom ? 'Creating...' : 'Create'}
+                  </IonButton>
+                </div>
+              </IonCardContent>
+            </IonCard>
+          </IonContent>
+        </IonModal>
+        <IonModal
+          isOpen={isCreatePlaylistModalOpen}
+          onDidDismiss={() => setIsCreatePlaylistModalOpen(false)}
+          initialBreakpoint={0.5}
+          breakpoints={[0.5, 0.75, 1]}
+        >
+          <IonHeader>
+              <IonToolbar>
+                <IonTitle>Create Playlist</IonTitle>
+                <IonButtons slot="end">
+                    <IonButton onClick={() => setIsCreatePlaylistModalOpen(false)}>Close</IonButton>
+                </IonButtons>
+              </IonToolbar>
+          </IonHeader>
+          <IonContent className='ion-padding'>
+            <IonCard className='ion-margin'>
+              <IonCardContent>
+                <IonInput
+                  label="Playlist name"
+                  labelPlacement="stacked"
+                  placeholder="Enter a playlist name"
+                  value={newPlaylistName}
+                  onIonInput={(event) => setNewPlaylistName(event.detail.value ?? '')}
+                />
+                {!!createPlaylistError && (
+                  <IonText color="danger">
+                    <p className='home-message'>{createPlaylistError}</p>
+                  </IonText>
+                )}
+                <div className='playlist-modal-submit-button'>
+                  <IonButton onClick={() => void handleCreatePlaylist()} disabled={isCreatingPlaylist}>
+                    {isCreatingPlaylist ? 'Creating...' : 'Create'}
                   </IonButton>
                 </div>
               </IonCardContent>

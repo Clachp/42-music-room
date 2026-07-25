@@ -4,19 +4,20 @@
     width: 100%;
     height: 100%;
     gap: 16px;
+    flex-wrap: wrap;
 }
 
 .left-home-container {
     display: flex;
     flex-direction: column;
-    width: 100%;
     gap: 16px;
+    flex: 2;
 }
 
 .right-home-container {
     display: flex;
     flex-direction: column;
-    width: 100%;
+    flex: 2;
 }
 
 .playlist-card-header {
@@ -108,6 +109,13 @@
 }
 
 .create-room-button {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+}
+
+.playlist-modal-submit-button {
     width: 100%;
     display: flex;
     justify-content: center;
