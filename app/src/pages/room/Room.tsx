@@ -17,7 +17,7 @@ import { arrowDownOutline, arrowUpOutline, addOutline, peopleOutline } from 'ion
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Room.css';
-import Header from '../../shared/components/header/Header';
+import Header from '@components/header/Header';
 import {
   QueueVoteRequest,
   QueueVoteStatus,

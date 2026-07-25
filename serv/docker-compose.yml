@@ -66,10 +66,11 @@ services:
     image: ngrok/ngrok:latest
     container_name: app_ngrok
     restart: unless-stopped
-    network_mode: host
+    # network_mode: host ## for linux
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
-    command: http 5173 --url=${APP_URL} --pooling-enabled
+    # command: http 5173 --url=${APP_URL} --pooling-enabled  ## for linux
+    command: http host.docker.internal:5173 ## for macOS
 
 volumes:
   postgres_data:

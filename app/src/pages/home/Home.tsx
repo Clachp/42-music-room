@@ -33,10 +33,10 @@ import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
 import { useAuth } from '@context/AuthContext';
+import { useSpotifySession } from '@context/SpotifySessionContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
-import { readStoredSpotifySession } from '@/shared/spotifySessionStorage';
 
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
   'Connect your Spotify account in User Settings before creating or joining your room.';
@@ -48,6 +48,7 @@ const Home: React.FC = () => {
   const [presentToast] = useIonToast();
   const { user } = useAuth();
   const userId = user?.id;
+  const { spotifySession } = useSpotifySession();
   const [ownedRoom, setOwnedRoom] = useState<RoomSummary | null>(null);
   const [availableRooms, setAvailableRooms] = useState<RoomSummary[]>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -140,7 +141,7 @@ const Home: React.FC = () => {
   };
 
   const canUseOwnRoomActions = () => {
-    if (readStoredSpotifySession()) {
+    if (spotifySession) {
       return true;
     }
 
@@ -274,8 +275,6 @@ const Home: React.FC = () => {
       return;
     }
 
-    const spotifySession = readStoredSpotifySession();
-
     if (!spotifySession) {
       setCreateRoomError('Connect your Spotify account before creating a room.');
       presentSpotifyConnectionRequiredToast();
@@ -357,7 +356,7 @@ const Home: React.FC = () => {
                         </span>
                       </div>
                       <div className='room-card-action-cta'>
-                        {ownedRoom ? (
+                        {ownedRoom && spotifySession ? (
                           <span className='room-status-inline'>
                             <span className='room-status-led' />
                             <span>Online</span>
