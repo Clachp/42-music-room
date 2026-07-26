@@ -164,7 +164,7 @@ const Home: React.FC = () => {
       setOwnedRoomError('');
 
       try {
-        const room: OwnedRoomResponse = await getOwnedRoom(userId);
+        const room: OwnedRoomResponse = await getOwnedRoom();
         if (!room.roomId || !room.name) {
           setOwnedRoom(null);
           return;
@@ -188,7 +188,7 @@ const Home: React.FC = () => {
       setRoomsError('');
 
       try {
-        const rooms: RoomSummary[] = await getRooms(userId);
+        const rooms: RoomSummary[] = await getRooms();
         setAvailableRooms(rooms);
       } catch (error) {
         console.error(error);
@@ -296,7 +296,6 @@ const Home: React.FC = () => {
     try {
       const room: RoomSummary = await createRoom({
         name: trimmedName,
-        ownerId: userId,
         isPublic: newRoomIsPublic,
         spotifySession
       });
@@ -356,7 +355,7 @@ const Home: React.FC = () => {
                         </span>
                       </div>
                       <div className='room-card-action-cta'>
-                        {ownedRoom && spotifySession ? (
+                        {spotifySession ? (
                           <span className='room-status-inline'>
                             <span className='room-status-led' />
                             <span>Online</span>

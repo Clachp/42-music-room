@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './types';
+import { apiFetch } from './apiFetch';
 
 export type DelegationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'REVOKED';
 
@@ -29,9 +30,8 @@ export interface Delegation {
 }
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await apiFetch(`${API_BASE_URL}${path}`, {
     ...init,
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
   if (!res.ok) {

@@ -38,7 +38,6 @@ type SongSearchProps = {
   hasCurrentTrack: boolean;
   isOpen: boolean;
   roomId: number;
-  userId: string;
   onClose: () => void;
   onPlayTrack: (track: SpotifyTrackSummary) => Promise<void>;
   onPlayerPermissionDenied: () => void;
@@ -94,8 +93,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
   onClose,
   onPlayTrack,
   onPlayerPermissionDenied,
-  roomId,
-  userId
+  roomId
 }) => {
   const [presentToast] = useIonToast();
   const [query, setQuery] = useState('');
@@ -126,7 +124,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       return;
     }
 
-    if (!roomId || !userId) {
+    if (!roomId) {
       setResults(emptySearchResults);
       setErrorMessage('Join a room to search and propose songs.');
       return;
@@ -158,7 +156,6 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
           if (trimmedQuery) {
             const payload = await searchSpotify(
               roomId,
-              userId,
               `track:${trimmedQuery} artist:${selectedArtist.name}`,
               ['track'],
               SEARCH_RESULT_LIMIT
@@ -174,7 +171,6 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
           } else {
             const payload = await searchSpotify(
               roomId,
-              userId,
               `artist:${selectedArtist.name}`,
               ['track'],
               SEARCH_RESULT_LIMIT
@@ -197,7 +193,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
           return;
         }
 
-        const payload = await searchSpotify(roomId, userId, trimmedQuery, ['artist', 'album', 'track'], 8);
+        const payload = await searchSpotify(roomId, trimmedQuery, ['artist', 'album', 'track'], 8);
 
         applyIfCurrent({
           albums: (payload.albums?.items ?? []).map(normalizeAlbum),
@@ -227,10 +223,10 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [isOpen, query, roomId, selectedAlbum, selectedArtist, userId]);
+  }, [isOpen, query, roomId, selectedAlbum, selectedArtist]);
 
   const loadAlbumTracks = async (album: SpotifyAlbumSummary) => {
-    if (!roomId || !userId) {
+    if (!roomId) {
       return;
     }
 
@@ -240,7 +236,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
     setErrorMessage('');
 
     try {
-      const payload = await getSpotifyAlbumTracks(roomId, userId, album.id) as {
+      const payload = await getSpotifyAlbumTracks(roomId, album.id) as {
         items: Array<{
           artists: SpotifyArtistSummary[];
           external_urls?: {
@@ -285,8 +281,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
         artist: track.artists.map((artist) => artist.name).join(', '),
         name: track.name,
         path: track.uri
-      },
-      userId
+      }
     };
 
     try {

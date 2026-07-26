@@ -114,7 +114,6 @@ model User {
   resetTokenExpiresAt     DateTime?
   delegationsGiven        Delegation[]             @relation("DelegationOwner")
   delegationsReceived     Delegation[]             @relation("DelegationDelegate")
-  emailVerificationTokens EmailVerificationToken[]
 
   spotifyAccessToken      String?
   spotifyRefreshToken     String?
@@ -149,14 +148,6 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   revoked   Boolean  @default(false)
-}
-
-model EmailVerificationToken {
-  id        String   @id @default(uuid())
-  tokenHash String   @unique
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  expiresAt DateTime
 }
 
 model Playlist {

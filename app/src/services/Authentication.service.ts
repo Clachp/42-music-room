@@ -1,5 +1,6 @@
 import type { AuthUser } from '@dto';
 import { API_BASE_URL, type LoginPayload, type SignupPayload } from './types';
+import { apiFetch } from './apiFetch';
 
 type AuthErrorBody = { error?: string; errors?: Record<string, string[]> };
 
@@ -44,9 +45,8 @@ export async function activateUser(token: string): Promise<{ message: string } |
 }
 
 export async function getMe(): Promise<AuthUser | null> {
-  const res = await fetch(`${API_BASE_URL}/api/me`, {
+  const res = await apiFetch(`${API_BASE_URL}/api/me`, {
     method: 'GET',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
   });
   if (!res.ok) return null;
@@ -54,9 +54,8 @@ export async function getMe(): Promise<AuthUser | null> {
 }
 
 export async function logoutUser() {
-  return fetch(`${API_BASE_URL}/api/logout`, {
+  return apiFetch(`${API_BASE_URL}/api/logout`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
   }).then(res => res.json());
 }

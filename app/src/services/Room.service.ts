@@ -10,6 +10,7 @@ import type {
 } from '@dto';
 import type { Delegation } from '@services/Delegation.service';
 import { API_BASE_URL } from './types';
+import { apiFetch } from './apiFetch';
 
 const readJson = async <T,>(response: Response, fallbackMessage: string): Promise<T> => {
   if (!response.ok) {
@@ -19,20 +20,19 @@ const readJson = async <T,>(response: Response, fallbackMessage: string): Promis
   return response.json() as Promise<T>;
 };
 
-export async function getOwnedRoom(userId: string): Promise<OwnedRoomResponse> {
-  const response = await fetch(`${API_BASE_URL}/room?userId=${userId}`);
+export async function getOwnedRoom(): Promise<OwnedRoomResponse> {
+  const response = await apiFetch(`${API_BASE_URL}/room`);
   return readJson(response, 'Failed to fetch owned room.');
 }
 
-export async function getRooms(userId: string): Promise<RoomSummary[]> {
-  const response = await fetch(`${API_BASE_URL}/rooms?userId=${userId}`, { credentials: 'include' });
+export async function getRooms(): Promise<RoomSummary[]> {
+  const response = await apiFetch(`${API_BASE_URL}/rooms`);
   return readJson(response, 'Failed to fetch rooms.');
 }
 
 export async function joinRoom(roomId: number): Promise<Delegation | null> {
-  const response = await fetch(`${API_BASE_URL}/room/join`, {
+  const response = await apiFetch(`${API_BASE_URL}/room/join`, {
     method: 'POST',
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json'
     },
@@ -43,9 +43,8 @@ export async function joinRoom(roomId: number): Promise<Delegation | null> {
 }
 
 export async function updateRoomVisibility(roomId: number, isPublic: boolean): Promise<RoomSummary> {
-  const response = await fetch(`${API_BASE_URL}/room/visibility`, {
+  const response = await apiFetch(`${API_BASE_URL}/room/visibility`, {
     method: 'PATCH',
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json'
     },
@@ -56,7 +55,7 @@ export async function updateRoomVisibility(roomId: number, isPublic: boolean): P
 }
 
 export async function createRoom(payload: CreateRoomRequest): Promise<RoomSummary> {
-  const response = await fetch(`${API_BASE_URL}/room`, {
+  const response = await apiFetch(`${API_BASE_URL}/room`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -69,17 +68,15 @@ export async function createRoom(payload: CreateRoomRequest): Promise<RoomSummar
 
 export function subscribeToRoomLiveState(
   roomId: number,
-  userId: string,
   handlers: {
     onError?: () => void;
     onState: (state: RoomLiveState) => void;
   }
 ) {
   const params = new URLSearchParams({
-    roomId: String(roomId),
-    userId
+    roomId: String(roomId)
   });
-  const stream = new EventSource(`${API_BASE_URL}/room/stream?${params.toString()}`);
+  const stream = new EventSource(`${API_BASE_URL}/room/stream?${params.toString()}`, { withCredentials: true });
 
   stream.onmessage = (event) => {
     handlers.onState(JSON.parse(event.data) as RoomLiveState);
@@ -94,7 +91,7 @@ export function subscribeToRoomLiveState(
 }
 
 export async function queueTrack(payload: QueueTrackRequest): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/queue`, {
+  const response = await apiFetch(`${API_BASE_URL}/queue`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -108,7 +105,7 @@ export async function queueTrack(payload: QueueTrackRequest): Promise<void> {
 }
 
 export async function voteOnQueueItem(payload: QueueVoteRequest): Promise<RoomQueueItem[]> {
-  const response = await fetch(`${API_BASE_URL}/vote`, {
+  const response = await apiFetch(`${API_BASE_URL}/vote`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -119,33 +116,28 @@ export async function voteOnQueueItem(payload: QueueVoteRequest): Promise<RoomQu
   return readJson(response, 'Unable to update the vote.');
 }
 
-export async function playRoomPlayback(roomId: number, userId: string): Promise<RoomPlaybackResponse> {
-  const response = await fetch(`${API_BASE_URL}/playback/play`, {
+export async function playRoomPlayback(roomId: number): Promise<RoomPlaybackResponse> {
+  const response = await apiFetch(`${API_BASE_URL}/playback/play`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      roomId,
-      userId
+      roomId
     })
   });
 
   return readJson(response, 'Unable to update the room playback state.');
 }
 
-export async function playNextRoomTrack(
-  roomId: number,
-  userId: string
-): Promise<RoomPlaybackResponse> {
-  const response = await fetch(`${API_BASE_URL}/playback/next`, {
+export async function playNextRoomTrack(roomId: number): Promise<RoomPlaybackResponse> {
+  const response = await apiFetch(`${API_BASE_URL}/playback/next`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      roomId,
-      userId
+      roomId
     })
   });
 

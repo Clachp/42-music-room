@@ -21,7 +21,6 @@ export type RoomSummary = {
 export type CreateRoomRequest = {
   isPublic?: boolean;
   name: string;
-  ownerId: string;
   spotifySession: SpotifySession;
 };
 
@@ -135,12 +134,10 @@ export type QueueTrackRequest = {
     name: string;
     path: string;
   };
-  userId: string;
 };
 
 export type RoomSpotifyRequest = {
   roomId: number;
-  userId: string;
 };
 
 export type SpotifyPlaybackPlayRequest = RoomSpotifyRequest & {
@@ -150,7 +147,6 @@ export type SpotifyPlaybackPlayRequest = RoomSpotifyRequest & {
 
 export type QueueVoteRequest = {
   queueItemId: number;
-  userId: string;
   voteStatus: QueueVoteStatus;
 };
 
