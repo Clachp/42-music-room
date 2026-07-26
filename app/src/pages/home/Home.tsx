@@ -65,6 +65,7 @@ const Home: React.FC = () => {
   const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(true);
   const [playlistsError, setPlaylistsError] = useState('');
   const [playlistSearchTerm, setPlaylistSearchTerm] = useState('');
+  const [activeSearchSegment, setActiveSearchSegment] = useState<'first' | 'second'>('first');
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
@@ -409,7 +410,12 @@ const Home: React.FC = () => {
                   <IonCardSubtitle>Search for public rooms and collaborative playlists</IonCardSubtitle>
                 </IonCardHeader>
                 <div className='separator'></div>
-                <IonSegment value="first">
+                <IonSegment
+                  value={activeSearchSegment}
+                  onIonChange={(event) =>
+                    setActiveSearchSegment((event.detail.value as 'first' | 'second') ?? 'first')
+                  }
+                >
                   <IonSegmentButton value="first" contentId="first">
                     <IonLabel>Rooms</IonLabel>
                   </IonSegmentButton>
