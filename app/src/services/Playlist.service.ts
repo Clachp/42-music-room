@@ -1,5 +1,5 @@
 import { API_BASE_URL } from './types';
-import { apiFetch } from './apiFetch';
+import { apiFetch, RequestError } from './apiFetch';
 
 export type PlaylistRole = 'VIEWER' | 'EDITOR';
 
@@ -34,8 +34,8 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
   if (!res.ok) {
-    const body = await res.json() as { error?: string };
-    throw new Error(body.error ?? 'Request failed');
+    const body = await res.json() as { error?: string; code?: string };
+    throw new RequestError(body.error ?? 'Request failed', body.code);
   }
   return res.json() as Promise<T>;
 };

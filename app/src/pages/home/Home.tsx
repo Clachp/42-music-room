@@ -38,6 +38,7 @@ import { useSpotifySession } from '@context/SpotifySessionContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
+import { getErrorMessage } from '@services/apiFetch';
 
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
   'Connect your Spotify account in User Settings before creating or joining your room.';
@@ -252,9 +253,7 @@ const Home: React.FC = () => {
       setIsCreatePlaylistModalOpen(false);
       goToPlaylist(playlist.id);
     } catch (error) {
-      setCreatePlaylistError(
-        error instanceof Error ? error.message : 'Unable to create the playlist right now.'
-      );
+      setCreatePlaylistError(getErrorMessage(error, 'Unable to create the playlist right now.'));
     } finally {
       setIsCreatingPlaylist(false);
     }
@@ -502,6 +501,8 @@ const Home: React.FC = () => {
             </IonCard>
           </div>
         </div>
+
+
         <IonModal
           isOpen={isCreateModalOpen}
           onDidDismiss={() => setIsCreateModalOpen(false)}
@@ -548,6 +549,7 @@ const Home: React.FC = () => {
             </IonCard>
           </IonContent>
         </IonModal>
+        
         <IonModal
           isOpen={isCreatePlaylistModalOpen}
           onDidDismiss={() => setIsCreatePlaylistModalOpen(false)}
