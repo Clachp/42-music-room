@@ -21,6 +21,7 @@ import "./Header.css";
 import { useAuth } from '@context/AuthContext';
 import SettingsModal from '../setting-modal/SettingsModal';
 import { useSpotifySession } from '@/context/SpotifySessionContext';
+import { disconnectSpotifyAccount } from '@services/Oauth.service';
 
 const USER_SETTINGS_MODAL = 'user-settings';
 
@@ -143,6 +144,10 @@ const Header: React.FC<HeaderProps> = ({
     setIsUserMenuOpen(false);
     disconnectSpotifySession();
     setAuthError('');
+
+    void disconnectSpotifyAccount().catch((error) => {
+      console.error(error);
+    });
   };
 
   const openUserMenu = (event: ReactMouseEvent<HTMLIonButtonElement>) => {

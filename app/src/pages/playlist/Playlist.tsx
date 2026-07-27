@@ -51,6 +51,7 @@ import {
   type SpotifyTrackResult
 } from '@services/Playlist.service';
 import { getUsers, type UserSummary } from '@services/User.service';
+import { getErrorMessage } from '@services/apiFetch';
 
 const Playlist: React.FC = () => {
   const { user } = useAuth();
@@ -153,7 +154,7 @@ const Playlist: React.FC = () => {
       const response = await getPlaylistTracks(playlistId);
       setTracks(response.items.filter((entry) => entry.item !== null));
     } catch (err) {
-      setTracksListError(err instanceof Error ? err.message : 'Unable to load tracks.');
+      setTracksListError(getErrorMessage(err, 'Unable to load tracks.'));
       setTracks([]);
     } finally {
       setIsLoadingTracks(false);
@@ -361,7 +362,7 @@ const Playlist: React.FC = () => {
       searchPlaylistTracks(playlist.id, trimmedQuery)
         .then((response) => setTrackResults(response.tracks?.items ?? []))
         .catch((err) => {
-          setTracksError(err instanceof Error ? err.message : 'Unable to search tracks.');
+          setTracksError(getErrorMessage(err, 'Unable to search tracks.'));
           setTrackResults([]);
         })
         .finally(() => setIsSearchingTracks(false));
@@ -379,7 +380,7 @@ const Playlist: React.FC = () => {
       await addTrackToPlaylist(playlist.id, track.uri);
       await loadTracks();
     } catch (err) {
-      setTracksError(err instanceof Error ? err.message : 'Unable to add this track.');
+      setTracksError(getErrorMessage(err, 'Unable to add this track.'));
     } finally {
       setAddingTrackUri(null);
     }
@@ -394,7 +395,7 @@ const Playlist: React.FC = () => {
       await removeTrackFromPlaylist(playlist.id, trackUri);
       await loadTracks();
     } catch (err) {
-      setTracksListError(err instanceof Error ? err.message : 'Unable to remove this track.');
+      setTracksListError(getErrorMessage(err, 'Unable to remove this track.'));
     } finally {
       setRemovingTrackUri(null);
     }
