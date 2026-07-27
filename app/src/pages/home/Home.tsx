@@ -25,9 +25,10 @@ import {
   IonToggle,
   IonToolbar,
   useIonToast,
-  useIonRouter
+  useIonRouter,
+  useIonViewWillEnter
 } from '@ionic/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
@@ -65,6 +66,7 @@ const Home: React.FC = () => {
   const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(true);
   const [playlistsError, setPlaylistsError] = useState('');
   const [playlistSearchTerm, setPlaylistSearchTerm] = useState('');
+  const [activeSearchSegment, setActiveSearchSegment] = useState<'first' | 'second'>('first');
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
@@ -202,32 +204,35 @@ const Home: React.FC = () => {
     void Promise.all([fetchOwnedRoom(), fetchRooms()]);
   }, [userId]);
 
-  useEffect(() => {
+  const fetchPlaylists = useCallback(async () => {
     if (!userId) {
       setPlaylists([]);
       setIsLoadingPlaylists(false);
       return;
     }
 
-    const fetchPlaylists = async () => {
-      setIsLoadingPlaylists(true);
-      setPlaylistsError('');
+    setIsLoadingPlaylists(true);
+    setPlaylistsError('');
 
-      try {
-        const { playlists: fetchedPlaylists } = await listPlaylists();
-        setPlaylists(fetchedPlaylists);
-      } catch (error) {
-        console.error(error);
-        setPlaylists([]);
-        setPlaylistsError('Unable to load playlists right now.');
-      } finally {
-        setIsLoadingPlaylists(false);
-      }
-    };
-
-    void fetchPlaylists();
+    try {
+      const { playlists: fetchedPlaylists } = await listPlaylists();
+      setPlaylists(fetchedPlaylists);
+    } catch (error) {
+      console.error(error);
+      setPlaylists([]);
+      setPlaylistsError('Unable to load playlists right now.');
+    } finally {
+      setIsLoadingPlaylists(false);
+    }
   }, [userId]);
 
+  useEffect(() => {
+    void fetchPlaylists();
+  }, [fetchPlaylists]);
+
+  useIonViewWillEnter(() => {
+    void fetchPlaylists();
+  });
 
   const handleCreatePlaylist = async () => {
     const trimmedName = newPlaylistName.trim();
@@ -409,7 +414,12 @@ const Home: React.FC = () => {
                   <IonCardSubtitle>Search for public rooms and collaborative playlists</IonCardSubtitle>
                 </IonCardHeader>
                 <div className='separator'></div>
-                <IonSegment value="first">
+                <IonSegment
+                  value={activeSearchSegment}
+                  onIonChange={(event) =>
+                    setActiveSearchSegment((event.detail.value as 'first' | 'second') ?? 'first')
+                  }
+                >
                   <IonSegmentButton value="first" contentId="first">
                     <IonLabel>Rooms</IonLabel>
                   </IonSegmentButton>

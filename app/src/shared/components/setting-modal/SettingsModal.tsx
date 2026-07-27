@@ -99,7 +99,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
     <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>User Settings</IonTitle>
+          <IonTitle>Settings</IonTitle>
           <IonButtons slot="end">
             <IonButton onClick={closeModal}>Close</IonButton>
           </IonButtons>

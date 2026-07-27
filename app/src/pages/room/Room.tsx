@@ -418,6 +418,9 @@ const Room: React.FC = () => {
       <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
         <div className={`room-page-content ${!isRoomLoading ? 'room-page-content-with-player' : ''}`}>
+          {liveState?.name && (
+            <h1 className='room-title ion-text-center'>{liveState.name}</h1>
+          )}
           <div className='ion-display-flex ion-justify-content-center' style={{ gap: 8 }}>
             <IonButton
               className='ion-padding'
