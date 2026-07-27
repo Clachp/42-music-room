@@ -25,9 +25,10 @@ import {
   IonToggle,
   IonToolbar,
   useIonToast,
-  useIonRouter
+  useIonRouter,
+  useIonViewWillEnter
 } from '@ionic/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
 import { addOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
@@ -203,32 +204,35 @@ const Home: React.FC = () => {
     void Promise.all([fetchOwnedRoom(), fetchRooms()]);
   }, [userId]);
 
-  useEffect(() => {
+  const fetchPlaylists = useCallback(async () => {
     if (!userId) {
       setPlaylists([]);
       setIsLoadingPlaylists(false);
       return;
     }
 
-    const fetchPlaylists = async () => {
-      setIsLoadingPlaylists(true);
-      setPlaylistsError('');
+    setIsLoadingPlaylists(true);
+    setPlaylistsError('');
 
-      try {
-        const { playlists: fetchedPlaylists } = await listPlaylists();
-        setPlaylists(fetchedPlaylists);
-      } catch (error) {
-        console.error(error);
-        setPlaylists([]);
-        setPlaylistsError('Unable to load playlists right now.');
-      } finally {
-        setIsLoadingPlaylists(false);
-      }
-    };
-
-    void fetchPlaylists();
+    try {
+      const { playlists: fetchedPlaylists } = await listPlaylists();
+      setPlaylists(fetchedPlaylists);
+    } catch (error) {
+      console.error(error);
+      setPlaylists([]);
+      setPlaylistsError('Unable to load playlists right now.');
+    } finally {
+      setIsLoadingPlaylists(false);
+    }
   }, [userId]);
 
+  useEffect(() => {
+    void fetchPlaylists();
+  }, [fetchPlaylists]);
+
+  useIonViewWillEnter(() => {
+    void fetchPlaylists();
+  });
 
   const handleCreatePlaylist = async () => {
     const trimmedName = newPlaylistName.trim();
