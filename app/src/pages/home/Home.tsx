@@ -38,6 +38,7 @@ import { useSpotifySession } from '@context/SpotifySessionContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
+import { getUsers, type UserSummary } from '@services/User.service';
 import { getErrorMessage } from '@services/apiFetch';
 
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
@@ -67,7 +68,11 @@ const Home: React.FC = () => {
   const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(true);
   const [playlistsError, setPlaylistsError] = useState('');
   const [playlistSearchTerm, setPlaylistSearchTerm] = useState('');
-  const [activeSearchSegment, setActiveSearchSegment] = useState<'first' | 'second'>('first');
+  const [users, setUsers] = useState<UserSummary[]>([]);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [usersError, setUsersError] = useState('');
+  const [userSearchTerm, setUserSearchTerm] = useState('');
+  const [activeSearchSegment, setActiveSearchSegment] = useState<'first' | 'second' | 'third'>('first');
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
@@ -114,6 +119,24 @@ const Home: React.FC = () => {
       playlist.name.toLowerCase().includes(normalizedSearch)
     );
   }, [discoverablePlaylists, playlistSearchTerm]);
+
+  const otherUsers = useMemo(
+    () => users.filter((otherUser) => otherUser.id !== userId),
+    [users, userId]
+  );
+
+  const filteredUsers = useMemo(() => {
+    const normalizedSearch = userSearchTerm.trim().toLowerCase();
+
+    if (!normalizedSearch) {
+      return otherUsers;
+    }
+
+    return otherUsers.filter((otherUser) =>
+      otherUser.name?.toLowerCase().includes(normalizedSearch) ||
+      otherUser.email.toLowerCase().includes(normalizedSearch)
+    );
+  }, [otherUsers, userSearchTerm]);
 
   const goToRoom = (roomId: number) => {
     router.push(`/room/${roomId}`, 'forward');
@@ -235,6 +258,36 @@ const Home: React.FC = () => {
     void fetchPlaylists();
   });
 
+  const fetchUsers = useCallback(async () => {
+    if (!userId) {
+      setUsers([]);
+      setIsLoadingUsers(false);
+      return;
+    }
+
+    setIsLoadingUsers(true);
+    setUsersError('');
+
+    try {
+      const fetchedUsers = await getUsers();
+      setUsers(fetchedUsers);
+    } catch (error) {
+      console.error(error);
+      setUsers([]);
+      setUsersError('Unable to load users right now.');
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void fetchUsers();
+  }, [fetchUsers]);
+
+  useIonViewWillEnter(() => {
+    void fetchUsers();
+  });
+
   const handleCreatePlaylist = async () => {
     const trimmedName = newPlaylistName.trim();
 
@@ -322,7 +375,7 @@ const Home: React.FC = () => {
       <Header />
       <IonContent fullscreen className="ion-padding">
         <div className='home-container'>
-          <div className='left-home-container'>
+          <div className='top-home-container'>
             <IonCard>
               <IonCardHeader>
                 <IonCardTitle>My Room</IonCardTitle>
@@ -373,41 +426,74 @@ const Home: React.FC = () => {
                 )}
               </IonCardContent>
             </IonCard>
-            <IonCard>
-              <IonCardHeader>
-                <IonCardTitle>
-                  <div className='playlist-card-header'>
-                    Your collaborative Playlists
-                    <IonButton color='dark' onClick={() => { setCreatePlaylistError(''); setIsCreatePlaylistModalOpen(true); }}>
-                      <IonIcon icon={addOutline} />
-                    </IonButton>
-                  </div>
-                </IonCardTitle>
-              </IonCardHeader>
-              <IonCardContent>
-                    {isLoadingPlaylists && <p className='home-message'>Loading your playlists...</p>}
-                    {!isLoadingPlaylists && !!playlistsError && (
-                      <IonText color="danger">
-                        <p className='home-message'>{playlistsError}</p>
-                      </IonText>
-                    )}
-                    {!isLoadingPlaylists && !playlistsError && myPlaylists.length === 0 && (
-                      <p className='home-message'>No playlists yet, create one with the + button.</p>
-                    )}
-                    {!isLoadingPlaylists && !playlistsError && myPlaylists.length > 0 && (
-                      <IonList>
-                        {myPlaylists.map((playlist) => (
-                          <IonItem key={playlist.id} button={true} onClick={() => goToPlaylist(playlist.id)}>
-                            <IonLabel>{playlist.name}</IonLabel>
-                          </IonItem>
-                        ))}
-                      </IonList>
-                    )}
-              </IonCardContent>
-            </IonCard>
           </div>
-          <div className='right-home-container'>
-            <IonCard>
+          <div className='bottom-home-container'>
+            <div className='left-home-container'>
+              <IonCard className='stretch-card'>
+                <IonCardHeader>
+                  <IonCardTitle>
+                    <div className='playlist-card-header'>
+                      Your Friends
+                    </div>
+                  </IonCardTitle>
+                </IonCardHeader>
+                <IonCardContent>
+                  {isLoadingPlaylists && <p className='home-message'>Loading your playlists...</p>}
+                  {!isLoadingPlaylists && !!playlistsError && (
+                    <IonText color="danger">
+                      <p className='home-message'>{playlistsError}</p>
+                    </IonText>
+                  )}
+                  {!isLoadingPlaylists && !playlistsError && myPlaylists.length === 0 && (
+                    <p className='home-message'>No playlists yet, create one with the + button.</p>
+                  )}
+                  {!isLoadingPlaylists && !playlistsError && myPlaylists.length > 0 && (
+                    <IonList>
+                      {myPlaylists.map((playlist) => (
+                        <IonItem key={playlist.id} button={true} onClick={() => goToPlaylist(playlist.id)}>
+                          <IonLabel>{playlist.name}</IonLabel>
+                        </IonItem>
+                      ))}
+                    </IonList>
+                  )}
+                </IonCardContent>
+              </IonCard>
+
+              <IonCard className='stretch-card'>
+                <IonCardHeader>
+                  <IonCardTitle>
+                    <div className='playlist-card-header'>
+                      Your collaborative Playlists
+                      <IonButton color='dark' onClick={() => { setCreatePlaylistError(''); setIsCreatePlaylistModalOpen(true); }}>
+                        <IonIcon icon={addOutline} />
+                      </IonButton>
+                    </div>
+                  </IonCardTitle>
+                </IonCardHeader>
+                <IonCardContent>
+                  {isLoadingPlaylists && <p className='home-message'>Loading your playlists...</p>}
+                  {!isLoadingPlaylists && !!playlistsError && (
+                    <IonText color="danger">
+                      <p className='home-message'>{playlistsError}</p>
+                    </IonText>
+                  )}
+                  {!isLoadingPlaylists && !playlistsError && myPlaylists.length === 0 && (
+                    <p className='home-message'>No playlists yet, create one with the + button.</p>
+                  )}
+                  {!isLoadingPlaylists && !playlistsError && myPlaylists.length > 0 && (
+                    <IonList>
+                      {myPlaylists.map((playlist) => (
+                        <IonItem key={playlist.id} button={true} onClick={() => goToPlaylist(playlist.id)}>
+                          <IonLabel>{playlist.name}</IonLabel>
+                        </IonItem>
+                      ))}
+                    </IonList>
+                  )}
+                </IonCardContent>
+              </IonCard>
+            </div>
+            <div className='right-home-container'>
+              <IonCard className='stretch-card'>
                 <IonCardHeader>
                   <IonCardTitle>Search</IonCardTitle>
                   <IonCardSubtitle>Search for public rooms and collaborative playlists</IonCardSubtitle>
@@ -416,7 +502,7 @@ const Home: React.FC = () => {
                 <IonSegment
                   value={activeSearchSegment}
                   onIonChange={(event) =>
-                    setActiveSearchSegment((event.detail.value as 'first' | 'second') ?? 'first')
+                    setActiveSearchSegment((event.detail.value as 'first' | 'second' | 'third') ?? 'first')
                   }
                 >
                   <IonSegmentButton value="first" contentId="first">
@@ -424,6 +510,9 @@ const Home: React.FC = () => {
                   </IonSegmentButton>
                   <IonSegmentButton value="second" contentId="second">
                     <IonLabel>Playlists</IonLabel>
+                  </IonSegmentButton>
+                  <IonSegmentButton value="third" contentId="third">
+                    <IonLabel>Users</IonLabel>
                   </IonSegmentButton>
                 </IonSegment>
                 <IonSegmentView>
@@ -497,8 +586,40 @@ const Home: React.FC = () => {
                       </IonList>
                     )}
                   </IonSegmentContent>
+                  <IonSegmentContent id="third">
+                    <IonSearchbar
+                      value={userSearchTerm}
+                      onIonInput={(event) => setUserSearchTerm(event.detail.value ?? '')}
+                    ></IonSearchbar>
+                    {isLoadingUsers && <p className='home-message'>Loading users...</p>}
+                    {!isLoadingUsers && !!usersError && (
+                      <IonText color="danger">
+                        <p className='home-message'>{usersError}</p>
+                      </IonText>
+                    )}
+                    {!isLoadingUsers && !usersError && filteredUsers.length === 0 && (
+                      <p className='home-message'>
+                        {otherUsers.length === 0
+                          ? 'There are no other users yet.'
+                          : 'No users match your search.'}
+                      </p>
+                    )}
+                    {!isLoadingUsers && !usersError && filteredUsers.length > 0 && (
+                      <IonList>
+                        {filteredUsers.map((otherUser) => (
+                          <IonItem key={otherUser.id}>
+                            <IonLabel>
+                              <h2>{otherUser.name ?? otherUser.email}</h2>
+                              {otherUser.name && <p>{otherUser.email}</p>}
+                            </IonLabel>
+                          </IonItem>
+                        ))}
+                      </IonList>
+                    )}
+                  </IonSegmentContent>
                 </IonSegmentView>
-            </IonCard>
+              </IonCard>
+            </div>
           </div>
         </div>
 
@@ -506,16 +627,16 @@ const Home: React.FC = () => {
         <IonModal
           isOpen={isCreateModalOpen}
           onDidDismiss={() => setIsCreateModalOpen(false)}
-          initialBreakpoint={0.5} 
+          initialBreakpoint={0.5}
           breakpoints={[0.5, 0.75, 1]}
         >
           <IonHeader>
-              <IonToolbar>
-                <IonTitle>Create Room</IonTitle>
-                <IonButtons slot="end">
-                    <IonButton onClick={() => setIsCreateModalOpen(false)}>Close</IonButton>
-                </IonButtons>
-              </IonToolbar>
+            <IonToolbar>
+              <IonTitle>Create Room</IonTitle>
+              <IonButtons slot="end">
+                <IonButton onClick={() => setIsCreateModalOpen(false)}>Close</IonButton>
+              </IonButtons>
+            </IonToolbar>
           </IonHeader>
           <IonContent className='ion-padding'>
             <IonCard className='ion-margin'>
@@ -549,7 +670,7 @@ const Home: React.FC = () => {
             </IonCard>
           </IonContent>
         </IonModal>
-        
+
         <IonModal
           isOpen={isCreatePlaylistModalOpen}
           onDidDismiss={() => setIsCreatePlaylistModalOpen(false)}
@@ -557,12 +678,12 @@ const Home: React.FC = () => {
           breakpoints={[0.5, 0.75, 1]}
         >
           <IonHeader>
-              <IonToolbar>
-                <IonTitle>Create Playlist</IonTitle>
-                <IonButtons slot="end">
-                    <IonButton onClick={() => setIsCreatePlaylistModalOpen(false)}>Close</IonButton>
-                </IonButtons>
-              </IonToolbar>
+            <IonToolbar>
+              <IonTitle>Create Playlist</IonTitle>
+              <IonButtons slot="end">
+                <IonButton onClick={() => setIsCreatePlaylistModalOpen(false)}>Close</IonButton>
+              </IonButtons>
+            </IonToolbar>
           </IonHeader>
           <IonContent className='ion-padding'>
             <IonCard className='ion-margin'>
