@@ -1,18 +1,21 @@
 import {
   IonBackButton,
+  IonBadge,
   IonButton,
   IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonItem,
+  IonLabel,
   IonList,
+  IonModal,
   IonPopover,
   IonTitle,
   IonToolbar
 } from '@ionic/react';
-import { personCircleOutline } from 'ionicons/icons';
-import { useEffect, useState } from 'react';
+import { checkmarkCircleOutline, closeCircleOutline, peopleCircleOutline, personCircleOutline } from 'ionicons/icons';
+import { useCallback, useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 
@@ -22,6 +25,7 @@ import { useAuth } from '@context/AuthContext';
 import SettingsModal from '../setting-modal/SettingsModal';
 import { useSpotifySession } from '@/context/SpotifySessionContext';
 import { disconnectSpotifyAccount } from '@services/Oauth.service';
+import { listFriendships, openFriendshipStream, respondFriendRequest, type Friendship } from '@services/Friendship.service';
 
 const USER_SETTINGS_MODAL = 'user-settings';
 
@@ -68,7 +72,10 @@ const Header: React.FC<HeaderProps> = ({
   const [isUserSettingsModalOpen, setIsUserSettingsModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [userMenuEvent, setUserMenuEvent] = useState<Event | undefined>(undefined);
+  const [receivedFriendRequests, setReceivedFriendRequests] = useState<Friendship[]>([]);
+  const [isFriendRequestsModalOpen, setIsFriendRequestsModalOpen] = useState(false);
   const { user } = useAuth();
+  const userId = user?.id;
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -171,6 +178,57 @@ const Header: React.FC<HeaderProps> = ({
     await logout();
   };
 
+  const fetchReceivedFriendRequests = useCallback(async () => {
+    if (!userId) {
+      setReceivedFriendRequests([]);
+      return;
+    }
+
+    try {
+      const { friendships } = await listFriendships();
+      setReceivedFriendRequests(
+        friendships.filter((friendship) => friendship.addresseeId === userId && friendship.status === 'PENDING')
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void fetchReceivedFriendRequests();
+  }, [fetchReceivedFriendRequests]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const closeStream = openFriendshipStream((event) => {
+      if (event.type === 'request' && event.friendship.addresseeId === userId) {
+        setReceivedFriendRequests((current) =>
+          current.some((request) => request.id === event.friendship.id)
+            ? current
+            : [event.friendship, ...current]
+        );
+      }
+
+      if (event.type === 'response') {
+        setReceivedFriendRequests((current) => current.filter((request) => request.id !== event.friendship.id));
+      }
+    });
+
+    return closeStream;
+  }, [userId]);
+
+  const handleRespondFriendRequest = async (friendshipId: number, accept: boolean) => {
+    setReceivedFriendRequests((current) => current.filter((request) => request.id !== friendshipId));
+
+    try {
+      await respondFriendRequest(friendshipId, accept);
+    } catch (error) {
+      console.error(error);
+      void fetchReceivedFriendRequests();
+    }
+  };
+
   return (
     <>
       <IonHeader>
@@ -186,6 +244,14 @@ const Header: React.FC<HeaderProps> = ({
             <IonButton onClick={openUserMenu}>
               <IonIcon size='large' icon={personCircleOutline} />
             </IonButton>
+            {receivedFriendRequests.length > 0 && (
+              <IonButton className="notification-button" onClick={() => setIsFriendRequestsModalOpen(true)}>
+                <IonIcon size='large' icon={peopleCircleOutline} />
+                <IonBadge color="danger" className="notification-badge">
+                  {receivedFriendRequests.length}
+                </IonBadge>
+              </IonButton>
+            )}
             <IonPopover
               event={userMenuEvent}
               isOpen={isUserMenuOpen}
@@ -212,6 +278,54 @@ const Header: React.FC<HeaderProps> = ({
         spotifyAuthError={authError}
         handleDisconnectSpotify={handleDisconnectSpotify}
         spotifySession={spotifySession} />
+      <IonModal
+        isOpen={isFriendRequestsModalOpen}
+        onDidDismiss={() => setIsFriendRequestsModalOpen(false)}
+        initialBreakpoint={0.5}
+        breakpoints={[0.5, 0.75, 1]}
+      >
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>Friend requests</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={() => setIsFriendRequestsModalOpen(false)}>Close</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className='ion-padding'>
+          {receivedFriendRequests.length === 0 && <p>No friend requests.</p>}
+          {receivedFriendRequests.length > 0 && (
+            <IonList>
+              {receivedFriendRequests.map((request) => (
+                <IonItem key={request.id}>
+                  <IonLabel>
+                    <h2>{request.requester.name ?? request.requester.email}</h2>
+                    {request.requester.name && <p>{request.requester.email}</p>}
+                  </IonLabel>
+                  <IonButton
+                    shape="round"
+                    color="success"
+                    fill="clear"
+                    title="Accept"
+                    onClick={() => void handleRespondFriendRequest(request.id, true)}
+                  >
+                    <IonIcon size='large' icon={checkmarkCircleOutline} slot="icon-only"></IonIcon>
+                  </IonButton>
+                  <IonButton
+                    shape="round"
+                    color="danger"
+                    fill="clear"
+                    title="Decline"
+                    onClick={() => void handleRespondFriendRequest(request.id, false)}
+                  >
+                    <IonIcon size='large' icon={closeCircleOutline} slot="icon-only"></IonIcon>
+                  </IonButton>
+                </IonItem>
+              ))}
+            </IonList>
+          )}
+        </IonContent>
+      </IonModal>
     </>
   );
 };

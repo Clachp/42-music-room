@@ -4,6 +4,7 @@ import { IonReactRouter } from "@ionic/react-router";
 import Home from "@pages/home/Home";
 import Room from "@pages/room/Room";
 import Playlist from "@pages/playlist/Playlist";
+import Profile from "@pages/profile/Profile";
 import Login from "@pages/login/Login";
 import ResetPassword from "@pages/ResetPassword";
 import DelegationList from "@pages/delegation/DelegationList";
@@ -89,6 +90,9 @@ function AppRoutes() {
       </PrivateRoute>
       <PrivateRoute exact path="/playlist/:id">
         <Playlist />
+      </PrivateRoute>
+      <PrivateRoute exact path="/profile/:userId">
+        <Profile />
       </PrivateRoute>
       <PrivateRoute exact path="/delegation/new">
         <DelegationInvite />

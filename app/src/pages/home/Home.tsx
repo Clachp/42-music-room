@@ -26,11 +26,11 @@ import {
   IonToolbar,
   useIonToast,
   useIonRouter,
-  useIonViewWillEnter
+  useIonViewWillEnter,
 } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
-import { addOutline } from 'ionicons/icons';
+import { addCircleOutline, addOutline, checkmarkCircleOutline, personCircleOutline, timeOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
 import { useAuth } from '@context/AuthContext';
@@ -39,6 +39,7 @@ import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom, getRooms } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
 import { getUsers, type UserSummary } from '@services/User.service';
+import { listFriendships, openFriendshipStream, sendFriendRequest, type Friendship, type FriendshipStatus } from '@services/Friendship.service';
 import { getErrorMessage } from '@services/apiFetch';
 
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
@@ -72,6 +73,10 @@ const Home: React.FC = () => {
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [usersError, setUsersError] = useState('');
   const [userSearchTerm, setUserSearchTerm] = useState('');
+  const [friendships, setFriendships] = useState<Friendship[]>([]);
+  const [isLoadingFriendships, setIsLoadingFriendships] = useState(true);
+  const [friendshipsError, setFriendshipsError] = useState('');
+  const [pendingFriendRequestUserIds, setPendingFriendRequestUserIds] = useState<Set<string>>(new Set());
   const [activeSearchSegment, setActiveSearchSegment] = useState<'first' | 'second' | 'third'>('first');
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
@@ -137,6 +142,25 @@ const Home: React.FC = () => {
       otherUser.email.toLowerCase().includes(normalizedSearch)
     );
   }, [otherUsers, userSearchTerm]);
+
+  const friendStatusByUserId = useMemo(() => {
+    const statusByUserId = new Map<string, FriendshipStatus>();
+
+    for (const friendship of friendships) {
+      const otherUserId = friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId;
+      statusByUserId.set(otherUserId, friendship.status);
+    }
+
+    return statusByUserId;
+  }, [friendships, userId]);
+
+  const acceptedFriends = useMemo(
+    () =>
+      friendships
+        .filter((friendship) => friendship.status === 'ACCEPTED')
+        .map((friendship) => (friendship.requesterId === userId ? friendship.addressee : friendship.requester)),
+    [friendships, userId]
+  );
 
   const goToRoom = (roomId: number) => {
     router.push(`/room/${roomId}`, 'forward');
@@ -288,6 +312,90 @@ const Home: React.FC = () => {
     void fetchUsers();
   });
 
+  const fetchFriendships = useCallback(async () => {
+    if (!userId) {
+      setFriendships([]);
+      setIsLoadingFriendships(false);
+      return;
+    }
+
+    setIsLoadingFriendships(true);
+    setFriendshipsError('');
+
+    try {
+      const { friendships: fetchedFriendships } = await listFriendships();
+      setFriendships(fetchedFriendships);
+    } catch (error) {
+      console.error(error);
+      setFriendships([]);
+      setFriendshipsError('Unable to load friends right now.');
+    } finally {
+      setIsLoadingFriendships(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void fetchFriendships();
+  }, [fetchFriendships]);
+
+  useIonViewWillEnter(() => {
+    void fetchFriendships();
+  });
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+
+    const closeStream = openFriendshipStream((event) => {
+      setFriendships((current) => {
+        const index = current.findIndex((friendship) => friendship.id === event.friendship.id);
+
+        if (index === -1) {
+          return [event.friendship, ...current];
+        }
+
+        const next = [...current];
+        next[index] = event.friendship;
+        return next;
+      });
+    });
+
+    return closeStream;
+  }, [userId]);
+
+  const handleSendFriendRequest = async (otherUser: UserSummary) => {
+    setPendingFriendRequestUserIds((current) => new Set(current).add(otherUser.id));
+
+    try {
+      const friendship = await sendFriendRequest(otherUser.id);
+      setFriendships((current) => [friendship, ...current]);
+      presentToast({
+        message: `Friend request sent to ${otherUser.name ?? otherUser.email}.`,
+        duration: 2400,
+        color: 'success',
+        position: 'bottom'
+      });
+    } catch (error) {
+      presentToast({
+        message: getErrorMessage(error, `Unable to send a friend request to ${otherUser.name ?? otherUser.email}.`),
+        duration: 2400,
+        color: 'danger',
+        position: 'bottom'
+      });
+    } finally {
+      setPendingFriendRequestUserIds((current) => {
+        const next = new Set(current);
+        next.delete(otherUser.id);
+        return next;
+      });
+    }
+  };
+
+  const goToProfile = (profileUserId: string) => {
+    router.push(`/profile/${profileUserId}`, 'forward');
+  };
+
   const handleCreatePlaylist = async () => {
     const trimmedName = newPlaylistName.trim();
 
@@ -438,20 +546,32 @@ const Home: React.FC = () => {
                   </IonCardTitle>
                 </IonCardHeader>
                 <IonCardContent>
-                  {isLoadingPlaylists && <p className='home-message'>Loading your playlists...</p>}
-                  {!isLoadingPlaylists && !!playlistsError && (
+                  {isLoadingFriendships && <p className='home-message'>Loading your friends...</p>}
+                  {!isLoadingFriendships && !!friendshipsError && (
                     <IonText color="danger">
-                      <p className='home-message'>{playlistsError}</p>
+                      <p className='home-message'>{friendshipsError}</p>
                     </IonText>
                   )}
-                  {!isLoadingPlaylists && !playlistsError && myPlaylists.length === 0 && (
-                    <p className='home-message'>No playlists yet, create one with the + button.</p>
+                  {!isLoadingFriendships && !friendshipsError && acceptedFriends.length === 0 && (
+                    <p className='home-message'>No friends yet, add some from the Users tab.</p>
                   )}
-                  {!isLoadingPlaylists && !playlistsError && myPlaylists.length > 0 && (
+                  {!isLoadingFriendships && !friendshipsError && acceptedFriends.length > 0 && (
                     <IonList>
-                      {myPlaylists.map((playlist) => (
-                        <IonItem key={playlist.id} button={true} onClick={() => goToPlaylist(playlist.id)}>
-                          <IonLabel>{playlist.name}</IonLabel>
+                      {acceptedFriends.map((friend) => (
+                        <IonItem key={friend.id}>
+                          <IonLabel>
+                            <h2>{friend.name ?? friend.email}</h2>
+                            {friend.name && <p>{friend.email}</p>}
+                          </IonLabel>
+                          <IonButton
+                            shape="round"
+                            color="primary"
+                            fill="clear"
+                            title="View Profile"
+                            onClick={() => goToProfile(friend.id)}
+                          >
+                            <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
+                          </IonButton>
                         </IonItem>
                       ))}
                     </IonList>
@@ -606,14 +726,54 @@ const Home: React.FC = () => {
                     )}
                     {!isLoadingUsers && !usersError && filteredUsers.length > 0 && (
                       <IonList>
-                        {filteredUsers.map((otherUser) => (
-                          <IonItem key={otherUser.id}>
-                            <IonLabel>
-                              <h2>{otherUser.name ?? otherUser.email}</h2>
-                              {otherUser.name && <p>{otherUser.email}</p>}
-                            </IonLabel>
-                          </IonItem>
-                        ))}
+                        {filteredUsers.map((otherUser) => {
+                          const friendStatus = friendStatusByUserId.get(otherUser.id);
+                          const isSendingFriendRequest = pendingFriendRequestUserIds.has(otherUser.id);
+
+                          return (
+                            <IonItem key={otherUser.id}>
+                              <IonLabel>
+                                <h2>{otherUser.name ?? otherUser.email}</h2>
+                                {otherUser.name && <p>{otherUser.email}</p>}
+                              </IonLabel>
+                              <IonButton
+                                shape="round"
+                                color="primary"
+                                fill="clear"
+                                title="View Profile"
+                                onClick={() => goToProfile(otherUser.id)}
+                              >
+                                <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
+                              </IonButton>
+                              {friendStatus === 'ACCEPTED' && (
+                                <span title="You are friends">
+                                  <IonButton shape="round" color="success" fill="clear" disabled>
+                                    <IonIcon size='large' icon={checkmarkCircleOutline} slot="icon-only"></IonIcon>
+                                  </IonButton>
+                                </span>
+                              )}
+                              {friendStatus === 'PENDING' && (
+                                <span title="Friend request pending">
+                                  <IonButton shape="round" color="medium" fill="clear" disabled>
+                                    <IonIcon size='large' icon={timeOutline} slot="icon-only"></IonIcon>
+                                  </IonButton>
+                                </span>
+                              )}
+                              {!friendStatus && (
+                                <IonButton
+                                  shape="round"
+                                  color="primary"
+                                  fill="clear"
+                                  disabled={isSendingFriendRequest}
+                                  title="Send Friend request"
+                                  onClick={() => void handleSendFriendRequest(otherUser)}
+                                >
+                                  <IonIcon size='large' icon={addCircleOutline} slot="icon-only"></IonIcon>
+                                </IonButton>
+                              )}
+                            </IonItem>
+                          );
+                        })}
                       </IonList>
                     )}
                   </IonSegmentContent>

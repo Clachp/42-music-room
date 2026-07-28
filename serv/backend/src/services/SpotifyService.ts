@@ -195,6 +195,12 @@ export class SpotifyService {
     await readSpotifyResponse(response);
   }
 
+  static async getAvailableGenreSeeds(userId: string): Promise<string[]> {
+    const response = await this.fetchUserSpotify(userId, "/recommendations/available-genre-seeds");
+    const data = await readSpotifyResponse<{ genres: string[] }>(response);
+    return data.genres;
+  }
+
   private static async fetchRoomSpotify(
     { roomId, userId }: RoomSpotifyContext,
     path: string,
