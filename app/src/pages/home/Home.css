@@ -12,10 +12,9 @@
 
     .bottom-home-container {
         display: flex;
-        flex-direction: row;
+        flex-direction: column;
         gap: 16px;
         flex: 2;
-        flex-wrap: wrap;
 
         .left-home-container {
             display: flex;
@@ -34,12 +33,18 @@
             flex-direction: column;
             flex: 2;
             max-width: 100%;
-
-
         }
 
     }
 
+}
+
+/* Matches DESKTOP_MEDIA_QUERY in src/shared/breakpoints.ts, which gates when
+   the search panel renders inline here vs. as its own page (see Home.tsx). */
+@media (min-width: 768px) {
+    .home-container .bottom-home-container {
+        flex-direction: row;
+    }
 }
 
 
@@ -48,12 +53,6 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-}
-
-.separator {
-    width: 100%;
-    border-top: solid white 1px;
-    padding-bottom: 4px;
 }
 
 .home-message {
@@ -67,7 +66,7 @@
     gap: 16px;
     width: 100%;
     /* min-height: 168px; */
-    padding: 24px;
+    padding: 0 24px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 18px;
     background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
@@ -102,11 +101,8 @@
 }
 
 .room-card-action-cta {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+  align-self: flex-start;
+  padding-top: 5px;
 }
 
 .room-status-inline {
