@@ -25,6 +25,14 @@ type SpotifyPlayerPlayInput = RoomSpotifyContext & {
 
 const SPOTIFY_API_BASE_URL = "https://api.spotify.com/v1";
 
+type SpotifyTopArtist = {
+  name: string;
+};
+
+type SpotifyTopArtistsResponse = {
+  items: SpotifyTopArtist[];
+};
+
 type SpotifyDeviceSummary = {
   id?: string | null;
   is_active?: boolean;
@@ -193,6 +201,13 @@ export class SpotifyService {
     );
 
     await readSpotifyResponse(response);
+  }
+
+  static async getTopArtists(userId: string): Promise<string[]> {
+    const response = await this.fetchUserSpotify(userId, "/me/top/artists?limit=10");
+    const data = await readSpotifyResponse<SpotifyTopArtistsResponse>(response);
+
+    return data.items.map((artist) => artist.name);
   }
 
   private static async fetchRoomSpotify(

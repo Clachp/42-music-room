@@ -3,7 +3,10 @@ import '@routes/AuthRouter'; // enregistre les routes sur le router (side-effect
 import '@routes/RoomRouter';
 import '@routes/OauthRouter';
 import '@routes/DelegationRouter';
+import '@routes/FriendshipRouter';
+import '@routes/ProfileRouter';
 import '@routes/PlaylistRouter';
+import '@routes/GeoRouter';
 import '@routes/DocsRouter';
 import { middlewareChain } from '@middlewares/middleware.chain';
 import { router } from '@routes/router';
