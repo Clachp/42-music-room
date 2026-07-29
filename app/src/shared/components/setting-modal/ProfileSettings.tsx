@@ -2,12 +2,15 @@ import { useAuth } from "@/context/AuthContext";
 import { useSpotifySession } from "@/context/SpotifySessionContext";
 import { getErrorMessage } from "@/services/apiFetch";
 import { getTopArtists, getProfile, updateProfile, type Profile as ProfileData } from "@/services/Profile.service";
+import { reverseGeocode } from "@/services/Geo.service";
+import { getCurrentCoordinates } from "@/services/geolocation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IonButton, IonChip, IonIcon, IonInput, IonItem, IonLabel, IonNote, IonText, IonToggle, useIonToast } from "@ionic/react";
 import profileSchemas, { UpdateProfileInput } from "@shared/validations/profile.schema";
 import { closeCircleOutline } from "ionicons/icons";
 import { useEffect, useState, type DragEvent } from "react";
 import { Controller, Resolver, useForm } from "react-hook-form";
+import "@pages/profile/Profile.css";
 
 type GenreChipPickerProps = {
     availableGenres: string[];
@@ -84,6 +87,8 @@ const ProfileSettings: React.FC = () => {
     const [availableGenres, setAvailableGenres] = useState<string[]>([]);
     const [isLoadingGenres, setIsLoadingGenres] = useState(false);
     const [genresError, setGenresError] = useState('');
+    const [isLocating, setIsLocating] = useState(false);
+    const [locationError, setLocationError] = useState('');
     const [presentToast] = useIonToast();
 
     const {
@@ -146,6 +151,21 @@ const ProfileSettings: React.FC = () => {
         };
       }, [spotifySession]);
 
+    const handleUseMyLocation = async (onChange: (value: string) => void) => {
+        setIsLocating(true);
+        setLocationError('');
+
+        try {
+            const { latitude, longitude } = await getCurrentCoordinates();
+            const { location } = await reverseGeocode(latitude, longitude);
+            onChange(location);
+        } catch (err) {
+            setLocationError(getErrorMessage(err, 'Unable to get your location.'));
+        } finally {
+            setIsLocating(false);
+        }
+    };
+
     const onSubmit = async (data: UpdateProfileInput) => {
         setFormError(null);
 
@@ -188,12 +208,47 @@ const ProfileSettings: React.FC = () => {
                 name="locationVisibility"
                 render={({ field }) => (
                     <IonItem>
-                        <IonLabel>Location</IonLabel>
-                        <div className="profile-toggle-row">
-                            <IonToggle labelPlacement="start"
-                                checked={field.value === 'PUBLIC'}
-                                onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
-                            >public</IonToggle>
+                        <div className="profile-genre-section">
+                            <div className="profile-genre-header">
+                                <IonLabel>Location</IonLabel>
+                                <div className="profile-toggle-row">
+                                    <IonToggle labelPlacement="start"
+                                        checked={field.value === 'PUBLIC'}
+                                        onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                                    >public</IonToggle>
+                                </div>
+                            </div>
+
+                            <Controller
+                                control={control}
+                                name="location"
+                                render={({ field: locationField, fieldState }) => (
+                                    <>
+                                        <IonInput
+                                            fill="outline"
+                                            class="custom"
+                                            className={fieldState.error ? 'ion-invalid ion-touched' : 'ion-valid'}
+                                            value={locationField.value}
+                                            errorText={fieldState.error?.message}
+                                            onIonInput={(event) => locationField.onChange(event.detail.value ?? '')}
+                                            onIonBlur={locationField.onBlur}
+                                        />
+                                        <IonButton
+                                            fill="outline"
+                                            size="small"
+                                            disabled={isLocating}
+                                            onClick={() => handleUseMyLocation(locationField.onChange)}
+                                        >
+                                            {isLocating ? 'Locating...' : 'Use my location'}
+                                        </IonButton>
+                                        {!!locationError && (
+                                            <IonText color="danger">
+                                                <p className="profile-inline-message">{locationError}</p>
+                                            </IonText>
+                                        )}
+                                    </>
+                                )}
+                            />
                         </div>
                     </IonItem>
                 )}
@@ -204,51 +259,55 @@ const ProfileSettings: React.FC = () => {
                 name="musicPreferencesVisibility"
                 render={({ field }) => (
                     <IonItem>
-                        <IonLabel>Music preferences</IonLabel>
-                        <div className="profile-toggle-row">
-                            <IonToggle labelPlacement="start"
-                                checked={field.value === 'PUBLIC'}
-                                onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
-                            >public</IonToggle>
+                        <div className="profile-genre-section">
+                            <div className="profile-genre-header">
+                                <IonLabel>Music preferences</IonLabel>
+                                <div className="profile-toggle-row">
+                                    <IonToggle labelPlacement="start"
+                                        checked={field.value === 'PUBLIC'}
+                                        onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                                    >public</IonToggle>
+                                </div>
+                            </div>
+
+                            {!spotifySession && (
+                                <IonNote className="profile-genre-placeholder">
+                                    Connect your Spotify account in User Settings to set your music preferences.
+                                </IonNote>
+                            )}
+
+                            {!!spotifySession && isLoadingGenres && <p className="profile-inline-message">Loading genres...</p>}
+
+                            {!!spotifySession && !isLoadingGenres && !!genresError && (
+                                <IonText color="danger">
+                                    <p className="profile-inline-message">{genresError}</p>
+                                </IonText>
+                            )}
+
+                            {!!spotifySession && !isLoadingGenres && !genresError && (
+                                <Controller
+                                    control={control}
+                                    name="musicPreferences"
+                                    render={({ field: musicPreferencesField, fieldState }) => (
+                                        <>
+                                            <GenreChipPicker
+                                                availableGenres={availableGenres}
+                                                selected={musicPreferencesField.value}
+                                                onChange={musicPreferencesField.onChange}
+                                            />
+                                            {!!fieldState.error && (
+                                                <IonText color="danger">
+                                                    <p className="profile-inline-message">{fieldState.error.message}</p>
+                                                </IonText>
+                                            )}
+                                        </>
+                                    )}
+                                />
+                            )}
                         </div>
                     </IonItem>
                 )}
             />
-
-            {!spotifySession && (
-                <IonNote className="profile-genre-placeholder">
-                    Connect your Spotify account in User Settings to set your music preferences.
-                </IonNote>
-            )}
-
-            {!!spotifySession && isLoadingGenres && <p className="profile-inline-message">Loading genres...</p>}
-
-            {!!spotifySession && !isLoadingGenres && !!genresError && (
-                <IonText color="danger">
-                    <p className="profile-inline-message">{genresError}</p>
-                </IonText>
-            )}
-
-            {!!spotifySession && !isLoadingGenres && !genresError && (
-                <Controller
-                    control={control}
-                    name="musicPreferences"
-                    render={({ field, fieldState }) => (
-                        <>
-                            <GenreChipPicker
-                                availableGenres={availableGenres}
-                                selected={field.value}
-                                onChange={field.onChange}
-                            />
-                            {!!fieldState.error && (
-                                <IonText color="danger">
-                                    <p className="profile-inline-message">{fieldState.error.message}</p>
-                                </IonText>
-                            )}
-                        </>
-                    )}
-                />
-            )}
 
             <Controller
                 control={control}
