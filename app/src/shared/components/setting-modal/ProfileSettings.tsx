@@ -1,7 +1,7 @@
 import { useAuth } from "@/context/AuthContext";
 import { useSpotifySession } from "@/context/SpotifySessionContext";
 import { getErrorMessage } from "@/services/apiFetch";
-import { getGenreSeeds, getProfile, updateProfile, type Profile as ProfileData } from "@/services/Profile.service";
+import { getTopArtists, getProfile, updateProfile, type Profile as ProfileData } from "@/services/Profile.service";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IonButton, IonChip, IonIcon, IonInput, IonItem, IonLabel, IonNote, IonText, IonToggle, useIonToast } from "@ionic/react";
 import profileSchemas, { UpdateProfileInput } from "@shared/validations/profile.schema";
@@ -130,7 +130,7 @@ const ProfileSettings: React.FC = () => {
         setIsLoadingGenres(true);
         setGenresError('');
     
-        getGenreSeeds()
+        getTopArtists()
           .then(({ genres }) => {
             if (!cancelled) setAvailableGenres(genres);
           })

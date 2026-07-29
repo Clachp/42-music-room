@@ -34,12 +34,12 @@ export class ProfileHandler {
     }
   };
 
-  static getGenreSeeds = async (req: Request): Promise<Response> => {
+  static getTopArtists = async (req: Request): Promise<Response> => {
     try {
       const user = getUser(req);
       if (!user) throw new AuthenticationError();
 
-      const genres = await SpotifyService.getAvailableGenreSeeds(user.id);
+      const genres = await SpotifyService.getTopArtists(user.id);
       return json({ genres });
     } catch (err) {
       return handleError(err);

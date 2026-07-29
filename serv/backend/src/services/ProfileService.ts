@@ -79,11 +79,11 @@ export class ProfileService {
 
   static async updateProfile(userId: string, data: UpdateProfileInput): Promise<ProfileResponse> {
     if (data.musicPreferences.length > 0) {
-      const availableGenres = new Set(await SpotifyService.getAvailableGenreSeeds(userId));
-      const invalidGenres = data.musicPreferences.filter((genre) => !availableGenres.has(genre));
+      const availableArtists = new Set(await SpotifyService.getTopArtists(userId));
+      const invalidPreferences = data.musicPreferences.filter((artist) => !availableArtists.has(artist));
 
-      if (invalidGenres.length > 0) {
-        throw new BadRequestError(`Invalid music genres: ${invalidGenres.join(", ")}`);
+      if (invalidPreferences.length > 0) {
+        throw new BadRequestError(`Invalid music preferences: ${invalidPreferences.join(", ")}`);
       }
     }
 

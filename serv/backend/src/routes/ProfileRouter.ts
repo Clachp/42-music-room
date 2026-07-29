@@ -6,4 +6,4 @@ import profileSchemas from "@shared/validations/profile.schema";
 
 router.get("/api/users/:id/profile", withAuth(ProfileHandler.get));
 router.put("/api/users/:id/profile", withAuth(withBody(profileSchemas.updateProfile, ProfileHandler.update)));
-router.get("/api/spotify/genre-seeds", withAuth(ProfileHandler.getGenreSeeds));
+router.get("/api/spotify/top-artists", withAuth(ProfileHandler.getTopArtists));

@@ -25,7 +25,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocation, useParams } from 'react-router-dom';
 import './Profile.css';
 import {
-  getGenreSeeds,
+  getTopArtists,
   getProfile,
   updateProfile,
   type Profile as ProfileData
@@ -159,12 +159,12 @@ const Profile: React.FC = () => {
     setIsLoadingGenres(true);
     setGenresError('');
 
-    getGenreSeeds()
-      .then(({ genres }) => {
-        if (!cancelled) setAvailableGenres(genres);
+    getTopArtists()
+      .then(({ names }) => {
+        if (!cancelled) setAvailableGenres(names);
       })
       .catch((err) => {
-        if (!cancelled) setGenresError(getErrorMessage(err, 'Unable to load Spotify genres.'));
+        if (!cancelled) setGenresError(getErrorMessage(err, 'Unable to load Spotify artists.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoadingGenres(false);

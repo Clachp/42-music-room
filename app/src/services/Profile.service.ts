@@ -67,6 +67,6 @@ export async function updateProfile(userId: string, data: UpdateProfilePayload):
   });
 }
 
-export async function getGenreSeeds(): Promise<{ genres: string[] }> {
-  return request<{ genres: string[] }>('/api/spotify/genre-seeds');
+export async function getTopArtists(): Promise<{ genres: string[] }> {
+  return request<{ genres: string[] }>('/api/spotify/top-artists');
 }
