@@ -5,6 +5,7 @@ import Home from "@pages/home/Home";
 import Room from "@pages/room/Room";
 import Playlist from "@pages/playlist/Playlist";
 import Profile from "@pages/profile/Profile";
+import SearchPage from "@pages/search/SearchPage";
 import Login from "@pages/login/Login";
 import ResetPassword from "@pages/ResetPassword";
 import DelegationList from "@pages/delegation/DelegationList";
@@ -81,6 +82,9 @@ function AppRoutes() {
       </Route>
       <PrivateRoute exact path="/home">
         <Home />
+      </PrivateRoute>
+      <PrivateRoute exact path="/search">
+        <SearchPage />
       </PrivateRoute>
       <PrivateRoute exact path="/room/:roomId">
         <Room />
