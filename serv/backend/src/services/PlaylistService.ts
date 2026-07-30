@@ -1,5 +1,5 @@
 import { prisma } from "@lib/prisma";
-import { SpotifyService } from "@services/SpotifyService";
+import { SpotifyService, type SpotifySearchType } from "@services/SpotifyService";
 import { BadRequestError, ForbiddenError, NotFoundError } from "@lib/errors";
 
 type PlaylistRole = "VIEWER" | "EDITOR";
@@ -239,9 +239,20 @@ export class PlaylistService {
     return SpotifyService.getPlaylistTracks(playlist.ownerId, playlist.spotifyPlaylistId);
   }
 
-  static async searchTracks(userId: string, playlistId: number, query: string) {
+  static async searchTracks(
+    userId: string,
+    playlistId: number,
+    query: string,
+    types: SpotifySearchType[] = ["track"],
+    limit: number = 10
+  ) {
     const playlist = await this.assertCanEdit(userId, playlistId);
-    return SpotifyService.searchForUser(playlist.ownerId, query, ["track"], 10);
+    return SpotifyService.searchForUser(playlist.ownerId, query, types, limit);
+  }
+
+  static async getAlbumTracks(userId: string, playlistId: number, albumId: string) {
+    const playlist = await this.assertCanEdit(userId, playlistId);
+    return SpotifyService.getAlbumTracksForUser(playlist.ownerId, albumId);
   }
 
   static async addTrack(userId: string, playlistId: number, trackUri: string) {

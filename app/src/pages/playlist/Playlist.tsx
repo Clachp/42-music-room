@@ -31,9 +31,9 @@ import { useHistory, useParams } from 'react-router-dom';
 import { openOutline, trashOutline } from 'ionicons/icons';
 import './Playlist.css';
 import { useAuth } from '@context/AuthContext';
+import SongSearch from '@components/song-search/SongSearch';
 import {
   addPlaylistMember,
-  addTrackToPlaylist,
   deletePlaylist,
   getPlaylist,
   getPlaylistTracks,
@@ -42,13 +42,11 @@ import {
   openPlaylistStream,
   removePlaylistMember,
   removeTrackFromPlaylist,
-  searchPlaylistTracks,
   updatePlaylist,
   updatePlaylistMemberRole,
   type Playlist as PlaylistData,
   type PlaylistRole,
-  type PlaylistTrackItem,
-  type SpotifyTrackResult
+  type PlaylistTrackItem
 } from '@services/Playlist.service';
 import { getUsers, type UserSummary } from '@services/User.service';
 import { getErrorMessage } from '@services/apiFetch';
@@ -83,11 +81,6 @@ const Playlist: React.FC = () => {
   const [removingTrackUri, setRemovingTrackUri] = useState<string | null>(null);
 
   const [isTracksModalOpen, setIsTracksModalOpen] = useState(false);
-  const [trackSearch, setTrackSearch] = useState('');
-  const [trackResults, setTrackResults] = useState<SpotifyTrackResult[]>([]);
-  const [isSearchingTracks, setIsSearchingTracks] = useState(false);
-  const [addingTrackUri, setAddingTrackUri] = useState<string | null>(null);
-  const [tracksError, setTracksError] = useState('');
 
   const [isJoining, setIsJoining] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -97,11 +90,6 @@ const Playlist: React.FC = () => {
   const canEdit = isOwner || myMembership?.role === 'EDITOR';
   const canJoin = !!playlist && playlist.isPublic && !isOwner && !myMembership;
   const canLeave = !!playlist && !isOwner && !!myMembership;
-
-  const addedTrackUris = useMemo(
-    () => new Set(tracks.map((entry) => entry.item?.uri).filter((uri): uri is string => !!uri)),
-    [tracks]
-  );
 
   const invitableUsers = useMemo(() => {
     if (!playlist) return [];
@@ -339,51 +327,7 @@ const Playlist: React.FC = () => {
   };
 
   const openTracksModal = () => {
-    setTracksError('');
-    setTrackSearch('');
-    setTrackResults([]);
     setIsTracksModalOpen(true);
-  };
-
-  useEffect(() => {
-    if (!isTracksModalOpen || !playlist) return;
-
-    const trimmedQuery = trackSearch.trim();
-
-    if (!trimmedQuery) {
-      setTrackResults([]);
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setIsSearchingTracks(true);
-      setTracksError('');
-
-      searchPlaylistTracks(playlist.id, trimmedQuery)
-        .then((response) => setTrackResults(response.tracks?.items ?? []))
-        .catch((err) => {
-          setTracksError(getErrorMessage(err, 'Unable to search tracks.'));
-          setTrackResults([]);
-        })
-        .finally(() => setIsSearchingTracks(false));
-    }, 400);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [trackSearch, isTracksModalOpen, playlist]);
-
-  const handleAddTrack = async (track: SpotifyTrackResult) => {
-    if (!playlist) return;
-    setAddingTrackUri(track.uri);
-    setTracksError('');
-
-    try {
-      await addTrackToPlaylist(playlist.id, track.uri);
-      await loadTracks();
-    } catch (err) {
-      setTracksError(getErrorMessage(err, 'Unable to add this track.'));
-    } finally {
-      setAddingTrackUri(null);
-    }
   };
 
   const handleRemoveTrack = async (trackUri: string) => {
@@ -658,58 +602,11 @@ const Playlist: React.FC = () => {
           </IonContent>
         </IonModal>
 
-        <IonModal isOpen={isTracksModalOpen} onDidDismiss={() => setIsTracksModalOpen(false)}>
-          <IonHeader>
-            <IonToolbar>
-              <IonTitle>Add tracks</IonTitle>
-              <IonButtons slot="end">
-                <IonButton onClick={() => setIsTracksModalOpen(false)}>Close</IonButton>
-              </IonButtons>
-            </IonToolbar>
-          </IonHeader>
-          <IonContent className="ion-padding">
-            <IonSearchbar
-              value={trackSearch}
-              onIonInput={(event) => setTrackSearch(event.detail.value ?? '')}
-              placeholder="Search a track on Spotify"
-            />
-            {isSearchingTracks && <p className="home-message">Searching...</p>}
-            {!!tracksError && (
-              <IonText color="danger">
-                <p>{tracksError}</p>
-              </IonText>
-            )}
-            <IonList>
-              {trackResults.map((track) => {
-                const alreadyAdded = addedTrackUris.has(track.uri);
-
-                return (
-                  <IonItem key={track.id}>
-                    <IonLabel>
-                      <h2>{track.name}</h2>
-                      <p>{track.artists.map((artist) => artist.name).join(', ')} — {track.album.name}</p>
-                    </IonLabel>
-                    <IonButton
-                      size="small"
-                      color={alreadyAdded ? 'medium' : 'primary'}
-                      disabled={alreadyAdded || addingTrackUri === track.uri}
-                      onClick={() => void handleAddTrack(track)}
-                    >
-                      {alreadyAdded ? 'Added' : addingTrackUri === track.uri ? 'Adding...' : 'Add'}
-                    </IonButton>
-                  </IonItem>
-                );
-              })}
-              {!isSearchingTracks && trackSearch.trim() && trackResults.length === 0 && (
-                <IonItem lines="none">
-                  <IonLabel>
-                    <p>No tracks found.</p>
-                  </IonLabel>
-                </IonItem>
-              )}
-            </IonList>
-          </IonContent>
-        </IonModal>
+        <SongSearch
+          isOpen={isTracksModalOpen}
+          onClose={() => setIsTracksModalOpen(false)}
+          playlistId={playlist?.id}
+        />
       </IonContent>
     </IonPage>
   );

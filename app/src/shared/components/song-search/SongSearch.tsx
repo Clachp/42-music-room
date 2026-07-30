@@ -30,17 +30,23 @@ import {
 import './SongSearch.css';
 import { queueTrack as queueTrackInRoom } from '@services/Room.service';
 import { getSpotifyAlbumTracks, searchSpotify } from '@services/Spotify.service';
+import { addTrackToPlaylist, getPlaylistAlbumTracks, getPlaylistTracks, searchPlaylistTracks } from '@services/Playlist.service';
 const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_RESULT_LIMIT = 10;
 
 type SongSearchProps = {
-  canControlPlayer: boolean;
-  hasCurrentTrack: boolean;
   isOpen: boolean;
-  roomId: number;
   onClose: () => void;
-  onPlayTrack: (track: SpotifyTrackSummary) => Promise<void>;
-  onPlayerPermissionDenied: () => void;
+
+  // Room mode
+  roomId?: number;
+  canControlPlayer?: boolean;
+  hasCurrentTrack?: boolean;
+  onPlayTrack?: (track: SpotifyTrackSummary) => Promise<void>;
+  onPlayerPermissionDenied?: () => void;
+
+  // Playlist mode
+  playlistId?: number;
 };
 
 const emptySearchResults: SpotifySearchResults = {
@@ -93,7 +99,8 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
   onClose,
   onPlayTrack,
   onPlayerPermissionDenied,
-  roomId
+  roomId,
+  playlistId
 }) => {
   const [presentToast] = useIonToast();
   const [query, setQuery] = useState('');
@@ -104,6 +111,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [existingTrackUris, setExistingTrackUris] = useState<Set<string>>(new Set());
   const latestSearchRequestId = useRef(0);
 
   useEffect(() => {
@@ -116,17 +124,37 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       setIsLoading(false);
       setIsSubmitting(null);
       setErrorMessage('');
+      setExistingTrackUris(new Set());
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !playlistId) return;
+    let cancelled = false;
+
+    getPlaylistTracks(playlistId)
+      .then((response) => {
+        if (cancelled) return;
+        const uris = response.items
+          .map((entry) => entry.item?.uri)
+          .filter((uri): uri is string => !!uri);
+        setExistingTrackUris(new Set(uris));
+      })
+      .catch((error) => console.error(error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, playlistId]);
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
 
-    if (!roomId) {
+    if (!roomId && !playlistId) {
       setResults(emptySearchResults);
-      setErrorMessage('Join a room to search and propose songs.');
+      setErrorMessage('Nothing to search in.');
       return;
     }
 
@@ -147,6 +175,12 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       });
     };
 
+    const runSearch = (searchQuery: string, types: Array<'artist' | 'album' | 'track'>, limit: number) => {
+      if (roomId) return searchSpotify(roomId, searchQuery, types, limit);
+      if (playlistId) return searchPlaylistTracks(playlistId, searchQuery, types, limit);
+      return Promise.resolve({ albums: { items: [] }, artists: { items: [] }, tracks: { items: [] } });
+    };
+
     const loadResults = async () => {
       setIsLoading(true);
       setErrorMessage('');
@@ -154,8 +188,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       try {
         if (selectedArtist) {
           if (trimmedQuery) {
-            const payload = await searchSpotify(
-              roomId,
+            const payload = await runSearch(
               `track:${trimmedQuery} artist:${selectedArtist.name}`,
               ['track'],
               SEARCH_RESULT_LIMIT
@@ -169,8 +202,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
                 .filter((track) => matchesArtist(track, selectedArtist.id))
             });
           } else {
-            const payload = await searchSpotify(
-              roomId,
+            const payload = await runSearch(
               `artist:${selectedArtist.name}`,
               ['track'],
               SEARCH_RESULT_LIMIT
@@ -193,7 +225,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
           return;
         }
 
-        const payload = await searchSpotify(roomId, trimmedQuery, ['artist', 'album', 'track'], 8);
+        const payload = await runSearch(trimmedQuery, ['artist', 'album', 'track'], 8);
 
         applyIfCurrent({
           albums: (payload.albums?.items ?? []).map(normalizeAlbum),
@@ -223,10 +255,10 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [isOpen, query, roomId, selectedAlbum, selectedArtist]);
+  }, [isOpen, playlistId, query, roomId, selectedAlbum, selectedArtist]);
 
   const loadAlbumTracks = async (album: SpotifyAlbumSummary) => {
-    if (!roomId) {
+    if (!roomId && !playlistId) {
       return;
     }
 
@@ -236,7 +268,9 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
     setErrorMessage('');
 
     try {
-      const payload = await getSpotifyAlbumTracks(roomId, album.id) as {
+      const payload = (roomId
+        ? await getSpotifyAlbumTracks(roomId, album.id)
+        : await getPlaylistAlbumTracks(playlistId!, album.id)) as {
         items: Array<{
           artists: SpotifyArtistSummary[];
           external_urls?: {
@@ -268,7 +302,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
   };
 
   const handleQueueTrack = async (track: SpotifyTrackSummary) => {
-    if (isSubmitting) {
+    if (isSubmitting || !roomId) {
       return;
     }
 
@@ -308,12 +342,12 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
   };
 
   const handlePlayTrack = async (track: SpotifyTrackSummary) => {
-    if (isSubmitting) {
+    if (isSubmitting || !onPlayTrack) {
       return;
     }
 
     if (!canControlPlayer) {
-      onPlayerPermissionDenied();
+      onPlayerPermissionDenied?.();
       return;
     }
 
@@ -334,6 +368,36 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       await presentToast({
         duration: 2200,
         message: 'Unable to play this track',
+        position: 'bottom',
+        color: 'danger'
+      });
+    } finally {
+      setIsSubmitting(null);
+    }
+  };
+
+  const handleAddToPlaylist = async (track: SpotifyTrackSummary) => {
+    if (isSubmitting || !playlistId) {
+      return;
+    }
+
+    setIsSubmitting(`add:${track.id}`);
+
+    try {
+      await addTrackToPlaylist(playlistId, track.uri);
+      setExistingTrackUris((current) => new Set(current).add(track.uri));
+
+      await presentToast({
+        duration: 1800,
+        message: 'Track added to the playlist',
+        position: 'bottom',
+        color: 'success'
+      });
+    } catch (error) {
+      console.error(error);
+      await presentToast({
+        duration: 2200,
+        message: 'Unable to add this track to the playlist',
         position: 'bottom',
         color: 'danger'
       });
@@ -532,19 +596,21 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
                           </div>
                         </IonLabel>
                         <IonButtons slot='end' className='song-search-track-actions'>
-                          <IonButton
-                            fill='clear'
-                            aria-label={`Play ${track.name}`}
-                            disabled={isSubmitting !== null}
-                            onClick={() => void handlePlayTrack(track)}
-                          >
-                            {isSubmitting === `play:${track.id}` ? (
-                              <IonSpinner name='crescent' />
-                            ) : (
-                              <IonIcon icon={playOutline} />
-                            )}
-                          </IonButton>
-                          {hasCurrentTrack && (
+                          {onPlayTrack && (
+                            <IonButton
+                              fill='clear'
+                              aria-label={`Play ${track.name}`}
+                              disabled={isSubmitting !== null}
+                              onClick={() => void handlePlayTrack(track)}
+                            >
+                              {isSubmitting === `play:${track.id}` ? (
+                                <IonSpinner name='crescent' />
+                              ) : (
+                                <IonIcon icon={playOutline} />
+                              )}
+                            </IonButton>
+                          )}
+                          {onPlayTrack && hasCurrentTrack && (
                             <IonButton
                               fill='clear'
                               aria-label={`Add ${track.name} to queue`}
@@ -552,6 +618,24 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
                               onClick={() => void handleQueueTrack(track)}
                             >
                               {isSubmitting === `queue:${track.id}` ? (
+                                <IonSpinner name='crescent' />
+                              ) : (
+                                <IonIcon icon={addOutline} />
+                              )}
+                            </IonButton>
+                          )}
+                          {playlistId && (
+                            <IonButton
+                              fill='clear'
+                              aria-label={
+                                existingTrackUris.has(track.uri)
+                                  ? `${track.name} already added`
+                                  : `Add ${track.name} to playlist`
+                              }
+                              disabled={isSubmitting !== null || existingTrackUris.has(track.uri)}
+                              onClick={() => void handleAddToPlaylist(track)}
+                            >
+                              {isSubmitting === `add:${track.id}` ? (
                                 <IonSpinner name='crescent' />
                               ) : (
                                 <IonIcon icon={addOutline} />
