@@ -5,7 +5,7 @@ import { getTopArtists, getProfile, updateProfile, type Profile as ProfileData }
 import { reverseGeocode } from "@/services/Geo.service";
 import { getCurrentCoordinates } from "@/services/geolocation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { IonButton, IonChip, IonIcon, IonInput, IonItem, IonLabel, IonNote, IonText, IonToggle, useIonToast } from "@ionic/react";
+import { IonButton, IonChip, IonIcon, IonInput, IonItem, IonLabel, IonModal, IonNote, IonText, IonToggle, useIonToast } from "@ionic/react";
 import profileSchemas, { UpdateProfileInput } from "@shared/validations/profile.schema";
 import { closeCircleOutline } from "ionicons/icons";
 import { useEffect, useState, type DragEvent } from "react";
@@ -81,7 +81,7 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
 };
 
 const ProfileSettings: React.FC = () => {
-    const { user, setUser } = useAuth();
+    const { user } = useAuth();
     const [formError, setFormError] = useState<string | null>(null);
     const { spotifySession } = useSpotifySession();
     const [availableGenres, setAvailableGenres] = useState<string[]>([]);
@@ -366,6 +366,10 @@ const ProfileSettings: React.FC = () => {
 
 
             </div>
+
+            <IonModal>
+                
+            </IonModal>
 
         </form>
 

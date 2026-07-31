@@ -1,4 +1,4 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonCard, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonNote, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonCard, IonContent, IonHeader, IonIcon, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonNote, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +10,7 @@ import { updateUser, deleteUser } from "@/services/User.service";
 import { useHistory } from 'react-router-dom';
 import './SettingModal.css';
 import ProfileSettings from "./ProfileSettings";
+import { personCircleOutline } from "ionicons/icons";
 
 type SettingsProps = {
   isModalOpen: boolean;
@@ -122,8 +123,17 @@ const SettingsModal: React.FC<SettingsProps> = ({
               </IonItem>
               <div slot="content">
                 <p><strong>Manage the visibility of your profile informations</strong></p>
+                <IonButton 
+                  shape="round"
+                  color="primary"
+                  fill="clear"
+                  title="View my Profile page"
+                  onClick={() => goToProfilePage(false)}
+                >
+                  <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
+                </IonButton>
+                  <IonNote>View my Profile page</IonNote>
                 <ProfileSettings />
-                <IonButton onClick={() => goToProfilePage(false)}>View my Profile page</IonButton>
               </div>
             </IonAccordion>
             <IonAccordion value="account">

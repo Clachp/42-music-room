@@ -21,10 +21,12 @@ import {
   useIonToast,
   useIonRouter,
   useIonViewWillEnter,
+  IonFabButton,
+  IonFab,
 } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
-import { addOutline, personCircleOutline } from 'ionicons/icons';
+import { addOutline, personCircleOutline, searchCircle, searchCircleOutline, searchOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import SearchPanel from '@components/search-panel/SearchPanel';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
@@ -328,9 +330,18 @@ const Home: React.FC = () => {
 
   return (
     <IonPage>
-      <Header showSearchButton={!isDesktop} onSearchClick={goToSearch} />
+      <Header  headerMessage={user && user.name ? `Hello ${user.name}` : undefined} />
       <IonContent fullscreen className="ion-padding">
+         {!isDesktop && (
+              <IonFab slot="fixed" vertical="top" horizontal="end">
+
+              <IonFabButton  size="small" onClick={goToSearch} title="Search">
+                <IonIcon icon={searchOutline} />
+              </IonFabButton>
+              </IonFab>
+            )}
         <div className='home-container'>
+           
           <div className='top-home-container'>
             <IonCard>
               <IonCardHeader>
