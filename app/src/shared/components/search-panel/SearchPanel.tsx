@@ -312,8 +312,8 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
   return (
     <IonCard className={fillHeight ? 'stretch-card search-panel-card' : 'search-panel-card'}>
       <IonCardHeader>
-        <IonCardTitle>Search</IonCardTitle>
-        <IonCardSubtitle>Search for public rooms and collaborative playlists</IonCardSubtitle>
+        {/* <IonCardTitle>Search</IonCardTitle> */}
+        <IonCardSubtitle>Search for public rooms, collaborative playlists and users</IonCardSubtitle>
       </IonCardHeader>
       <div className='separator'></div>
       <IonSegment

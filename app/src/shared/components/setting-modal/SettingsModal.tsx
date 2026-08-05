@@ -1,4 +1,4 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonCard, IonContent, IonHeader, IonIcon, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonNote, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonNote, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
@@ -7,10 +7,10 @@ import { Controller, Resolver, useForm } from "react-hook-form";
 import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateUser, deleteUser } from "@/services/User.service";
+import { getErrorMessage } from "@/services/apiFetch";
 import { useHistory } from 'react-router-dom';
 import './SettingModal.css';
 import ProfileSettings from "./ProfileSettings";
-import { personCircleOutline } from "ionicons/icons";
 
 type SettingsProps = {
   isModalOpen: boolean;
@@ -50,21 +50,11 @@ const SettingsModal: React.FC<SettingsProps> = ({
 
   const onSubmit = async (data: UpdateBody) => {
     setFormError(null);
+    if (!user) return;
+
     try {
-      const res = user && await updateUser(data as UpdateBody, user.id);
-
-      if (res.error) {
-        setFormError(res.error);
-        presentToast({
-          message: formError || 'update error',
-          duration: 1800,
-          color: 'danger',
-          position: 'bottom',
-        });
-        return;
-      }
-
-      setUser(res);
+      const updated = await updateUser(data, user.id);
+      setUser(updated);
       presentToast({
         message: 'Profile updated successfully',
         duration: 1800,
@@ -72,10 +62,11 @@ const SettingsModal: React.FC<SettingsProps> = ({
         position: 'bottom',
       });
       setIsEdit(false);
-
-    } catch {
+    } catch (err) {
+      const message = getErrorMessage(err, 'update error');
+      setFormError(message);
       presentToast({
-        message: formError || 'update error',
+        message,
         duration: 1800,
         color: 'danger',
         position: 'bottom',
@@ -122,18 +113,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                 <IonLabel>My Profile</IonLabel>
               </IonItem>
               <div slot="content">
-                <p><strong>Manage the visibility of your profile informations</strong></p>
-                <IonButton 
-                  shape="round"
-                  color="primary"
-                  fill="clear"
-                  title="View my Profile page"
-                  onClick={() => goToProfilePage(false)}
-                >
-                  <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
-                </IonButton>
-                  <IonNote>View my Profile page</IonNote>
-                <ProfileSettings />
+                <ProfileSettings goToProfilePage={goToProfilePage} />
               </div>
             </IonAccordion>
             <IonAccordion value="account">

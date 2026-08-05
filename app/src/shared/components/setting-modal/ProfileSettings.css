@@ -84,6 +84,17 @@
     margin-top: 8px;
 }
 
+.profile-genre-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 8px 0;
+
+    .button-width {
+        width: fit-content;
+    }
+}
+
 .profile-genre-chips {
     display: flex;
     flex-wrap: wrap;
