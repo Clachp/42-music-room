@@ -15,6 +15,7 @@ import {
   IonToolbar
 } from '@ionic/react';
 import { checkmarkCircleOutline, closeCircleOutline, peopleCircleOutline, personCircleOutline, searchOutline } from 'ionicons/icons';
+import { Device } from '@capacitor/device';
 import { useCallback, useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import type { MouseEvent as ReactMouseEvent } from 'react';
@@ -199,6 +200,12 @@ const Header: React.FC<HeaderProps> = ({
   useEffect(() => {
     void fetchReceivedFriendRequests();
   }, [fetchReceivedFriendRequests]);
+
+  useEffect(() => {
+    void Device.getInfo().then((info) => {
+      console.log('Device info:', info);
+    });
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
