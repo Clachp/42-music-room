@@ -4,6 +4,8 @@ import { IonReactRouter } from "@ionic/react-router";
 import Home from "@pages/home/Home";
 import Room from "@pages/room/Room";
 import Playlist from "@pages/playlist/Playlist";
+import Profile from "@pages/profile/Profile";
+import SearchPage from "@pages/search/SearchPage";
 import Login from "@pages/login/Login";
 import ResetPassword from "@pages/ResetPassword";
 import DelegationList from "@pages/delegation/DelegationList";
@@ -42,6 +44,7 @@ import "@ionic/react/css/palettes/dark.system.css";
 /* Theme variables */
 import "./theme/variables.css";
 import VerifyEmail from "./pages/VerifyEmail";
+import { SpotifySessionProvider } from "./context/SpotifySessionContext";
 
 setupIonicReact();
 
@@ -80,6 +83,9 @@ function AppRoutes() {
       <PrivateRoute exact path="/home">
         <Home />
       </PrivateRoute>
+      <PrivateRoute exact path="/search">
+        <SearchPage />
+      </PrivateRoute>
       <PrivateRoute exact path="/room/:roomId">
         <Room />
       </PrivateRoute>
@@ -88,6 +94,9 @@ function AppRoutes() {
       </PrivateRoute>
       <PrivateRoute exact path="/playlist/:id">
         <Playlist />
+      </PrivateRoute>
+      <PrivateRoute exact path="/profile/:userId">
+        <Profile />
       </PrivateRoute>
       <PrivateRoute exact path="/delegation/new">
         <DelegationInvite />
@@ -109,7 +118,9 @@ const App: React.FC = () => (
   <IonReactRouter>
     <IonApp>
       <AuthProvider>
-        <AppRoutes />
+        <SpotifySessionProvider>
+          <AppRoutes />
+        </SpotifySessionProvider>
       </AuthProvider>
     </IonApp>
   </IonReactRouter>

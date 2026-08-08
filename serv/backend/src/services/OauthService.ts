@@ -7,9 +7,10 @@ const GOOGLE_PROFILE_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const DEFAULT_SCOPES = [
   "user-read-email",
   "user-read-private",
+  "user-top-read",
   "playlist-read-private",
   "playlist-modify-private",
-  "playlist-modify-public", 
+  "playlist-modify-public",
   "user-read-currently-playing",
   "user-read-playback-state",
   "user-modify-playback-state"

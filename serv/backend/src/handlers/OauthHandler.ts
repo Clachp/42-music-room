@@ -3,6 +3,9 @@ import AuthService from "@services/AuthService";
 import { SpotifyUserTokenService, getUserIdFromRequestCookie } from "@services/SpotifyUserTokenService";
 import { prisma } from "@lib/prisma";
 import authSchema from "@shared/validations/auth.schema";
+import { getUser } from "@middlewares/auth.middleware";
+import { handleError, AuthenticationError } from "@lib/errors";
+import { json } from "@lib/response";
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60;
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
@@ -54,6 +57,19 @@ export class OauthHandler {
     } catch (error) {
       console.error(error);
       return jsonResponse({ error: "Failed to start Spotify OAuth flow" }, { status: 500 });
+    }
+  };
+
+  static disconnectSpotify = async (request: Request, _params: Record<string, string>) => {
+    try {
+      const user = getUser(request);
+      if (!user) throw new AuthenticationError();
+
+      await SpotifyUserTokenService.clearTokens(user.id);
+      return json({ ok: true });
+    } catch (error) {
+      console.error(error);
+      return handleError(error);
     }
   };
 

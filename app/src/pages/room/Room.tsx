@@ -17,7 +17,7 @@ import { arrowDownOutline, arrowUpOutline, addOutline, peopleOutline } from 'ion
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Room.css';
-import Header from '../../shared/components/header/Header';
+import Header from '@components/header/Header';
 import {
   QueueVoteRequest,
   QueueVoteStatus,
@@ -42,6 +42,7 @@ import {
 import { pauseSpotify, playSpotify, setSpotifyVolume } from '@services/Spotify.service';
 import { listDelegations, sendPlayerAction } from '@services/Delegation.service';
 import { API_BASE_URL } from '@services/types';
+import { apiFetch } from '@services/apiFetch';
 
 const getVoteButtonColor = (
   userVote: QueueVoteStatus | null,
@@ -113,7 +114,7 @@ const Room: React.FC = () => {
     setRoomError('');
     hasReceivedLiveState.current = false;
 
-    return subscribeToRoomLiveState(roomId, userId, {
+    return subscribeToRoomLiveState(roomId, {
       onError: () => {
         if (hasReceivedLiveState.current) {
           return;
@@ -196,7 +197,7 @@ const Room: React.FC = () => {
   // Fetch volume once when room loads
   useEffect(() => {
     if (!userId || !roomId) return;
-    fetch(`${API_BASE_URL}/spotify/playback/volume?roomId=${roomId}&userId=${userId}`, { credentials: 'include' })
+    apiFetch(`${API_BASE_URL}/spotify/playback/volume?roomId=${roomId}`)
       .then((r) => r.json())
       .then((data: { volume_percent: number | null }) => {
         if (typeof data.volume_percent === 'number') setVolumePercent(data.volume_percent);
@@ -250,7 +251,6 @@ const Room: React.FC = () => {
       updateQueue(
         await voteOnQueueItemRequest({
           queueItemId,
-          userId,
           voteStatus
         } satisfies QueueVoteRequest)
       );
@@ -277,14 +277,13 @@ const Room: React.FC = () => {
 
     try {
       const playback = await (endpoint === 'next'
-        ? playNextRoomTrack(roomId, userId)
-        : playRoomPlayback(roomId, userId));
+        ? playNextRoomTrack(roomId)
+        : playRoomPlayback(roomId));
       const uris = buildRoomPlaybackUris(playback);
 
       if (uris.length > 0) {
         await playSpotify({
           roomId,
-          userId,
           positionMs: 0,
           uris
         });
@@ -311,7 +310,7 @@ const Room: React.FC = () => {
     setRoomError('');
 
     try {
-      await (endpoint === 'pause' ? pauseSpotify({ roomId, userId }) : playSpotify({ roomId, userId }));
+      await (endpoint === 'pause' ? pauseSpotify({ roomId }) : playSpotify({ roomId }));
     } catch (error) {
       console.error(error);
       setRoomError(error instanceof Error ? error.message : 'Unable to update Spotify playback.');
@@ -373,7 +372,6 @@ const Room: React.FC = () => {
       if (isRoomOwner) {
         await playSpotify({
           roomId,
-          userId,
           positionMs: 0,
           uris
         });
@@ -397,7 +395,7 @@ const Room: React.FC = () => {
     const prev = volumePercent;
     setVolumePercent(vol);
     try {
-      await setSpotifyVolume({ roomId, userId, volumePercent: vol });
+      await setSpotifyVolume({ roomId, volumePercent: vol });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('VOLUME_CONTROL_DISALLOW')) {
@@ -420,6 +418,9 @@ const Room: React.FC = () => {
       <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
         <div className={`room-page-content ${!isRoomLoading ? 'room-page-content-with-player' : ''}`}>
+          {liveState?.name && (
+            <h1 className='room-title ion-text-center'>{liveState.name}</h1>
+          )}
           <div className='ion-display-flex ion-justify-content-center' style={{ gap: 8 }}>
             <IonButton
               className='ion-padding'
@@ -609,7 +610,6 @@ const Room: React.FC = () => {
         isOpen={isSongSearchOpen}
         onClose={closeSongSearch}
         roomId={roomId}
-        userId={userId ?? ''}
         canControlPlayer={canControlPlayer}
         hasCurrentTrack={Boolean(currentlyPlaying)}
         onPlayTrack={handleSearchTrackPlay}

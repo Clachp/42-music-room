@@ -42,4 +42,17 @@ export class SpotifyUserTokenService {
       }
     });
   }
+
+  static async clearTokens(userId: string): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        spotifyAccessToken: null,
+        spotifyRefreshToken: null,
+        spotifyTokenType: null,
+        spotifyScope: null,
+        spotifyExpiresAt: null
+      }
+    });
+  }
 }

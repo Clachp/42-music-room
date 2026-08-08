@@ -1,4 +1,4 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonCard, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonNote, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
@@ -7,7 +7,9 @@ import { Controller, Resolver, useForm } from "react-hook-form";
 import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateUser, deleteUser } from "@/services/User.service";
+import { useHistory } from 'react-router-dom';
 import './SettingModal.css';
+import ProfileSettings from "./ProfileSettings";
 
 type SettingsProps = {
   isModalOpen: boolean;
@@ -21,6 +23,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
   isModalOpen, closeModal, spotifyAuthError, handleDisconnectSpotify, spotifySession
 }) => {
   const { user, setUser } = useAuth();
+  const history = useHistory();
   const [formError, setFormError] = useState<string | null>(null);
   const [isEdit, setIsEdit] = useState<boolean>(false);
   const [presentToast] = useIonToast();
@@ -70,120 +73,115 @@ const SettingsModal: React.FC<SettingsProps> = ({
       setIsEdit(false);
 
     } catch {
-        presentToast({
-          message: formError || 'update error',
-          duration: 1800,
-          color: 'danger',
-          position: 'bottom',
-        });
+      presentToast({
+        message: formError || 'update error',
+        duration: 1800,
+        color: 'danger',
+        position: 'bottom',
+      });
     }
   };
 
-  const onDelete = async () => {
-  try {
-    if (user) await deleteUser(user.id);
+  const goToProfilePage = (edit: boolean) => {
+    if (!user) return;
     closeModal();
-    setUser(null);
-  } catch {
-    presentToast({
-      message: 'Error deleting account',
-      duration: 1800,
-      color: 'danger',
-      position: 'bottom',
-    });
-  }
-};
+    history.push(`/profile/${user.id}${edit ? '?edit=true' : ''}`);
+  };
+
+  const onDelete = async () => {
+    try {
+      if (user) await deleteUser(user.id);
+      closeModal();
+      setUser(null);
+    } catch {
+      presentToast({
+        message: 'Error deleting account',
+        duration: 1800,
+        color: 'danger',
+        position: 'bottom',
+      });
+    }
+  };
 
   return (
     <>
-    <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>User Settings</IonTitle>
-          <IonButtons slot="end">
-            <IonButton onClick={closeModal}>Close</IonButton>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent className='ion-padding'>
-        <IonAccordionGroup className='ion-margin'>
-          <IonAccordion value="profil">
-            <IonItem slot="header" color="light">
-              <IonLabel>My Profil</IonLabel>
-            </IonItem>
+      <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>Settings</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={closeModal}>Close</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className='ion-padding'>
+          <IonAccordionGroup className='ion-margin'>
+            <IonAccordion value="profile">
+              <IonItem slot="header" color="light">
+                <IonLabel>My Profile</IonLabel>
+              </IonItem>
+              <div slot="content">
+                <p><strong>Manage the visibility of your profile informations</strong></p>
+                <ProfileSettings />
+                <IonButton onClick={() => goToProfilePage(false)}>View my Profile page</IonButton>
+              </div>
+            </IonAccordion>
+            <IonAccordion value="account">
+              <IonItem slot="header" color="light">
+                <IonLabel>My Account</IonLabel>
+              </IonItem>
 
-            {isEdit ? <div slot="content" className="profile-content">
-              <form className="setting-form" onSubmit={handleSubmit(onSubmit)}>
-                <Controller
-                  control={control}
-                  name="username"
-                  render={({ field }) => (
-                    <div>
-                      <p><strong>username</strong></p>
-                      <IonInput
-                        class="custom"
-                        className={errors.username ? 'ion-invalid ion-touched' : 'ion-valid'}
-                        placeholder="username"
-                        value={field.value}
-                        errorText={errors.username?.message}
-                        onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
-                        onIonBlur={field.onBlur}
-                      />
-                    </div>
-                  )}
-                />
-                <Controller
-                  control={control}
-                  name="email"
-                  render={({ field }) => (
-                    <div>
-                      <p><strong>email address</strong></p>
-                      <IonInput
-                        type="email"
-                        class="custom"
-                        className={errors.email ? 'ion-invalid ion-touched' : 'ion-valid'}
-                        value={field.value}
-                        errorText={errors.email?.message}
-                        onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
-                        onIonBlur={field.onBlur}
-                      />
-                    </div>
-                  )}
-                />
-                <Controller
-                  control={control}
-                  name="password"
-                  render={({ field }) => (
-                    <div>
-                      <p><strong>new password </strong><span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
-                      <IonInput
-                        type="password"
-                        class="custom"
-                        className={errors.password ? 'ion-invalid ion-touched' : ''}
-                        value={field.value}
-                        errorText={errors.password?.message}
-                        onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
-                        onIonBlur={field.onBlur}
-                      >
-                        <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
-                      </IonInput>
-                    </div>
-                  )}
-                />
-                {password && (
+              {isEdit ? <div slot="content" className="profile-content">
+                <form className="setting-form" onSubmit={handleSubmit(onSubmit)}>
                   <Controller
                     control={control}
-                    name="password_confirmation"
+                    name="username"
                     render={({ field }) => (
                       <div>
-                        <p><strong>confirm new password</strong></p>
+                        <p><strong>username</strong></p>
+                        <IonInput
+                          class="custom"
+                          className={errors.username ? 'ion-invalid ion-touched' : 'ion-valid'}
+                          placeholder="username"
+                          value={field.value}
+                          errorText={errors.username?.message}
+                          onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
+                          onIonBlur={field.onBlur}
+                        />
+                      </div>
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name="email"
+                    render={({ field }) => (
+                      <div>
+                        <p><strong>email address</strong></p>
+                        <IonInput
+                          type="email"
+                          class="custom"
+                          className={errors.email ? 'ion-invalid ion-touched' : 'ion-valid'}
+                          value={field.value}
+                          errorText={errors.email?.message}
+                          onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
+                          onIonBlur={field.onBlur}
+                        />
+                      </div>
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name="password"
+                    render={({ field }) => (
+                      <div>
+                        <p><strong>new password </strong><span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
                         <IonInput
                           type="password"
                           class="custom"
-                          className={errors.password_confirmation ? 'ion-invalid ion-touched' : ''}
+                          className={errors.password ? 'ion-invalid ion-touched' : ''}
                           value={field.value}
-                          errorText={errors.password_confirmation?.message}
-                          onIonInput={(e) => {field.onChange(e.detail.value); setFormError(null);}}
+                          errorText={errors.password?.message}
+                          onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
                           onIonBlur={field.onBlur}
                         >
                           <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
@@ -191,74 +189,96 @@ const SettingsModal: React.FC<SettingsProps> = ({
                       </div>
                     )}
                   />
-                )}
-                <div className="button-group">
-                  <IonButton fill="outline" onClick={() => {
-                    setIsEdit(false);
-                    reset();
-                    setFormError(null)}}>Cancel</IonButton>
-                  <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
-                <IonButton color="danger" onClick={() => setOpenDeleteModal(true)}>Delete my account</IonButton>
+                  {password && (
+                    <Controller
+                      control={control}
+                      name="password_confirmation"
+                      render={({ field }) => (
+                        <div>
+                          <p><strong>confirm new password</strong></p>
+                          <IonInput
+                            type="password"
+                            class="custom"
+                            className={errors.password_confirmation ? 'ion-invalid ion-touched' : ''}
+                            value={field.value}
+                            errorText={errors.password_confirmation?.message}
+                            onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
+                            onIonBlur={field.onBlur}
+                          >
+                            <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
+                          </IonInput>
+                        </div>
+                      )}
+                    />
+                  )}
+                  <div className="button-group">
+                    <IonButton fill="outline" onClick={() => {
+                      setIsEdit(false);
+                      reset();
+                      setFormError(null)
+                    }}>Cancel</IonButton>
+                    <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
+                    <IonButton color="danger" onClick={() => setOpenDeleteModal(true)}>Delete my account</IonButton>
 
-                </div>
-              </form>
-              {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
-            </div> :
-              <div slot="content" className="profile-content">
-                <div>
-                  <p><strong>username</strong></p>
-                  <p>{user?.name ?? '—'}</p>
-                </div>
-                <div>
-                  <p><strong>email</strong></p>
-                  <p>{user?.email ?? '—'}</p>
-                </div>
-                <div className="button-group">
+                  </div>
+                </form>
+                {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
+              </div> :
+                <div slot="content" className="profile-content">
+                  <div>
+                    <p><strong>username</strong></p>
+                    <p>{user?.name ?? '—'}</p>
+                  </div>
+                  <div>
+                    <p><strong>email</strong></p>
+                    <p>{user?.email ?? '—'}</p>
+                  </div>
+                  <div className="button-group">
 
-                  <IonButton onClick={() => {
-                    reset({ username: user?.name ?? '', email: user?.email ?? '' });
-                    setIsEdit(true);
-                  }}>
-                    Edit profile
-                  </IonButton>
+                    <IonButton onClick={() => {
+                      reset({ username: user?.name ?? '', email: user?.email ?? '' });
+                      setIsEdit(true);
+                    }}>
+                      Edit profile
+                    </IonButton>
+                  </div>
                 </div>
+
+              }
+
+
+            </IonAccordion>
+            <IonAccordion value="spotify">
+              <IonItem slot="header" color="light">
+                <IonLabel>Spotify settings</IonLabel>
+              </IonItem>
+              <div slot="content" className="user-settings-container">
+                <SpotifyOauthSettings
+                  authError={spotifyAuthError}
+                  onDisconnect={handleDisconnectSpotify}
+                  session={spotifySession}
+                />
               </div>
+            </IonAccordion>
+          </IonAccordionGroup>
+        </IonContent>
+      </IonModal>
 
-            }
-
-
-          </IonAccordion>
-          <IonAccordion value="spotify">
-            <IonItem slot="header" color="light">
-              <IonLabel>Spotify settings</IonLabel>
-            </IonItem>
-            <div slot="content" className="user-settings-container">
-              <SpotifyOauthSettings
-                authError={spotifyAuthError}
-                onDisconnect={handleDisconnectSpotify}
-                session={spotifySession}
-              />
-            </div>
-          </IonAccordion>
-        </IonAccordionGroup>
-      </IonContent>
-    </IonModal>
-    
-     <IonModal isOpen={openDeleteModal} onDidDismiss={() => setOpenDeleteModal(false)}>
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>Delete account</IonTitle>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent className="ion-padding">
-        <p>Are you sure you want to delete your account? This action is <strong>irreversible</strong>.</p>
-        <div className="button-group">
-          <IonButton fill="outline" onClick={() => setOpenDeleteModal(false)}>Cancel</IonButton>
-          <IonButton color="danger" onClick={onDelete}>Confirm deletion</IonButton>
-        </div>
-      </IonContent>
-    </IonModal>
-      </>
+      <IonModal isOpen={openDeleteModal} onDidDismiss={() => setOpenDeleteModal(false)}>
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>Delete account</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <p>Are you sure you want to delete your account? This action is <strong>irreversible</strong>.</p>
+          <div className="button-group">
+            <IonButton fill="outline" onClick={() => setOpenDeleteModal(false)}>Cancel</IonButton>
+            <IonButton color="danger" onClick={onDelete}>Confirm deletion</IonButton>
+          </div>
+        </IonContent>
+      </IonModal>
+    </>
   )
 }
 

@@ -53,6 +53,13 @@ export class InternalServerError extends ApiError {
   }
 }
 
+export class SpotifyNotConnectedError extends ApiError {
+  constructor(message: string = "Spotify is not connected for this user!") {
+    super(message, 409, "SPOTIFY_NOT_CONNECTED");
+    this.name = "SpotifyNotConnectedError";
+  }
+}
+
 export const handleError = (err: unknown): Response => {
   if (err instanceof ApiError)
     return json({ error: err.message, code: err.code }, err.statusCode);

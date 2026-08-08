@@ -1,7 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "./generated"
-  engineType = "library" 
+  provider   = "prisma-client"
+  output     = "./generated"
+  engineType = "library"
 }
 
 datasource db {
@@ -30,23 +30,22 @@ model Room {
   spotifyScope        String?
   spotifyExpiresAt    DateTime?
 
-
-  ownerId String  @unique
-  owner   User @relation(fields: [ownerId], references: [id])
+  ownerId String @unique
+  owner   User   @relation(fields: [ownerId], references: [id])
 
   invitedUsers User[] @relation("RoomInvitedUsers")
 
-  queue QueueItem[]
-  votes Vote[]
+  queue       QueueItem[]
+  votes       Vote[]
   delegations Delegation[]
 }
 
 model QueueItem {
-  id        Int   @id @default(autoincrement())
-  upvote    Int
-  downvote  Int
+  id       Int @id @default(autoincrement())
+  upvote   Int
+  downvote Int
 
-  position  Float
+  position Float
 
   trackId Int
   track   Track @relation(fields: [trackId], references: [id])
@@ -73,8 +72,8 @@ model Vote {
   roomId Int
   room   Room @relation(fields: [roomId], references: [id])
 
-  userId String 
-  user   User @relation(fields: [userId], references: [id])
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 }
 
 enum DelegationStatus {
@@ -94,36 +93,57 @@ enum Role {
   ADMIN
 }
 
+enum FriendRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum ProfileFieldVisibility {
+  PUBLIC
+  FRIENDS_ONLY
+}
+
 model User {
-  id                      String                   @id @default(uuid())
-  email                   String                   @unique
-  name                    String?
-  passwordHash            String
-  emailVerified           Boolean                  @default(false)
-  role                    Role                     @default(USER)
-  createdAt               DateTime                 @default(now())
-  updatedAt               DateTime                 @default(now()) @updatedAt
-  
-  ownedRoom               Room?
-  invitedRooms            Room[]                   @relation("RoomInvitedUsers")
-  votes                   Vote[]
-  refreshTokens           RefreshToken[]
-  activationTokenHash     String?
-  activationExpiresAt     DateTime?
-  resetTokenHash          String?
-  resetTokenExpiresAt     DateTime?
-  delegationsGiven        Delegation[]             @relation("DelegationOwner")
-  delegationsReceived     Delegation[]             @relation("DelegationDelegate")
-  emailVerificationTokens EmailVerificationToken[]
+  id            String   @id @default(uuid())
+  email         String   @unique
+  name          String?
+  passwordHash  String
+  emailVerified Boolean  @default(false)
+  role          Role     @default(USER)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 
-  spotifyAccessToken      String?
-  spotifyRefreshToken     String?
-  spotifyTokenType        String?
-  spotifyScope            String?
-  spotifyExpiresAt        DateTime?
+  location                   String?
+  musicPreferences           String[]               @default([])
+  locationVisibility         ProfileFieldVisibility @default(FRIENDS_ONLY)
+  musicPreferencesVisibility ProfileFieldVisibility @default(PUBLIC)
+  roomVisibility             ProfileFieldVisibility @default(PUBLIC)
+  playlistsVisibility        ProfileFieldVisibility @default(PUBLIC)
+  friendsVisibility          ProfileFieldVisibility @default(FRIENDS_ONLY)
 
-  ownedPlaylists          Playlist[]
-  playlistMemberships     PlaylistMember[]
+  ownedRoom           Room?
+  invitedRooms        Room[]         @relation("RoomInvitedUsers")
+  votes               Vote[]
+  refreshTokens       RefreshToken[]
+  activationTokenHash String?
+  activationExpiresAt DateTime?
+  resetTokenHash      String?
+  resetTokenExpiresAt DateTime?
+  delegationsGiven    Delegation[]   @relation("DelegationOwner")
+  delegationsReceived Delegation[]   @relation("DelegationDelegate")
+
+  spotifyAccessToken  String?
+  spotifyRefreshToken String?
+  spotifyTokenType    String?
+  spotifyScope        String?
+  spotifyExpiresAt    DateTime?
+
+  ownedPlaylists      Playlist[]
+  playlistMemberships PlaylistMember[]
+
+  sentFriendRequests     Friendship[] @relation("FriendRequestsSent")
+  receivedFriendRequests Friendship[] @relation("FriendRequestsReceived")
 }
 
 model Delegation {
@@ -142,6 +162,20 @@ model Delegation {
   room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
 
+model Friendship {
+  id          Int                 @id @default(autoincrement())
+  requesterId String
+  addresseeId String
+  status      FriendRequestStatus @default(PENDING)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  requester User @relation("FriendRequestsSent", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendRequestsReceived", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+}
+
 model RefreshToken {
   id        String   @id @default(uuid())
   token     String   @unique
@@ -151,20 +185,12 @@ model RefreshToken {
   revoked   Boolean  @default(false)
 }
 
-model EmailVerificationToken {
-  id        String   @id @default(uuid())
-  tokenHash String   @unique
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  expiresAt DateTime
-}
-
 model Playlist {
-  id                Int              @id @default(autoincrement())
+  id                Int      @id @default(autoincrement())
   name              String
   spotifyPlaylistId String
-  isPublic          Boolean          @default(true)
-  createdAt         DateTime         @default(now())
+  isPublic          Boolean  @default(true)
+  createdAt         DateTime @default(now())
 
   ownerId String
   owner   User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
