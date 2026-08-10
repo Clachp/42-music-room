@@ -106,14 +106,6 @@ export async function updatePlaylistMemberRole(
   });
 }
 
-export interface SpotifyTrackResult {
-  id: string;
-  uri: string;
-  name: string;
-  artists: { name: string }[];
-  album: { name: string };
-}
-
 export interface SpotifySearchResponse {
   albums?: { items: SpotifyAlbumSummary[] };
   artists?: { items: SpotifyArtistSummary[] };
@@ -122,7 +114,7 @@ export interface SpotifySearchResponse {
 
 export interface PlaylistTrackItem {
   added_at?: string;
-  item: SpotifyTrackResult | null;
+  item: SpotifyTrackSummary | null;
 }
 
 export interface PlaylistTracksResponse {

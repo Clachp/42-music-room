@@ -1,5 +1,4 @@
 import {
-  IonBackButton,
   IonBadge,
   IonButton,
   IonButtons,
@@ -28,9 +27,10 @@ import {
 } from '@ionic/react';
 import { useEffect, useMemo, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
-import { openOutline, trashOutline } from 'ionicons/icons';
+import { addOutline, openOutline, peopleOutline, settingsOutline, trashOutline } from 'ionicons/icons';
 import './Playlist.css';
 import { useAuth } from '@context/AuthContext';
+import Header from '@components/header/Header';
 import SongSearch from '@components/song-search/SongSearch';
 import {
   addPlaylistMember,
@@ -81,6 +81,7 @@ const Playlist: React.FC = () => {
   const [removingTrackUri, setRemovingTrackUri] = useState<string | null>(null);
 
   const [isTracksModalOpen, setIsTracksModalOpen] = useState(false);
+  const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
 
   const [isJoining, setIsJoining] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -275,7 +276,12 @@ const Playlist: React.FC = () => {
     });
   };
 
+  const openMembersModal = () => {
+    setIsMembersModalOpen(true);
+  };
+
   const openInviteModal = async () => {
+    setIsMembersModalOpen(false);
     setInviteError('');
     setInviteSearch('');
     setIsInviteModalOpen(true);
@@ -347,14 +353,7 @@ const Playlist: React.FC = () => {
 
   return (
     <IonPage>
-      <IonHeader>
-        <IonToolbar>
-          <IonButtons slot="start">
-            <IonBackButton defaultHref="/home" />
-          </IonButtons>
-          <IonTitle>{playlist?.name ?? 'Playlist'}</IonTitle>
-        </IonToolbar>
-      </IonHeader>
+      <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
         {isLoading && (
           <div className="playlist-state">
@@ -370,58 +369,55 @@ const Playlist: React.FC = () => {
 
         {!isLoading && !error && playlist && (
           <>
-            <IonCard>
-              <IonCardHeader>
-                <div className="playlist-header-row">
-                  <IonCardTitle>{playlist.name}</IonCardTitle>
-                  <IonBadge color={playlist.isPublic ? 'success' : 'medium'}>
-                    {playlist.isPublic ? 'Public' : 'Private'}
-                  </IonBadge>
-                </div>
-              </IonCardHeader>
-              <IonCardContent>
-                <p className="playlist-owner-line">Owner: {playlist.owner.name ?? playlist.owner.email}</p>
-                <a
-                  className="playlist-spotify-link"
-                  href={`https://open.spotify.com/playlist/${playlist.spotifyPlaylistId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open in Spotify <IonIcon icon={openOutline} />
-                </a>
-                <div className="playlist-actions">
-                  {canJoin && (
-                    <IonButton size="small" color="primary" disabled={isJoining} onClick={() => void handleJoin()}>
-                      {isJoining ? 'Joining...' : 'Join'}
-                    </IonButton>
-                  )}
-                  {canLeave && (
-                    <IonButton size="small" color="medium" disabled={isLeaving} onClick={handleLeave}>
-                      {isLeaving ? 'Leaving...' : 'Leave'}
-                    </IonButton>
-                  )}
-                  {canEdit && (
-                    <IonButton size="small" onClick={openEditModal}>
-                      Edit
-                    </IonButton>
-                  )}
-                  {canEdit && (
-                    <IonButton size="small" color="secondary" onClick={openTracksModal}>
-                      Add tracks
-                    </IonButton>
-                  )}
-                  {isOwner && (
-                    <IonButton size="small" color="danger" onClick={handleDeletePlaylist}>
-                      Delete
-                    </IonButton>
-                  )}
-                </div>
-              </IonCardContent>
-            </IonCard>
+            <div className="playlist-title-row">
+              <h1 className="playlist-title">{playlist.name}</h1>
+              <IonBadge className="playlist-title-badge" color={playlist.isPublic ? 'success' : 'medium'}>
+                {playlist.isPublic ? 'Public' : 'Private'}
+              </IonBadge>
+            </div>
 
-            <IonCard>
+            <div className="playlist-actions">
+              {canEdit && (
+                <IonButton color="warning" onClick={openTracksModal}>
+                  <IonIcon icon={addOutline} slot="start" />
+                  Add tracks
+                </IonButton>
+              )}
+              <IonButton color="medium" onClick={openMembersModal}>
+                <IonIcon icon={peopleOutline} slot="start" />
+                Members
+              </IonButton>
+              {canEdit && (
+                <IonButton color="light" onClick={openEditModal}>
+                  <IonIcon icon={settingsOutline} slot="start" />
+                  Settings
+                </IonButton>
+              )}
+              {canJoin && (
+                <IonButton color="primary" disabled={isJoining} onClick={() => void handleJoin()}>
+                  {isJoining ? 'Joining...' : 'Join'}
+                </IonButton>
+              )}
+              {canLeave && (
+                <IonButton color="danger" disabled={isLeaving} onClick={handleLeave}>
+                  {isLeaving ? 'Leaving...' : 'Leave'}
+                </IonButton>
+              )}
+            </div>
+
+            <IonCard className="playlist-tracks-card">
               <IonCardHeader>
-                <IonCardTitle>Tracks</IonCardTitle>
+                <div className="playlist-tracks-header">
+                  <IonCardTitle>Tracks</IonCardTitle>
+                  <a
+                    className="playlist-spotify-link"
+                    href={`https://open.spotify.com/playlist/${playlist.spotifyPlaylistId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open in Spotify <IonIcon icon={openOutline} />
+                  </a>
+                </div>
               </IonCardHeader>
               <IonCardContent>
                 {isLoadingTracks && <p className="home-message">Loading tracks...</p>}
@@ -441,6 +437,9 @@ const Playlist: React.FC = () => {
                     )}
                     {tracks.map((entry, index) => (
                       <IonItem key={`${entry.item?.id}-${index}`}>
+                        <div className="playlist-track-art" slot="start">
+                          <img src={entry.item?.album.images[0]?.url ?? ''} alt={entry.item?.name ?? ''} />
+                        </div>
                         <IonLabel>
                           <h2>{entry.item?.name}</h2>
                           <p>
@@ -464,96 +463,118 @@ const Playlist: React.FC = () => {
                 )}
               </IonCardContent>
             </IonCard>
-
-            <IonCard>
-              <IonCardHeader>
-                <div className="playlist-header-row">
-                  <IonCardTitle>Members</IonCardTitle>
-                  {isOwner && (
-                    <IonButton size="small" onClick={() => void openInviteModal()}>
-                      Invite
-                    </IonButton>
-                  )}
-                </div>
-              </IonCardHeader>
-              <IonCardContent>
-                <IonList>
-                  {playlist.members.length === 0 && (
-                    <IonItem lines="none">
-                      <IonLabel>
-                        <p>No members yet.</p>
-                      </IonLabel>
-                    </IonItem>
-                  )}
-                  {playlist.members.map((member) => (
-                    <IonItem key={member.id}>
-                      <IonLabel>
-                        <h2>{member.user.name ?? member.user.email}</h2>
-                        <p>{member.user.email}</p>
-                      </IonLabel>
-                      {isOwner ? (
-                        <>
-                          <IonSelect
-                            value={member.role}
-                            onIonChange={(event) =>
-                              void handleRoleChange(member.userId, event.detail.value as PlaylistRole)
-                            }
-                          >
-                            <IonSelectOption value="VIEWER">Viewer</IonSelectOption>
-                            <IonSelectOption value="EDITOR">Editor</IonSelectOption>
-                          </IonSelect>
-                          <IonButton
-                            fill="clear"
-                            color="danger"
-                            onClick={() => void handleRemoveMember(member.userId)}
-                          >
-                            <IonIcon icon={trashOutline} />
-                          </IonButton>
-                        </>
-                      ) : (
-                        <IonBadge color={member.role === 'EDITOR' ? 'primary' : 'medium'}>
-                          {member.role}
-                        </IonBadge>
-                      )}
-                    </IonItem>
-                  ))}
-                </IonList>
-              </IonCardContent>
-            </IonCard>
           </>
         )}
 
         <IonModal isOpen={isEditModalOpen} onDidDismiss={() => setIsEditModalOpen(false)}>
           <IonHeader>
             <IonToolbar>
-              <IonTitle>Edit Playlist</IonTitle>
+              <IonTitle>Settings</IonTitle>
               <IonButtons slot="end">
                 <IonButton onClick={() => setIsEditModalOpen(false)}>Close</IonButton>
               </IonButtons>
             </IonToolbar>
           </IonHeader>
           <IonContent className="ion-padding">
-            <IonInput
-              label="Playlist name"
-              labelPlacement="stacked"
-              value={editName}
-              onIonInput={(event) => setEditName(event.detail.value ?? '')}
-            />
-            <IonItem lines="none" className="playlist-visibility-toggle">
-              <IonLabel>Public playlist</IonLabel>
-              <IonToggle
-                checked={editIsPublic}
-                onIonChange={(event) => setEditIsPublic(event.detail.checked)}
+            <div className="playlist-settings-content">
+              <IonInput
+                fill="outline"
+                label="Playlist name"
+                labelPlacement="stacked"
+                value={editName}
+                onIonInput={(event) => setEditName(event.detail.value ?? '')}
               />
-            </IonItem>
-            {!!editError && (
-              <IonText color="danger">
-                <p>{editError}</p>
-              </IonText>
+              <IonItem lines="none" className="playlist-visibility-toggle">
+                <IonLabel>Public playlist</IonLabel>
+                <IonToggle
+                  checked={editIsPublic}
+                  onIonChange={(event) => setEditIsPublic(event.detail.checked)}
+                />
+              </IonItem>
+              {!!editError && (
+                <IonText color="danger">
+                  <p>{editError}</p>
+                </IonText>
+              )}
+              <div className="playlist-edit-actions">
+                <IonButton onClick={() => void handleSaveEdit()} disabled={isSaving}>
+                  {isSaving ? 'Saving...' : 'Save'}
+                </IonButton>
+                {isOwner && (
+                  <IonButton fill="outline" color="danger" onClick={handleDeletePlaylist}>
+                    Delete playlist
+                  </IonButton>
+                )}
+              </div>
+            </div>
+          </IonContent>
+        </IonModal>
+
+        <IonModal isOpen={isMembersModalOpen} onDidDismiss={() => setIsMembersModalOpen(false)}>
+          <IonHeader>
+            <IonToolbar>
+              <IonTitle>Members</IonTitle>
+              <IonButtons slot="end">
+                <IonButton onClick={() => setIsMembersModalOpen(false)}>Close</IonButton>
+              </IonButtons>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            {isOwner && (
+              <IonButton expand="block" onClick={() => void openInviteModal()}>
+                + Invite a member
+              </IonButton>
             )}
-            <IonButton expand="block" onClick={() => void handleSaveEdit()} disabled={isSaving}>
-              {isSaving ? 'Saving...' : 'Save'}
-            </IonButton>
+            <IonList>
+              {playlist?.owner && (
+                <IonItem lines="full">
+                  <IonLabel>
+                    <h2>{playlist.owner.name ?? playlist.owner.email}</h2>
+                    <p>{playlist.owner.email}</p>
+                  </IonLabel>
+                  <IonBadge color="success">Owner</IonBadge>
+                </IonItem>
+              )}
+              {(playlist?.members.length ?? 0) === 0 && (
+                <IonItem lines="none">
+                  <IonLabel>
+                    <p>No members yet.</p>
+                  </IonLabel>
+                </IonItem>
+              )}
+              {playlist?.members.map((member) => (
+                <IonItem key={member.id}>
+                  <IonLabel>
+                    <h2>{member.user.name ?? member.user.email}</h2>
+                    <p>{member.user.email}</p>
+                  </IonLabel>
+                  {isOwner ? (
+                    <>
+                      <IonSelect
+                        value={member.role}
+                        onIonChange={(event) =>
+                          void handleRoleChange(member.userId, event.detail.value as PlaylistRole)
+                        }
+                      >
+                        <IonSelectOption value="VIEWER">Viewer</IonSelectOption>
+                        <IonSelectOption value="EDITOR">Editor</IonSelectOption>
+                      </IonSelect>
+                      <IonButton
+                        fill="clear"
+                        color="danger"
+                        onClick={() => void handleRemoveMember(member.userId)}
+                      >
+                        <IonIcon icon={trashOutline} />
+                      </IonButton>
+                    </>
+                  ) : (
+                    <IonBadge color={member.role === 'EDITOR' ? 'primary' : 'medium'}>
+                      {member.role}
+                    </IonBadge>
+                  )}
+                </IonItem>
+              ))}
+            </IonList>
           </IonContent>
         </IonModal>
 

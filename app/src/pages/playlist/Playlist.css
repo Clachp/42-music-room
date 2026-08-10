@@ -6,16 +6,22 @@
     text-align: center;
 }
 
-.playlist-header-row {
+.playlist-title-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    align-items: flex-end;
+    justify-content: center;
     gap: 12px;
 }
 
-.playlist-owner-line {
-    color: var(--ion-color-medium-shade);
-    margin: 0 0 8px;
+.playlist-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: 12px 0 0;
+    text-align: center;
+}
+
+.playlist-title-badge {
+    margin-bottom: 4px;
 }
 
 .playlist-spotify-link {
@@ -29,10 +35,52 @@
 
 .playlist-actions {
     display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
     gap: 8px;
-    margin-top: 16px;
+    margin: 16px 0;
+}
+
+.playlist-tracks-card {
+    max-width: 640px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.playlist-tracks-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+}
+
+.playlist-track-art {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.playlist-track-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.playlist-settings-content {
+    max-width: 460px;
+    margin: 0 auto;
 }
 
 .playlist-visibility-toggle {
     margin-top: 12px;
+}
+
+.playlist-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
 }
