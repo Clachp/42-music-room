@@ -270,14 +270,17 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
   }, [friendships, userId]);
 
   const goToRoom = (roomId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/room/${roomId}`, 'forward');
   };
 
   const goToPlaylist = (playlistId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/playlist/${playlistId}`, 'forward');
   };
 
   const goToProfile = (profileUserId: string) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/profile/${profileUserId}`, 'forward');
   };
 

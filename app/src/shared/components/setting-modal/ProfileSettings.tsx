@@ -10,6 +10,7 @@ import profileSchemas, { UpdateProfileInput } from "@shared/validations/profile.
 import { closeCircleOutline, locateOutline, personCircleOutline } from "ionicons/icons";
 import { useEffect, useState, type DragEvent } from "react";
 import { Controller, Resolver, useForm } from "react-hook-form";
+import { useDeviceInfo } from "@/shared/hooks/useDeviceInfo";
 import "./ProfileSettings.css";
 
 type GenreChipPickerProps = {
@@ -80,8 +81,9 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
     );
 };
 
-const ProfileSettings: React.FC<{ goToProfilePage: (edit: boolean) => void }> = ({ goToProfilePage }) => {
+const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfilePage }) => {
     const { user } = useAuth();
+    const deviceInfo = useDeviceInfo();
     const [formError, setFormError] = useState<string | null>(null);
     const { spotifySession } = useSpotifySession();
     const [availableGenres, setAvailableGenres] = useState<string[]>([]);
@@ -95,7 +97,7 @@ const ProfileSettings: React.FC<{ goToProfilePage: (edit: boolean) => void }> = 
         control,
         handleSubmit,
         reset,
-        formState: { isSubmitting, isDirty, errors },
+        formState: { isDirty },
     } = useForm<UpdateProfileInput>({
         resolver: zodResolver(profileSchemas.updateProfile) as Resolver<UpdateProfileInput>,
         mode: 'onTouched',
@@ -192,7 +194,14 @@ const ProfileSettings: React.FC<{ goToProfilePage: (edit: boolean) => void }> = 
     // };
 
     return (
-        <form className="profile-form" onSubmit={handleSubmit(onSubmit)}>
+        <form className="profile-settings-form" onSubmit={handleSubmit(onSubmit)}>
+
+            {deviceInfo && (
+                <IonItem>
+                    <IonText color="secondary"> Connected on </IonText>
+                    <IonText slot="end" color="medium"> {deviceInfo.model} (OS : {deviceInfo.operatingSystem} ; version : {deviceInfo.osVersion})</IonText>
+                </IonItem>
+            )}
 
             <Controller
                 control={control}
@@ -207,7 +216,7 @@ const ProfileSettings: React.FC<{ goToProfilePage: (edit: boolean) => void }> = 
                                     shape="round"
                                     color="primary"
                                     title="View my Profile page"
-                                    onClick={() => goToProfilePage(false)}>
+                                    onClick={() => goToProfilePage()}>
                                     <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
                                 </IonButton>
                             </div>
@@ -226,7 +235,7 @@ const ProfileSettings: React.FC<{ goToProfilePage: (edit: boolean) => void }> = 
                             <Controller
                                 control={control}
                                 name="location"
-                                render={({ field: locationField, fieldState }) => (
+                                render={({ field: locationField }) => (
                                     <>
                                         <div className="profile-genre-header">
 

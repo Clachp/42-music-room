@@ -45,15 +45,14 @@
     border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.profile-form {
+.profile-settings-form {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
 
-.profile-form ion-input,
-.profile-form ion-button {
-    width: 100%;
+    ion-button, ion-input {
+        width: fit-content;
+    }
 }
 
 .profile-field-label {
