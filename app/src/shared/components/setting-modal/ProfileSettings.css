@@ -103,7 +103,7 @@
 
 .profile-genre-header {
     display: flex;
-    align-items: center;
+    align-items: center; 
     justify-content: space-between;
     gap: 12px;
 }
@@ -139,4 +139,9 @@
 
 .profile-inline-message {
     margin: 8px 0 0;
+}
+
+.center-content {
+    display: flex;
+    justify-content: center;
 }
