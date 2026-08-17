@@ -2,32 +2,41 @@ import {
   IonCard,
   IonCardHeader,
   IonCardSubtitle,
-  IonCardTitle,
   IonButton,
+  IonContent,
+  IonHeader,
   IonIcon,
   IonItem,
+  IonItemOption,
+  IonItemOptions,
+  IonItemSliding,
   IonLabel,
   IonList,
+  IonModal,
   IonSearchbar,
   IonSegment,
   IonSegmentButton,
   IonSegmentContent,
   IonSegmentView,
   IonText,
+  IonTitle,
+  IonToolbar,
   useIonRouter,
   useIonToast,
   useIonViewWillEnter,
 } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { addCircleOutline, checkmarkCircleOutline, personCircleOutline, timeOutline } from 'ionicons/icons';
+import { addOutline, checkmark, time, timeOutline } from 'ionicons/icons';
 import './SearchPanel.css';
 import { useAuth } from '@context/AuthContext';
 import { getOwnedRoom, getRooms } from '@services/Room.service';
 import { listPlaylists, type Playlist } from '@services/Playlist.service';
 import { getUsers, type UserSummary } from '@services/User.service';
-import { listFriendships, openFriendshipStream, sendFriendRequest, type Friendship, type FriendshipStatus } from '@services/Friendship.service';
+import { listFriendships, openFriendshipStream, removeFriendship, sendFriendRequest, type Friendship, type FriendshipStatus } from '@services/Friendship.service';
 import { getErrorMessage } from '@services/apiFetch';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { TOUCH_MEDIA_QUERY } from '@/shared/breakpoints';
 
 type SearchPanelProps = {
   /** Fills the height of its flex parent; used when embedded inline in the Home layout. */
@@ -39,6 +48,8 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
   const [presentToast] = useIonToast();
   const { user } = useAuth();
   const userId = user?.id;
+  // const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY);
+  const isTouch = useMediaQuery(TOUCH_MEDIA_QUERY);
 
   const [ownedRoomId, setOwnedRoomId] = useState<number | null>(null);
   const [availableRooms, setAvailableRooms] = useState<RoomSummary[]>([]);
@@ -58,6 +69,8 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
 
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [pendingFriendRequestUserIds, setPendingFriendRequestUserIds] = useState<Set<string>>(new Set());
+  const [friendToRemove, setFriendToRemove] = useState<UserSummary | null>(null);
+  const [isRemovingFriend, setIsRemovingFriend] = useState(false);
 
   const [activeSearchSegment, setActiveSearchSegment] = useState<'first' | 'second' | 'third'>('first');
 
@@ -269,6 +282,19 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
     return statusByUserId;
   }, [friendships, userId]);
 
+  const friendshipByUserId = useMemo(() => {
+    const friendshipByOtherUserId = new Map<string, Friendship>();
+
+    for (const friendship of friendships) {
+      const otherUserId = friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId;
+      friendshipByOtherUserId.set(otherUserId, friendship);
+    }
+
+    return friendshipByOtherUserId;
+  }, [friendships, userId]);
+
+  const friendToRemoveStatus = friendToRemove ? friendStatusByUserId.get(friendToRemove.id) : undefined;
+
   const goToRoom = (roomId: number) => {
     (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/room/${roomId}`, 'forward');
@@ -309,6 +335,42 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
         next.delete(otherUser.id);
         return next;
       });
+    }
+  };
+
+  const handleRemoveFriend = async () => {
+    if (!friendToRemove) {
+      return;
+    }
+
+    const friendship = friendshipByUserId.get(friendToRemove.id);
+
+    if (!friendship) {
+      setFriendToRemove(null);
+      return;
+    }
+
+    setIsRemovingFriend(true);
+
+    try {
+      await removeFriendship(friendship.id);
+      setFriendships((current) => current.filter((existing) => existing.id !== friendship.id));
+      presentToast({
+        message: `${friendToRemove.name ?? friendToRemove.email} has been removed from your friends.`,
+        duration: 2400,
+        color: 'success',
+        position: 'bottom'
+      });
+      setFriendToRemove(null);
+    } catch (error) {
+      presentToast({
+        message: getErrorMessage(error, 'Unable to remove this friend right now.'),
+        duration: 2400,
+        color: 'danger',
+        position: 'bottom'
+      });
+    } finally {
+      setIsRemovingFriend(false);
     }
   };
 
@@ -430,54 +492,137 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
                 const friendStatus = friendStatusByUserId.get(otherUser.id);
                 const isSendingFriendRequest = pendingFriendRequestUserIds.has(otherUser.id);
 
-                return (
-                  <IonItem key={otherUser.id}>
-                    <IonLabel>
-                      <h2>{otherUser.name ?? otherUser.email}</h2>
-                      {otherUser.name && <p>{otherUser.email}</p>}
-                    </IonLabel>
-                    <IonButton
-                      shape="round"
-                      color="primary"
-                      fill="clear"
-                      title="View Profile"
+                const label = (
+                  <IonLabel>
+                    <h2>{otherUser.name ?? otherUser.email}</h2>
+                    {otherUser.name && <p>{otherUser.email}</p>}
+                  </IonLabel>
+                );
+
+                if (friendStatus === 'ACCEPTED') {
+                  return (
+                    <IonItem
+                      key={otherUser.id}
+                      button={true}
                       onClick={() => goToProfile(otherUser.id)}
                     >
-                      <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
+                      {label}
+                      <span title="Remove friend">
+                        <IonButton
+                          shape="round"
+                          color="success"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setFriendToRemove(otherUser);
+                          }}
+                        >
+                          <IonIcon color="light" icon={checkmark} slot="icon-only"></IonIcon>
+                        </IonButton>
+                      </span>
+
+                    </IonItem>
+                  );
+                }
+
+                const friendActionButton = friendStatus === 'PENDING' ? (
+                  <span slot='end' title="Friend request pending">
+                    <IonButton shape="round" color="medium"
+                    onClick={(event) => {
+                            event.stopPropagation();
+                            setFriendToRemove(otherUser);
+                          }}>
+                      <IonIcon size="large" icon={time} slot="icon-only"></IonIcon>
                     </IonButton>
-                    {friendStatus === 'ACCEPTED' && (
-                      <span title="You are friends">
-                        <IonButton shape="round" color="success" fill="clear" disabled>
-                          <IonIcon size='large' icon={checkmarkCircleOutline} slot="icon-only"></IonIcon>
-                        </IonButton>
-                      </span>
-                    )}
-                    {friendStatus === 'PENDING' && (
-                      <span title="Friend request pending">
-                        <IonButton shape="round" color="medium" fill="clear" disabled>
-                          <IonIcon size='large' icon={timeOutline} slot="icon-only"></IonIcon>
-                        </IonButton>
-                      </span>
-                    )}
-                    {!friendStatus && (
-                      <IonButton
-                        shape="round"
-                        color="primary"
-                        fill="clear"
-                        disabled={isSendingFriendRequest}
-                        title="Send Friend request"
-                        onClick={() => void handleSendFriendRequest(otherUser)}
-                      >
-                        <IonIcon size='large' icon={addCircleOutline} slot="icon-only"></IonIcon>
-                      </IonButton>
-                    )}
-                  </IonItem>
+                  </span>
+                ) : (
+                  <IonButton
+                    shape="round"
+                    color="primary"
+                    disabled={isSendingFriendRequest}
+                    title="Send Friend request"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void handleSendFriendRequest(otherUser);
+                    }}
+                  >
+                    <IonIcon icon={addOutline} slot="icon-only"></IonIcon>
+                  </IonButton>
+                );
+
+                // mobile screen
+                if (!isTouch) {
+                  return (
+                    <IonItem
+                      key={otherUser.id}
+                      button={true}
+                      onClick={() => goToProfile(otherUser.id)}
+                    >
+                      {label}
+                      {friendActionButton}
+                    </IonItem>
+                  );
+                }
+
+                return (
+                  <IonItemSliding key={otherUser.id}>
+                    <IonItem
+                      key={otherUser.id}
+                      button={true}
+                      onClick={() => goToProfile(otherUser.id)}
+                    >
+                      {label}
+                      {friendActionButton}
+                    </IonItem>
+                    <IonItemOptions side="end">
+                      {friendStatus === 'PENDING' ? (
+                        <IonItemOption color="medium" onClick={(event) => {
+                            event.stopPropagation();
+                            setFriendToRemove(otherUser);
+                          }}>
+                          <IonIcon slot="icon-only" icon={timeOutline}></IonIcon>
+                        </IonItemOption>
+                      ) : (
+                        <IonItemOption
+                          color="primary"
+                          disabled={isSendingFriendRequest}
+                          onClick={() => void handleSendFriendRequest(otherUser)}
+                        >
+                          <IonIcon slot="icon-only" icon={addOutline}></IonIcon>
+                        </IonItemOption>
+                      )}
+                    </IonItemOptions>
+                  </IonItemSliding>
                 );
               })}
             </IonList>
           )}
         </IonSegmentContent>
       </IonSegmentView>
+
+      <IonModal isOpen={!!friendToRemove} onDidDismiss={() => setFriendToRemove(null)}>
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>
+              {friendToRemoveStatus === 'PENDING' ? 'Cancel friend request' : 'Remove friend'}
+            </IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <p>
+            {friendToRemoveStatus === 'PENDING'
+              ? `Do you want to cancel your friend request to ${friendToRemove?.name ?? friendToRemove?.email ?? 'this user'}?`
+              : `Are you sure you want to remove ${friendToRemove?.name ?? friendToRemove?.email ?? 'this user'} from your friends?`}
+          </p>
+          <div className="button-group">
+            <IonButton fill="outline" disabled={isRemovingFriend} onClick={() => setFriendToRemove(null)}>
+              Cancel
+            </IonButton>
+            <IonButton color="danger" disabled={isRemovingFriend} onClick={() => void handleRemoveFriend()}>
+              Confirm
+            </IonButton>
+          </div>
+        </IonContent>
+      </IonModal>
     </IonCard>
   );
 };
