@@ -5,12 +5,13 @@ import { getTopArtists, getProfile, updateProfile, type Profile as ProfileData }
 import { reverseGeocode } from "@/services/Geo.service";
 import { getCurrentCoordinates } from "@/services/geolocation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { IonButton, IonChip, IonIcon, IonInput, IonItem, IonLabel, IonNote, IonText, IonToggle, useIonToast } from "@ionic/react";
+import { IonButton, IonChip, IonIcon, IonItem, IonLabel, IonNote, IonText, IonToggle, useIonToast } from "@ionic/react";
 import profileSchemas, { UpdateProfileInput } from "@shared/validations/profile.schema";
-import { closeCircleOutline } from "ionicons/icons";
+import { closeCircleOutline, locateOutline, personCircleOutline } from "ionicons/icons";
 import { useEffect, useState, type DragEvent } from "react";
 import { Controller, Resolver, useForm } from "react-hook-form";
-import "@pages/profile/Profile.css";
+import { useDeviceInfo } from "@/shared/hooks/useDeviceInfo";
+import "./ProfileSettings.css";
 
 type GenreChipPickerProps = {
     availableGenres: string[];
@@ -80,8 +81,9 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
     );
 };
 
-const ProfileSettings: React.FC = () => {
-    const { user, setUser } = useAuth();
+const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfilePage }) => {
+    const { user } = useAuth();
+    const deviceInfo = useDeviceInfo();
     const [formError, setFormError] = useState<string | null>(null);
     const { spotifySession } = useSpotifySession();
     const [availableGenres, setAvailableGenres] = useState<string[]>([]);
@@ -95,7 +97,7 @@ const ProfileSettings: React.FC = () => {
         control,
         handleSubmit,
         reset,
-        formState: { isSubmitting, isDirty, errors },
+        formState: { isDirty },
     } = useForm<UpdateProfileInput>({
         resolver: zodResolver(profileSchemas.updateProfile) as Resolver<UpdateProfileInput>,
         mode: 'onTouched',
@@ -128,28 +130,29 @@ const ProfileSettings: React.FC = () => {
         };
     }, [user, reset]);
 
-      useEffect(() => {
+    useEffect(() => {
         if (!spotifySession) return;
-    
+
         let cancelled = false;
         setIsLoadingGenres(true);
         setGenresError('');
-    
+
         getTopArtists()
-          .then(({ genres }) => {
-            if (!cancelled) setAvailableGenres(genres);
-          })
-          .catch((err) => {
-            if (!cancelled) setGenresError(getErrorMessage(err, 'Unable to load Spotify genres.'));
-          })
-          .finally(() => {
-            if (!cancelled) setIsLoadingGenres(false);
-          });
-    
+            .then(({ genres }) => {
+                if (!cancelled) setAvailableGenres(genres);
+            })
+            .catch((err) => {
+                if (!cancelled) setGenresError(getErrorMessage(err, 'Unable to load Spotify genres.'));
+            })
+            .finally(() => {
+                if (!cancelled) setIsLoadingGenres(false);
+            });
+
         return () => {
-          cancelled = true;
+            cancelled = true;
         };
-      }, [spotifySession]);
+    }, [spotifySession]);
+
 
     const handleUseMyLocation = async (onChange: (value: string) => void) => {
         setIsLocating(true);
@@ -168,29 +171,19 @@ const ProfileSettings: React.FC = () => {
 
     const onSubmit = async (data: UpdateProfileInput) => {
         setFormError(null);
+        if (!user) return;
 
         try {
-            const res = user && await updateProfile(user.id, data as UpdateProfileInput);
-            // if (res.error) {
-            //     setFormError(res.error);
-            //     presentToast({
-            //         message: formError || 'update error',
-            //         duration: 1800,
-            //         color: 'danger',
-            //         position: 'bottom',
-            //     });
-            //     return;
-            // }
-
+            const updated = await updateProfile(user.id, data);
+            reset(buildDefaultValues(updated));
             presentToast({
                 message: 'Profile updated successfully',
                 duration: 1800,
                 color: 'success',
                 position: 'bottom',
             });
-            //   setIsEdit(false);
         } catch (err) {
-            // setSaveError(getErrorMessage(err, 'Unable to save your profile right now.'));
+            setFormError(getErrorMessage(err, 'Unable to save your profile right now.'));
         }
     };
 
@@ -201,7 +194,14 @@ const ProfileSettings: React.FC = () => {
     // };
 
     return (
-        <form className="profile-form" onSubmit={handleSubmit(onSubmit)}>
+        <form className="profile-settings-form" onSubmit={handleSubmit(onSubmit)}>
+
+            {deviceInfo && (
+                <IonItem>
+                    <IonText color="secondary"> Connected on </IonText>
+                    <IonText slot="end" color="medium"> {deviceInfo.model} (OS : {deviceInfo.operatingSystem} ; version : {deviceInfo.osVersion})</IonText>
+                </IonItem>
+            )}
 
             <Controller
                 control={control}
@@ -209,6 +209,19 @@ const ProfileSettings: React.FC = () => {
                 render={({ field }) => (
                     <IonItem>
                         <div className="profile-genre-section">
+                            <div className="profile-genre-header">
+                                <IonNote color="secondary">View my Profile page</IonNote>
+                                <IonButton className="button-width"
+                                    fill="clear"
+                                    shape="round"
+                                    color="primary"
+                                    title="View my Profile page"
+                                    onClick={() => goToProfilePage()}>
+                                    <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
+                                </IonButton>
+                            </div>
+                            <p><strong>Manage the visibility of your profile informations</strong></p>
+
                             <div className="profile-genre-header">
                                 <IonLabel>Location</IonLabel>
                                 <div className="profile-toggle-row">
@@ -222,30 +235,27 @@ const ProfileSettings: React.FC = () => {
                             <Controller
                                 control={control}
                                 name="location"
-                                render={({ field: locationField, fieldState }) => (
+                                render={({ field: locationField }) => (
                                     <>
-                                        <IonInput
-                                            fill="outline"
-                                            class="custom"
-                                            className={fieldState.error ? 'ion-invalid ion-touched' : 'ion-valid'}
-                                            value={locationField.value}
-                                            errorText={fieldState.error?.message}
-                                            onIonInput={(event) => locationField.onChange(event.detail.value ?? '')}
-                                            onIonBlur={locationField.onBlur}
-                                        />
-                                        <IonButton
-                                            fill="outline"
-                                            size="small"
-                                            disabled={isLocating}
-                                            onClick={() => handleUseMyLocation(locationField.onChange)}
-                                        >
-                                            {isLocating ? 'Locating...' : 'Use my location'}
-                                        </IonButton>
-                                        {!!locationError && (
+                                        <div className="profile-genre-header">
+
+                                            <IonNote color="secondary">{isLocating ? 'Locating...' : 'Use my location'}</IonNote>
+                                            <IonButton className="button-width"
+                                                fill="clear"
+                                                size="small"
+                                                disabled={isLocating}
+                                                onClick={() => handleUseMyLocation(locationField.onChange)}>
+                                                <IonIcon size='large' icon={locateOutline} slot="icon-only"></IonIcon>
+                                            </IonButton>
+                                        </div>
+                                        {!!locationError ? (
                                             <IonText color="danger">
                                                 <p className="profile-inline-message">{locationError}</p>
                                             </IonText>
-                                        )}
+
+                                        ) : <IonText color="secondary">
+                                            <p className="profile-inline-message">{locationField.value}</p>
+                                        </IonText>}
                                     </>
                                 )}
                             />
@@ -357,14 +367,18 @@ const ProfileSettings: React.FC = () => {
                 )}
             />
 
+            {!!formError && (
+                <IonText color="danger">
+                    <p className="profile-inline-message">{formError}</p>
+                </IonText>
+            )}
+
             <div className="button-group">
                 <IonButton fill="outline" onClick={() => {
                     reset();
                     setFormError(null)
                 }}>Cancel</IonButton>
                 <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
-
-
             </div>
 
         </form>

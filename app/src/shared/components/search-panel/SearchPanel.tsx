@@ -270,14 +270,17 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
   }, [friendships, userId]);
 
   const goToRoom = (roomId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/room/${roomId}`, 'forward');
   };
 
   const goToPlaylist = (playlistId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/playlist/${playlistId}`, 'forward');
   };
 
   const goToProfile = (profileUserId: string) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/profile/${profileUserId}`, 'forward');
   };
 
@@ -312,8 +315,8 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ fillHeight = false }) => {
   return (
     <IonCard className={fillHeight ? 'stretch-card search-panel-card' : 'search-panel-card'}>
       <IonCardHeader>
-        <IonCardTitle>Search</IonCardTitle>
-        <IonCardSubtitle>Search for public rooms and collaborative playlists</IonCardSubtitle>
+        {/* <IonCardTitle>Search</IonCardTitle> */}
+        <IonCardSubtitle>Search for public rooms, collaborative playlists and users</IonCardSubtitle>
       </IonCardHeader>
       <div className='separator'></div>
       <IonSegment

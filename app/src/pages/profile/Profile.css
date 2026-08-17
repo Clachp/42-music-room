@@ -98,12 +98,7 @@
     gap: 12px;
 }
 
-.profile-genre-section {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    padding: 8px 0;
-}
+
 
 .profile-genre-picker {
     margin-top: 8px;
