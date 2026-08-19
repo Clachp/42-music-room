@@ -13,9 +13,10 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
-  useIonRouter
+  useIonRouter,
+  useIonViewWillEnter
 } from '@ionic/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Profile.css';
 import { getProfile, type Profile as ProfileData } from '@services/Profile.service';
@@ -44,9 +45,8 @@ const Profile: React.FC = () => {
     }
   };
 
-  useEffect(() => {
+  useIonViewWillEnter(() => {
     void loadProfile();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   return (
