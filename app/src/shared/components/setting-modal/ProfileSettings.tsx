@@ -209,15 +209,14 @@ const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfil
                 render={({ field }) => (
                     <IonItem>
                         <div className="profile-genre-section">
-                            <div className="profile-genre-header">
-                                <IonNote color="secondary">View my Profile page</IonNote>
-                                <IonButton className="button-width"
-                                    fill="clear"
-                                    shape="round"
-                                    color="primary"
+                            <div className="center-content">
+                                {/* <IonIcon size='large' color="secondary" icon={personCircleOutline} slot="icon-only"></IonIcon> */}
+                                <IonButton 
+                    
                                     title="View my Profile page"
                                     onClick={() => goToProfilePage()}>
-                                    <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
+                                    View my Profile page
+
                                 </IonButton>
                             </div>
                             <p><strong>Manage the visibility of your profile informations</strong></p>
@@ -237,15 +236,15 @@ const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfil
                                 name="location"
                                 render={({ field: locationField }) => (
                                     <>
-                                        <div className="profile-genre-header">
-
-                                            <IonNote color="secondary">{isLocating ? 'Locating...' : 'Use my location'}</IonNote>
-                                            <IonButton className="button-width"
+                                        <div className="center-content">
+                                            {/* <IonIcon size='large' color="secondary" icon={locateOutline} slot="icon-only"></IonIcon> */}
+                                            <IonButton
+                                                title="Use my location"
                                                 fill="clear"
-                                                size="small"
+                                                color="secondary"
                                                 disabled={isLocating}
                                                 onClick={() => handleUseMyLocation(locationField.onChange)}>
-                                                <IonIcon size='large' icon={locateOutline} slot="icon-only"></IonIcon>
+                                                {isLocating ? 'Locating...' : 'Use my location'}
                                             </IonButton>
                                         </div>
                                         {!!locationError ? (
@@ -270,7 +269,7 @@ const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfil
                 render={({ field }) => (
                     <IonItem>
                         <div className="profile-genre-section">
-                            <div className="profile-genre-header">
+                            <div className="profile-genre-header space-between">
                                 <IonLabel>Music preferences</IonLabel>
                                 <div className="profile-toggle-row">
                                     <IonToggle labelPlacement="start"

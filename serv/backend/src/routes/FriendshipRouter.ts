@@ -5,4 +5,5 @@ import { withAuth } from "@middlewares/auth.middleware";
 router.post("/api/friends/request", withAuth(FriendshipHandler.sendRequest));
 router.get("/api/friends", withAuth(FriendshipHandler.list));
 router.post("/api/friends/:id/respond", withAuth(FriendshipHandler.respond));
+router.delete("/api/friends/:id", withAuth(FriendshipHandler.remove));
 router.get("/api/friends/stream", withAuth(FriendshipHandler.stream));

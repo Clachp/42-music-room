@@ -50,9 +50,16 @@ export async function respondFriendRequest(id: number, accept: boolean): Promise
   });
 }
 
+export async function removeFriendship(id: number): Promise<Friendship> {
+  return request<Friendship>(`/api/friends/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export type FriendshipStreamEvent =
   | { type: 'request'; friendship: Friendship }
-  | { type: 'response'; friendship: Friendship };
+  | { type: 'response'; friendship: Friendship }
+  | { type: 'removed'; friendship: Friendship };
 
 export function openFriendshipStream(onEvent: (data: FriendshipStreamEvent) => void): () => void {
   const url = `${API_BASE_URL}/api/friends/stream`;
