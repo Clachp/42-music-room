@@ -1,3 +1,18 @@
+.search-panel-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.search-panel-card:not(.stretch-card) {
+    max-height: 80vh;
+}
+
+.search-panel-card ion-segment-view {
+    flex: 1;
+    min-height: 0;
+}
+
 .search-panel-card .separator {
     width: 100%;
     border-top: solid white 1px;
