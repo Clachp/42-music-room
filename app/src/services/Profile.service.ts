@@ -16,6 +16,7 @@ export interface ProfilePlaylistSummary {
 export interface ProfileFriendSummary {
   id: string;
   name: string | null;
+  email: string | null;
 }
 
 export interface Profile {
