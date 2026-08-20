@@ -52,6 +52,21 @@ export class FriendshipHandler {
     }
   };
 
+  static remove = async (req: Request, params: Record<string, string>): Promise<Response> => {
+    try {
+      const user = getUser(req);
+      if (!user) throw new AuthenticationError();
+
+      const id = Number(params.id);
+      if (isNaN(id)) throw new BadRequestError("Invalid friend request id");
+
+      const friendship = await FriendshipService.removeFriendship(user.id, id);
+      return json(friendship);
+    } catch (err) {
+      return handleError(err);
+    }
+  };
+
   static stream = async (req: Request): Promise<Response> => {
     const user = getUser(req);
     if (!user) {

@@ -13,9 +13,10 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
-  useIonRouter
+  useIonRouter,
+  useIonViewWillEnter
 } from '@ionic/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import './Profile.css';
 import { getProfile, type Profile as ProfileData } from '@services/Profile.service';
@@ -44,9 +45,8 @@ const Profile: React.FC = () => {
     }
   };
 
-  useEffect(() => {
+  useIonViewWillEnter(() => {
     void loadProfile();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   return (
@@ -83,19 +83,21 @@ const Profile: React.FC = () => {
               <h1>{profile.name ?? profile.email}</h1>
 
               <div className="profile-section">
-                <p className="profile-field-label">Email</p>
-                <p>{profile.email}</p>
+                <IonItem>
+                  <IonLabel color="medium">Email</IonLabel>
+                  <IonText>{profile.email}</IonText>
+                </IonItem>
 
-                {!!profile.location && (
-                  <>
-                    <p className="profile-field-label">Location</p>
-                    <p>{profile.location}</p>
-                  </>
+                {!!profile.location && profile.locationVisibility === 'PUBLIC' && (
+                  <IonItem>
+                    <IonLabel color="medium">Location</IonLabel>
+                    <IonText slot="end">{profile.location}</IonText>
+                  </IonItem>
                 )}
 
-                {profile.musicPreferences.length > 0 && (
-                  <>
-                    <p className="profile-field-label">Music preferences</p>
+                {profile.musicPreferences.length > 0 && profile.musicPreferencesVisibility === 'PUBLIC' && (
+                  <IonItem>
+                    <IonLabel color="medium">Music preferences</IonLabel>
                     <div className="profile-genre-chips">
                       {profile.musicPreferences.map((genre) => (
                         <IonChip key={genre}>
@@ -103,50 +105,50 @@ const Profile: React.FC = () => {
                         </IonChip>
                       ))}
                     </div>
-                  </>
+                  </IonItem>
+                )}
+
+                {!!profile.room && profile.roomVisibility === 'PUBLIC' && (
+                  <IonItem>
+                    <IonLabel color="medium">Room</IonLabel>
+                    <IonText slot="end">{profile.room.name}</IonText>
+                  </IonItem>
+                )}
+
+
+                {profile.playlists.length > 0 && profile.playlistsVisibility === 'PUBLIC' && (
+                  <div>
+                    <IonLabel color="medium">Playlists</IonLabel>
+                    <IonList>
+                      {profile.playlists.map((playlist) => (
+                        <IonItem
+                          key={playlist.id}
+                          button={true}
+                          onClick={() => router.push(`/playlist/${playlist.id}`, 'forward')}
+                        >
+                          <IonLabel>{playlist.name}</IonLabel>
+                        </IonItem>
+                      ))}
+                    </IonList>
+                  </div>
+                )}
+
+                {profile.friends.length > 0 && profile.friendsVisibility === 'PUBLIC' && (
+                  <div>
+                    <IonText color="medium" className="margin-left-16">
+                      Friends
+                    </IonText>
+                    <IonList>
+                      {profile.friends.map((friend) => (
+                        <IonItem key={friend.id}>
+                          <IonLabel>{friend.name ?? 'Unnamed user'}</IonLabel>
+                        </IonItem>
+                      ))}
+                    </IonList>
+
+                  </div>
                 )}
               </div>
-
-              {!!profile.room && (
-                <div className="profile-section">
-                  <p className="profile-field-label">Room</p>
-                  <IonList>
-                    <IonItem button={true} onClick={() => router.push(`/room/${profile.room!.id}`, 'forward')}>
-                      <IonLabel>{profile.room.name}</IonLabel>
-                    </IonItem>
-                  </IonList>
-                </div>
-              )}
-
-              {profile.playlists.length > 0 && (
-                <div className="profile-section">
-                  <p className="profile-field-label">Playlists</p>
-                  <IonList>
-                    {profile.playlists.map((playlist) => (
-                      <IonItem
-                        key={playlist.id}
-                        button={true}
-                        onClick={() => router.push(`/playlist/${playlist.id}`, 'forward')}
-                      >
-                        <IonLabel>{playlist.name}</IonLabel>
-                      </IonItem>
-                    ))}
-                  </IonList>
-                </div>
-              )}
-
-              {profile.friends.length > 0 && (
-                <div className="profile-section">
-                  <p className="profile-field-label">Friends</p>
-                  <IonList>
-                    {profile.friends.map((friend) => (
-                      <IonItem key={friend.id}>
-                        <IonLabel>{friend.name ?? 'Unnamed user'}</IonLabel>
-                      </IonItem>
-                    ))}
-                  </IonList>
-                </div>
-              )}
             </div>
           </div>
         )}

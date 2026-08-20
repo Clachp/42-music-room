@@ -318,20 +318,18 @@ export class RoomService {
 
     const orderedQueueItems = sortQueueItems(queueItems);
 
-    await Promise.all(
-      orderedQueueItems.map((item, index) => {
-        const nextPosition = index + 1;
+    for (const [index, item] of orderedQueueItems.entries()) {
+      const nextPosition = index + 1;
 
-        if (item.position === nextPosition) {
-          return Promise.resolve(item);
-        }
+      if (item.position === nextPosition) {
+        continue;
+      }
 
-        return tx.queueItem.update({
-          where: { id: item.id },
-          data: { position: nextPosition }
-        });
-      })
-    );
+      await tx.queueItem.update({
+        where: { id: item.id },
+        data: { position: nextPosition }
+      });
+    }
 
     return orderedQueueItems.map((item, index) => ({
       ...item,
@@ -573,19 +571,17 @@ export class RoomService {
 
   static async voteOnQueueItem({ queueItemId, userId, voteStatus }: VoteOnQueueItemInput) {
     return prisma.$transaction(async (tx) => {
-      const [user, queueItem] = await Promise.all([
-        tx.user.findUnique({
-          where: { id: userId },
-          select: { id: true }
-        }),
-        tx.queueItem.findUnique({
-          where: { id: queueItemId },
-          select: {
-            id: true,
-            roomId: true
-          }
-        })
-      ]);
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true }
+      });
+      const queueItem = await tx.queueItem.findUnique({
+        where: { id: queueItemId },
+        select: {
+          id: true,
+          roomId: true
+        }
+      });
 
       if (!user || !queueItem) {
         return null;
@@ -613,80 +609,74 @@ export class RoomService {
       });
 
       if (existingVote?.voteStatus === voteStatus) {
-        await Promise.all([
-          tx.vote.delete({
-            where: { id: existingVote.id }
-          }),
-          tx.queueItem.update({
-            where: { id: queueItemId },
-            data:
-              voteStatus === "upvote"
-                ? {
-                    upvote: {
-                      decrement: 1
-                    }
+        await tx.vote.delete({
+          where: { id: existingVote.id }
+        });
+        await tx.queueItem.update({
+          where: { id: queueItemId },
+          data:
+            voteStatus === "upvote"
+              ? {
+                  upvote: {
+                    decrement: 1
                   }
-                : {
-                    downvote: {
-                      decrement: 1
-                    }
+                }
+              : {
+                  downvote: {
+                    decrement: 1
                   }
-          })
-        ]);
+                }
+        });
       } else if (existingVote) {
-        await Promise.all([
-          tx.vote.update({
-            where: { id: existingVote.id },
-            data: { voteStatus }
-          }),
-          tx.queueItem.update({
-            where: { id: queueItemId },
-            data:
-              voteStatus === "upvote"
-                ? {
-                    upvote: {
-                      increment: 1
-                    },
-                    downvote: {
-                      decrement: 1
-                    }
+        await tx.vote.update({
+          where: { id: existingVote.id },
+          data: { voteStatus }
+        });
+        await tx.queueItem.update({
+          where: { id: queueItemId },
+          data:
+            voteStatus === "upvote"
+              ? {
+                  upvote: {
+                    increment: 1
+                  },
+                  downvote: {
+                    decrement: 1
                   }
-                : {
-                    upvote: {
-                      decrement: 1
-                    },
-                    downvote: {
-                      increment: 1
-                    }
+                }
+              : {
+                  upvote: {
+                    decrement: 1
+                  },
+                  downvote: {
+                    increment: 1
                   }
-          })
-        ]);
+                }
+        });
       } else {
-        await Promise.all([
-          tx.vote.create({
-            data: {
-              queueItemId,
-              roomId: queueItem.roomId,
-              userId,
-              voteStatus
-            }
-          }),
-          tx.queueItem.update({
-            where: { id: queueItemId },
-            data:
-              voteStatus === "upvote"
-                ? {
-                    upvote: {
-                      increment: 1
-                    }
+        await tx.vote.create({
+          data: {
+            queueItemId,
+            roomId: queueItem.roomId,
+            userId,
+            voteStatus
+          }
+        });
+        await tx.queueItem.update({
+          where: { id: queueItemId },
+          data:
+            voteStatus === "upvote"
+              ? {
+                  upvote: {
+                    increment: 1
                   }
-                : {
-                    downvote: {
-                      increment: 1
-                    }
+                }
+              : {
+                  downvote: {
+                    increment: 1
                   }
-          })
-        ]);
+                }
+        });
       }
 
       await this.normalizeQueuePositions(tx, queueItem.roomId);
