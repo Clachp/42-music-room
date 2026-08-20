@@ -25,7 +25,7 @@ import {
   IonToolbar,
   useIonAlert
 } from '@ionic/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { addOutline, openOutline, peopleOutline, settingsOutline, trashOutline } from 'ionicons/icons';
 import './Playlist.css';
@@ -68,6 +68,7 @@ const Playlist: React.FC = () => {
   const [editIsPublic, setEditIsPublic] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [editError, setEditError] = useState('');
+  const discardEditConfirmedRef = useRef(false);
 
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [allUsers, setAllUsers] = useState<UserSummary[]>([]);
@@ -217,6 +218,44 @@ const Playlist: React.FC = () => {
         }
       ]
     });
+  };
+
+  const isEditDirty = !!playlist && (editName.trim() !== playlist.name || editIsPublic !== playlist.isPublic);
+
+  useEffect(() => {
+    if (isEditModalOpen) discardEditConfirmedRef.current = false;
+  }, [isEditModalOpen]);
+
+  const confirmDiscardEditIfNeeded = async () => {
+    if (discardEditConfirmedRef.current) return true;
+    if (!isEditDirty) return true;
+
+    return new Promise<boolean>((resolve) => {
+      presentAlert({
+        header: 'Unsaved changes',
+        message: 'You have unsaved changes to this playlist. Discard them?',
+        buttons: [
+          { text: 'Keep editing', role: 'cancel', handler: () => resolve(false) },
+          {
+            text: 'Discard changes',
+            role: 'destructive',
+            handler: () => {
+              discardEditConfirmedRef.current = true;
+              if (playlist) {
+                setEditName(playlist.name);
+                setEditIsPublic(playlist.isPublic);
+              }
+              setEditError('');
+              resolve(true);
+            }
+          }
+        ]
+      });
+    });
+  };
+
+  const handleEditModalCloseClick = async () => {
+    if (await confirmDiscardEditIfNeeded()) setIsEditModalOpen(false);
   };
 
   const openEditModal = () => {
@@ -466,12 +505,16 @@ const Playlist: React.FC = () => {
           </>
         )}
 
-        <IonModal isOpen={isEditModalOpen} onDidDismiss={() => setIsEditModalOpen(false)}>
+        <IonModal
+          isOpen={isEditModalOpen}
+          canDismiss={confirmDiscardEditIfNeeded}
+          onDidDismiss={() => setIsEditModalOpen(false)}
+        >
           <IonHeader>
             <IonToolbar>
               <IonTitle>Settings</IonTitle>
               <IonButtons slot="end">
-                <IonButton onClick={() => setIsEditModalOpen(false)}>Close</IonButton>
+                <IonButton onClick={() => void handleEditModalCloseClick()}>Close</IonButton>
               </IonButtons>
             </IonToolbar>
           </IonHeader>
@@ -497,7 +540,7 @@ const Playlist: React.FC = () => {
                 </IonText>
               )}
               <div className="playlist-edit-actions">
-                <IonButton onClick={() => void handleSaveEdit()} disabled={isSaving}>
+                <IonButton onClick={() => void handleSaveEdit()} disabled={isSaving || !isEditDirty}>
                   {isSaving ? 'Saving...' : 'Save'}
                 </IonButton>
                 {isOwner && (

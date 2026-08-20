@@ -1,10 +1,10 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonAlert, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
 import authSchema, { UpdateBody } from "@shared/validations/auth.schema";
 import { Controller, Resolver, useForm } from "react-hook-form";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateUser, deleteUser } from "@/services/User.service";
 import { getErrorMessage } from "@/services/apiFetch";
@@ -29,9 +29,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [isEdit, setIsEdit] = useState<boolean>(false);
   const [presentToast] = useIonToast();
+  const [presentAlert] = useIonAlert();
+  const [isProfileDirty, setIsProfileDirty] = useState(false);
+  const discardConfirmedRef = useRef(false);
 
   const [openDeleteModal, setOpenDeleteModal] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (isModalOpen) discardConfirmedRef.current = false;
+  }, [isModalOpen]);
 
   const resolver: Resolver<UpdateBody> = useCallback(
     async (values, context, options) => {
@@ -48,6 +54,38 @@ const SettingsModal: React.FC<SettingsProps> = ({
     }
   });
   const password = watch('password');
+
+  const confirmDiscardIfNeeded = useCallback(async () => {
+    if (discardConfirmedRef.current) return true;
+    if (!isProfileDirty && !(isEdit && isDirty)) return true;
+
+    return new Promise<boolean>((resolve) => {
+      presentAlert({
+        header: 'Unsaved changes',
+        message: 'You have unsaved changes. Discard them?',
+        buttons: [
+          { text: 'Keep editing', role: 'cancel', handler: () => resolve(false) },
+          {
+            text: 'Discard changes',
+            role: 'destructive',
+            handler: () => {
+              discardConfirmedRef.current = true;
+              if (isEdit && isDirty) {
+                reset();
+                setIsEdit(false);
+                setFormError(null);
+              }
+              resolve(true);
+            }
+          }
+        ]
+      });
+    });
+  }, [isProfileDirty, isEdit, isDirty, presentAlert, reset]);
+
+  const handleCloseClick = async () => {
+    if (await confirmDiscardIfNeeded()) closeModal();
+  };
 
   const onSubmit = async (data: UpdateBody) => {
     setFormError(null);
@@ -98,12 +136,12 @@ const SettingsModal: React.FC<SettingsProps> = ({
 
   return (
     <>
-      <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
+      <IonModal isOpen={isModalOpen} canDismiss={confirmDiscardIfNeeded} onDidDismiss={closeModal}>
         <IonHeader>
           <IonToolbar>
             <IonTitle>Settings</IonTitle>
             <IonButtons slot="end">
-              <IonButton onClick={closeModal}>Close</IonButton>
+              <IonButton onClick={() => void handleCloseClick()}>Close</IonButton>
             </IonButtons>
           </IonToolbar>
         </IonHeader>
@@ -114,7 +152,11 @@ const SettingsModal: React.FC<SettingsProps> = ({
                 <IonLabel>My Profile</IonLabel>
               </IonItem>
               <div slot="content">
-                <ProfileSettings goToProfilePage={goToProfilePage} />
+                <ProfileSettings
+                  goToProfilePage={goToProfilePage}
+                  isModalOpen={isModalOpen}
+                  onDirtyChange={setIsProfileDirty}
+                />
               </div>
             </IonAccordion>
             <IonAccordion value="account">

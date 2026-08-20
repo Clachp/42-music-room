@@ -81,7 +81,13 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
     );
 };
 
-const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfilePage }) => {
+type ProfileSettingsProps = {
+    goToProfilePage: () => void;
+    isModalOpen: boolean;
+    onDirtyChange?: (isDirty: boolean) => void;
+};
+
+const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isModalOpen, onDirtyChange }) => {
     const { user } = useAuth();
     const deviceInfo = useDeviceInfo();
     const [formError, setFormError] = useState<string | null>(null);
@@ -91,6 +97,7 @@ const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfil
     const [genresError, setGenresError] = useState('');
     const [isLocating, setIsLocating] = useState(false);
     const [locationError, setLocationError] = useState('');
+    const [loadedProfile, setLoadedProfile] = useState<ProfileData | null>(null);
     const [presentToast] = useIonToast();
 
     const {
@@ -119,7 +126,10 @@ const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfil
 
         getProfile(user.id)
             .then((data) => {
-                if (!cancelled) reset(buildDefaultValues(data));
+                if (!cancelled) {
+                    setLoadedProfile(data);
+                    reset(buildDefaultValues(data));
+                }
             })
             .catch((err) => {
                 if (!cancelled) setFormError(getErrorMessage(err, 'Unable to load your profile.'));
@@ -129,6 +139,17 @@ const ProfileSettings: React.FC<{ goToProfilePage: () => void }> = ({ goToProfil
             cancelled = true;
         };
     }, [user, reset]);
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty, onDirtyChange]);
+
+    useEffect(() => {
+        if (!isModalOpen && loadedProfile) {
+            reset(buildDefaultValues(loadedProfile));
+            setFormError(null);
+        }
+    }, [isModalOpen, loadedProfile, reset]);
 
     useEffect(() => {
         if (!spotifySession) return;
