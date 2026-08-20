@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { updateUser, deleteUser } from "@/services/User.service";
 import { getErrorMessage } from "@/services/apiFetch";
 import { useHistory } from 'react-router-dom';
-import './SettingModal.css';
+import './Settings.css';
 import ProfileSettings from "./ProfileSettings";
 
 
@@ -148,7 +148,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
         <IonContent className='ion-padding'>
           <IonAccordionGroup className='ion-margin'>
             <IonAccordion value="profile">
-              <IonItem slot="header" color="light">
+              <IonItem slot="header">
                 <IonLabel>My Profile</IonLabel>
               </IonItem>
               <div slot="content">
@@ -160,18 +160,18 @@ const SettingsModal: React.FC<SettingsProps> = ({
               </div>
             </IonAccordion>
             <IonAccordion value="account">
-              <IonItem slot="header" color="light">
+              <IonItem slot="header">
                 <IonLabel>My Account</IonLabel>
               </IonItem>
 
-              {isEdit ? <div slot="content" className="profile-content">
-                <form className="setting-form" onSubmit={handleSubmit(onSubmit)}>
+              {isEdit ? <div slot="content" className="settings-content">
+                <form className="settings-form" onSubmit={handleSubmit(onSubmit)}>
                   <Controller
                     control={control}
                     name="username"
                     render={({ field }) => (
-                      <div>
-                        <p><strong>username</strong></p>
+                      <IonItem className="space-between">
+                        <IonLabel color="medium">username</IonLabel>
                         <IonInput
                           class="custom"
                           className={errors.username ? 'ion-invalid ion-touched' : 'ion-valid'}
@@ -181,15 +181,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
                           onIonBlur={field.onBlur}
                         />
-                      </div>
+                      </IonItem>
                     )}
                   />
                   <Controller
                     control={control}
                     name="email"
                     render={({ field }) => (
-                      <div>
-                        <p><strong>email address</strong></p>
+                      <IonItem className="space-between">
+                        <IonLabel color="medium">email address</IonLabel>
                         <IonInput
                           type="email"
                           class="custom"
@@ -199,15 +199,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
                           onIonBlur={field.onBlur}
                         />
-                      </div>
+                      </IonItem>
                     )}
                   />
                   <Controller
                     control={control}
                     name="password"
                     render={({ field }) => (
-                      <div>
-                        <p><strong>new password </strong><span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
+                      <IonItem className="space-between">
+                        <IonLabel color="medium">new password<span style={{ opacity: 0.5, fontWeight: 400 }}> (optional)</span></IonLabel>
                         <IonInput
                           type="password"
                           class="custom"
@@ -219,7 +219,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         >
                           <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
                         </IonInput>
-                      </div>
+                      </IonItem>
                     )}
                   />
                   {password && (
@@ -227,8 +227,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
                       control={control}
                       name="password_confirmation"
                       render={({ field }) => (
-                        <div>
-                          <p><strong>confirm new password</strong></p>
+                        <IonItem>
+                          <IonLabel color="medium">confirm new password</IonLabel>
                           <IonInput
                             type="password"
                             class="custom"
@@ -240,7 +240,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           >
                             <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
                           </IonInput>
-                        </div>
+                        </IonItem>
                       )}
                     />
                   )}
@@ -257,15 +257,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                 </form>
                 {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
               </div> :
-                <div slot="content" className="profile-content">
-                  <div>
-                    <p><strong>username</strong></p>
+                <div slot="content" className="settings-content">
+                  <IonItem className="space-between">
+                    <IonLabel color="medium">username</IonLabel>
                     <p>{user?.name ?? '—'}</p>
-                  </div>
-                  <div>
-                    <p><strong>email</strong></p>
+                  </IonItem>
+                  <IonItem className="space-between">
+                    <IonLabel color="medium">email</IonLabel>
                     <p>{user?.email ?? '—'}</p>
-                  </div>
+                  </IonItem>
                   <div className="button-group">
 
                     <IonButton onClick={() => {
@@ -276,13 +276,12 @@ const SettingsModal: React.FC<SettingsProps> = ({
                     </IonButton>
                   </div>
                 </div>
-
               }
 
 
             </IonAccordion>
             <IonAccordion value="spotify">
-              <IonItem slot="header" color="light">
+              <IonItem slot="header">
                 <IonLabel>Spotify settings</IonLabel>
               </IonItem>
               <div slot="content" className="user-settings-container">

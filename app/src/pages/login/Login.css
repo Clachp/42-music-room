@@ -20,6 +20,13 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+.auth-logo {
+  width: 64px;
+  height: 64px;
+  color: var(--ion-color-primary, #3880ff);
+  align-self: center;
+}
+
 .auth-card h1 {
   font-size: 1.4rem;
   font-weight: 700;

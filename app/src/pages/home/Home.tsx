@@ -86,10 +86,12 @@ const Home: React.FC = () => {
   );
 
   const goToRoom = (roomId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/room/${roomId}`, 'forward');
   };
 
   const goToPlaylist = (playlistId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/playlist/${playlistId}`, 'forward');
   };
 
@@ -240,6 +242,7 @@ const Home: React.FC = () => {
   }, [userId]);
 
   const goToProfile = (profileUserId: string) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/profile/${profileUserId}`, 'forward');
   };
 
@@ -327,23 +330,24 @@ const Home: React.FC = () => {
   };
 
   const goToSearch = () => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push('/search', 'forward');
   };
 
   return (
     <IonPage>
-      <Header  headerMessage={user && user.name ? `Hello ${user.name}` : undefined} />
+      <Header headerMessage={user && user.name ? `Hello ${user.name}` : undefined} />
       <IonContent fullscreen className="ion-padding">
-         {!isDesktop && (
-              <IonFab slot="fixed" vertical="top" horizontal="end">
+        {!isDesktop && (
+          <IonFab slot="fixed" vertical="top" horizontal="end">
 
-              <IonFabButton  size="small" onClick={goToSearch} title="Search">
-                <IonIcon icon={searchOutline} />
-              </IonFabButton>
-              </IonFab>
-            )}
+            <IonFabButton size="small" onClick={goToSearch} title="Search">
+              <IonIcon icon={searchOutline} />
+            </IonFabButton>
+          </IonFab>
+        )}
         <div className='home-container'>
-           
+
           <div className='top-home-container'>
             <IonCard>
               <IonCardHeader>
@@ -419,21 +423,13 @@ const Home: React.FC = () => {
                   {!isLoadingFriendships && !friendshipsError && acceptedFriends.length > 0 && (
                     <IonList>
                       {acceptedFriends.map((friend) => (
-                        <IonItem key={friend.id}>
-                          <IonLabel>
-                            <h2>{friend.name ?? friend.email}</h2>
-                            {friend.name && <p>{friend.email}</p>}
-                          </IonLabel>
-                          <IonButton
-                            shape="round"
-                            color="primary"
-                            fill="clear"
-                            title="View Profile"
+                        <>
+                          <IonItem
+                            key={friend.id}
+                            button={true}
                             onClick={() => goToProfile(friend.id)}
-                          >
-                            <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
-                          </IonButton>
-                        </IonItem>
+                          ><IonLabel>{friend.name || friend.email}</IonLabel></IonItem>
+                        </>
                       ))}
                     </IonList>
                   )}

@@ -11,7 +11,7 @@ import { closeCircleOutline, locateOutline, personCircleOutline } from "ionicons
 import { useEffect, useState, type DragEvent } from "react";
 import { Controller, Resolver, useForm } from "react-hook-form";
 import { useDeviceInfo } from "@/shared/hooks/useDeviceInfo";
-import "./ProfileSettings.css";
+import "./Settings.css";
 
 type GenreChipPickerProps = {
     availableGenres: string[];
@@ -49,14 +49,14 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
     };
 
     return (
-        <div className="profile-settings-genre-picker">
+        <div className="settings-genre-picker">
             <div
-                className="profile-settings-genre-dropzone"
+                className="settings-genre-dropzone"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={handleDrop}
             >
                 {selected.length === 0 && (
-                    <p className="profile-settings-genre-placeholder">Drag genres here, or tap one below to add it.</p>
+                    <p className="settings-genre-placeholder">Drag genres here, or tap one below to add it.</p>
                 )}
                 {selected.map((genre) => (
                     <IonChip key={genre} onClick={() => removeGenre(genre)}>
@@ -65,7 +65,7 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
                     </IonChip>
                 ))}
             </div>
-            <div className="profile-settings-genre-available">
+            <div className="settings-genre-available">
                 {unselectedGenres.map((genre) => (
                     <IonChip
                         key={genre}
@@ -208,19 +208,13 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
         }
     };
 
-    // const handleCancelEdit = () => {
-    //     if (!profile) return;
-    //     reset(buildDefaultValues(profile));
-    //     setFormError(null);
-    // };
-
     return (
-        <form className="profile-settings-form" onSubmit={handleSubmit(onSubmit)}>
+        <form className="settings-form" onSubmit={handleSubmit(onSubmit)}>
 
             {deviceInfo && (
-                <IonItem>
+                <IonItem lines="none">
                     <IonText color="secondary"> Connected on </IonText>
-                    <IonText slot="end" color="medium"> {deviceInfo.model} ({deviceInfo.operatingSystem} {deviceInfo.osVersion})</IonText>
+                    <IonText slot="end"> {deviceInfo.model} ({deviceInfo.operatingSystem} {deviceInfo.osVersion})</IonText>
                 </IonItem>
             )}
 
@@ -228,59 +222,51 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                 control={control}
                 name="locationVisibility"
                 render={({ field }) => (
-                    <IonItem>
-                        <div className="profile-settings-genre-section">
-                            <div className="profile-settings-center-content">
-                                {/* <IonIcon size='large' color="secondary" icon={personCircleOutline} slot="icon-only"></IonIcon> */}
-                                <IonButton 
-                    
-                                    title="View my Profile page"
-                                    onClick={() => goToProfilePage()}>
-                                    View my Profile page
+                    <div>
+                        <IonButton className="settings-center-content"
+                            title="View my Profile page"
+                            onClick={() => goToProfilePage()}>
+                            View my Profile page
+                        </IonButton>
 
-                                </IonButton>
+                        <p className="margin-left-16"><strong>Manage the visibility of your profile informations</strong></p>
+
+                        <IonItem className="settings-genre-header">
+                            <IonLabel color="medium">Location</IonLabel>
+                            <div className="settings-toggle-row">
+                                <IonToggle labelPlacement="start"
+                                    checked={field.value === 'PUBLIC'}
+                                    onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                                >public</IonToggle>
                             </div>
-                            <p><strong>Manage the visibility of your profile informations</strong></p>
+                        </IonItem>
 
-                            <div className="profile-settings-genre-header">
-                                <IonLabel>Location</IonLabel>
-                                <div className="profile-settings-toggle-row">
-                                    <IonToggle labelPlacement="start"
-                                        checked={field.value === 'PUBLIC'}
-                                        onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
-                                    >public</IonToggle>
-                                </div>
-                            </div>
-
-                            <Controller
-                                control={control}
-                                name="location"
-                                render={({ field: locationField }) => (
-                                    <>
-                                        <div className="profile-settings-center-content">
-                                            {/* <IonIcon size='large' color="secondary" icon={locateOutline} slot="icon-only"></IonIcon> */}
-                                            <IonButton
-                                                title="Use my location"
-                                                fill="clear"
-                                                color="secondary"
-                                                disabled={isLocating}
-                                                onClick={() => handleUseMyLocation(locationField.onChange)}>
-                                                {isLocating ? 'Locating...' : 'Use my location'}
-                                            </IonButton>
-                                        </div>
-                                        {!!locationError ? (
-                                            <IonText color="danger">
-                                                <p className="profile-settings-inline-message">{locationError}</p>
-                                            </IonText>
-
-                                        ) : <IonText color="secondary">
-                                            <p className="profile-settings-inline-message">{locationField.value}</p>
-                                        </IonText>}
-                                    </>
-                                )}
-                            />
-                        </div>
-                    </IonItem>
+                        <Controller
+                            control={control}
+                            name="location"
+                            render={({ field: locationField }) => (
+                                <>
+                                    <div className="settings-center-content">
+                                        <IonButton
+                                            title="Use my location"
+                                            fill="clear"
+                                            color="secondary"
+                                            disabled={isLocating}
+                                            onClick={() => handleUseMyLocation(locationField.onChange)}>
+                                            {isLocating ? 'Locating...' : 'Use my location'}
+                                        </IonButton>
+                                    </div>
+                                    {!!locationError ? (
+                                        <IonText color="danger">
+                                            <p className="settings-inline-message">{locationError}</p>
+                                        </IonText>
+                                    ) : <IonText color="secondary">
+                                        <p className="settings-inline-message margin-left-16">{locationField.value}</p>
+                                    </IonText>}
+                                </>
+                            )}
+                        />
+                    </div>
                 )}
             />
 
@@ -289,10 +275,10 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                 name="musicPreferencesVisibility"
                 render={({ field }) => (
                     <IonItem>
-                        <div className="profile-settings-genre-section">
-                            <div className="profile-settings-genre-header space-between">
-                                <IonLabel>Music preferences</IonLabel>
-                                <div className="profile-settings-toggle-row">
+                        <div className="settings-genre-section">
+                            <div className="settings-genre-header space-between">
+                                <IonLabel color="medium">Music preferences</IonLabel>
+                                <div className="settings-toggle-row">
                                     <IonToggle labelPlacement="start"
                                         checked={field.value === 'PUBLIC'}
                                         onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
@@ -301,16 +287,16 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                             </div>
 
                             {!spotifySession && (
-                                <IonNote className="profile-settings-genre-placeholder">
+                                <IonNote className="settings-genre-placeholder">
                                     Connect your Spotify account in User Settings to set your music preferences.
                                 </IonNote>
                             )}
 
-                            {!!spotifySession && isLoadingGenres && <p className="profile-settings-inline-message">Loading genres...</p>}
+                            {!!spotifySession && isLoadingGenres && <p className="settings-inline-message">Loading genres...</p>}
 
                             {!!spotifySession && !isLoadingGenres && !!genresError && (
                                 <IonText color="danger">
-                                    <p className="profile-settings-inline-message">{genresError}</p>
+                                    <p className="settings-inline-message">{genresError}</p>
                                 </IonText>
                             )}
 
@@ -327,7 +313,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                                             />
                                             {!!fieldState.error && (
                                                 <IonText color="danger">
-                                                    <p className="profile-settings-inline-message">{fieldState.error.message}</p>
+                                                    <p className="settings-inline-message">{fieldState.error.message}</p>
                                                 </IonText>
                                             )}
                                         </>
@@ -344,8 +330,8 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                 name="roomVisibility"
                 render={({ field }) => (
                     <IonItem>
-                        <IonLabel>Room</IonLabel>
-                        <div className="profile-settings-toggle-row">
+                        <IonLabel color="medium">Room</IonLabel>
+                        <div className="settings-toggle-row">
                             <IonToggle labelPlacement="start"
                                 checked={field.value === 'PUBLIC'}
                                 onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
@@ -360,8 +346,8 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                 name="playlistsVisibility"
                 render={({ field }) => (
                     <IonItem>
-                        <IonLabel>Playlists</IonLabel>
-                        <div className="profile-settings-toggle-row">
+                        <IonLabel color="medium">Playlists</IonLabel>
+                        <div className="settings-toggle-row">
                             <IonToggle labelPlacement="start"
                                 checked={field.value === 'PUBLIC'}
                                 onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
@@ -376,8 +362,8 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                 name="friendsVisibility"
                 render={({ field }) => (
                     <IonItem>
-                        <IonLabel>Friends</IonLabel>
-                        <div className="profile-settings-toggle-row">
+                        <IonLabel color="medium">Friends</IonLabel>
+                        <div className="settings-toggle-row">
                             <IonToggle labelPlacement="start"
                                 checked={field.value === 'PUBLIC'}
                                 onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
@@ -389,7 +375,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
 
             {!!formError && (
                 <IonText color="danger">
-                    <p className="profile-settings-inline-message">{formError}</p>
+                    <p className="settings-inline-message">{formError}</p>
                 </IonText>
             )}
 

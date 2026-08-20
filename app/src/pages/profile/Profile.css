@@ -51,3 +51,14 @@
 .margin-left-16 {
     margin-left: 16px;
 }
+
+.space-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.flex-column {
+    display: flex;
+    flex-direction: column;
+}
