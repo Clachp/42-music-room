@@ -1,9 +1,11 @@
 import { PlaylistService } from "@services/PlaylistService";
+import type { SpotifySearchType } from "@services/SpotifyService";
 import { getUser } from "@middlewares/auth.middleware";
 import { handleError, BadRequestError, AuthenticationError } from "@lib/errors";
 import { json } from "@lib/response";
 
 const encoder = new TextEncoder();
+const VALID_SEARCH_TYPES: SpotifySearchType[] = ["artist", "album", "track"];
 
 export class PlaylistHandler {
   static create = async (req: Request): Promise<Response> => {
@@ -215,8 +217,34 @@ export class PlaylistHandler {
       const query = url.searchParams.get("query")?.trim() ?? "";
       if (!query) throw new BadRequestError("Missing query");
 
-      const results = await PlaylistService.searchTracks(user.id, id, query);
+      const typesParam = url.searchParams.get("types");
+      const types = typesParam
+        ? typesParam.split(",").filter((type): type is SpotifySearchType =>
+            VALID_SEARCH_TYPES.includes(type as SpotifySearchType))
+        : ["track"] as SpotifySearchType[];
+
+      const limitParam = Number(url.searchParams.get("limit"));
+      const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 10;
+
+      const results = await PlaylistService.searchTracks(user.id, id, query, types, limit);
       return json(results);
+    } catch (err) {
+      console.error(err);
+      return handleError(err);
+    }
+  };
+
+  static getAlbumTracks = async (req: Request, params: Record<string, string>): Promise<Response> => {
+    try {
+      const user = getUser(req);
+      if (!user) throw new AuthenticationError();
+
+      const id = Number(params["id"]);
+      const albumId = params["albumId"];
+      if (isNaN(id) || !albumId) throw new BadRequestError("Invalid playlist id or albumId");
+
+      const tracks = await PlaylistService.getAlbumTracks(user.id, id, albumId);
+      return json(tracks);
     } catch (err) {
       console.error(err);
       return handleError(err);

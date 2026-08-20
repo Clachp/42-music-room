@@ -68,6 +68,7 @@ const Home: React.FC = () => {
   const [friendshipsError, setFriendshipsError] = useState('');
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [newPlaylistIsPublic, setNewPlaylistIsPublic] = useState(true);
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
   const [createPlaylistError, setCreatePlaylistError] = useState('');
 
@@ -257,9 +258,10 @@ const Home: React.FC = () => {
     setCreatePlaylistError('');
 
     try {
-      const playlist = await createPlaylist(trimmedName, true);
+      const playlist = await createPlaylist(trimmedName, newPlaylistIsPublic);
       setPlaylists((current) => [playlist, ...current]);
       setNewPlaylistName('');
+      setNewPlaylistIsPublic(true);
       setIsCreatePlaylistModalOpen(false);
       goToPlaylist(playlist.id);
     } catch (error) {
@@ -547,6 +549,14 @@ const Home: React.FC = () => {
                   value={newPlaylistName}
                   onIonInput={(event) => setNewPlaylistName(event.detail.value ?? '')}
                 />
+                <IonItem lines="none" className="ion-no-padding">
+                  <IonToggle
+                    checked={newPlaylistIsPublic}
+                    onIonChange={(event) => setNewPlaylistIsPublic(event.detail.checked)}
+                  >
+                    Public playlist
+                  </IonToggle>
+                </IonItem>
                 {!!createPlaylistError && (
                   <IonText color="danger">
                     <p className='home-message'>{createPlaylistError}</p>

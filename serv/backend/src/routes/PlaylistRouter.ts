@@ -15,5 +15,6 @@ router.delete("/playlist/:id/members/:userId", withAuth(PlaylistHandler.removeMe
 router.patch("/playlist/:id/members/:userId", withAuth(PlaylistHandler.updateMemberRole));
 router.get("/playlist/:id/tracks", withAuth(PlaylistHandler.getTracks));
 router.get("/playlist/:id/tracks/search", withAuth(PlaylistHandler.searchTracks));
+router.get("/playlist/:id/tracks/albums/:albumId", withAuth(PlaylistHandler.getAlbumTracks));
 router.post("/playlist/:id/tracks", withAuth(PlaylistHandler.addTrack));
 router.delete("/playlist/:id/tracks", withAuth(PlaylistHandler.removeTrack));

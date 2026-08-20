@@ -1,5 +1,8 @@
 import { API_BASE_URL } from './types';
 import { apiFetch, RequestError } from './apiFetch';
+import type { SpotifyAlbumSummary, SpotifyArtistSummary, SpotifyTrackSummary } from '@dto';
+
+export type SpotifySearchType = 'artist' | 'album' | 'track';
 
 export type PlaylistRole = 'VIEWER' | 'EDITOR';
 
@@ -103,21 +106,15 @@ export async function updatePlaylistMemberRole(
   });
 }
 
-export interface SpotifyTrackResult {
-  id: string;
-  uri: string;
-  name: string;
-  artists: { name: string }[];
-  album: { name: string };
-}
-
-export interface SpotifyTrackSearchResponse {
-  tracks?: { items: SpotifyTrackResult[] };
+export interface SpotifySearchResponse {
+  albums?: { items: SpotifyAlbumSummary[] };
+  artists?: { items: SpotifyArtistSummary[] };
+  tracks?: { items: SpotifyTrackSummary[] };
 }
 
 export interface PlaylistTrackItem {
   added_at?: string;
-  item: SpotifyTrackResult | null;
+  item: SpotifyTrackSummary | null;
 }
 
 export interface PlaylistTracksResponse {
@@ -128,9 +125,24 @@ export async function getPlaylistTracks(id: number): Promise<PlaylistTracksRespo
   return request<PlaylistTracksResponse>(`/playlist/${id}/tracks`);
 }
 
-export async function searchPlaylistTracks(id: number, query: string): Promise<SpotifyTrackSearchResponse> {
-  return request<SpotifyTrackSearchResponse>(
-    `/playlist/${id}/tracks/search?query=${encodeURIComponent(query)}`
+export async function searchPlaylistTracks(
+  id: number,
+  query: string,
+  types: SpotifySearchType[] = ['track'],
+  limit: number = 10
+): Promise<SpotifySearchResponse> {
+  const params = new URLSearchParams({
+    query,
+    types: types.join(','),
+    limit: String(limit),
+  });
+
+  return request<SpotifySearchResponse>(`/playlist/${id}/tracks/search?${params.toString()}`);
+}
+
+export async function getPlaylistAlbumTracks(id: number, albumId: string): Promise<{ items: SpotifyTrackSummary[] }> {
+  return request<{ items: SpotifyTrackSummary[] }>(
+    `/playlist/${id}/tracks/albums/${encodeURIComponent(albumId)}`
   );
 }
 

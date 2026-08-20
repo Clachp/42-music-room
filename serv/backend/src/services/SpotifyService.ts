@@ -3,7 +3,7 @@ import { OauthService } from "./OauthService.js";
 import { prisma } from "@lib/prisma";
 import { SpotifyNotConnectedError } from "@lib/errors";
 
-type SpotifySearchType = "album" | "artist" | "track";
+export type SpotifySearchType = "album" | "artist" | "track";
 
 type RoomSpotifyContext = {
   roomId: number;
@@ -208,6 +208,19 @@ export class SpotifyService {
     const data = await readSpotifyResponse<SpotifyTopArtistsResponse>(response);
 
     return data.items.map((artist) => artist.name);
+  }
+
+  static async getAlbumTracksForUser(userId: string, albumId: string, limit = 50) {
+    const params = new URLSearchParams({
+      limit: String(limit)
+    });
+
+    const response = await this.fetchUserSpotify(
+      userId,
+      `/albums/${encodeURIComponent(albumId)}/tracks?${params.toString()}`
+    );
+
+    return readSpotifyResponse(response);
   }
 
   private static async fetchRoomSpotify(
