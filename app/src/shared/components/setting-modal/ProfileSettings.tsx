@@ -226,27 +226,24 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                         <IonButton className="settings-center-content"
                             title="View my Profile page"
                             onClick={() => goToProfilePage()}>
-                            View my Profile page
+                            View my public profile
                         </IonButton>
 
-                        <p className="margin-left-16"><strong>Manage the visibility of your profile informations</strong></p>
-
-                        <IonItem className="settings-genre-header">
-                            <IonLabel color="medium">Location</IonLabel>
-                            <div className="settings-toggle-row">
-                                <IonToggle labelPlacement="start"
-                                    checked={field.value === 'PUBLIC'}
-                                    onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
-                                >public</IonToggle>
-                            </div>
-                        </IonItem>
+                        <p className="margin-left-16"><strong>Make your profile informations visible to everyone if public or only to your friends</strong></p>
 
                         <Controller
                             control={control}
                             name="location"
                             render={({ field: locationField }) => (
-                                <>
-                                    <div className="settings-center-content">
+                                <IonItem className="settings-location-item">
+                                    <div className="settings-toggle-row">
+                                        <IonLabel color="medium">Location</IonLabel>
+                                        <IonToggle slot="end" labelPlacement="start"
+                                            checked={field.value === 'PUBLIC'}
+                                            onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                                        >public</IonToggle>
+                                    </div>
+                                    <div className="space-between">
                                         <IonButton
                                             title="Use my location"
                                             fill="clear"
@@ -255,15 +252,16 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ goToProfilePage, isMo
                                             onClick={() => handleUseMyLocation(locationField.onChange)}>
                                             {isLocating ? 'Locating...' : 'Use my location'}
                                         </IonButton>
+                                        {!!locationError ? (
+                                            <IonText color="danger">
+                                                <p className="settings-inline-message">{locationError}</p>
+                                            </IonText>
+                                        ) : <IonText color="secondary">
+                                            <p className="settings-inline-message margin-left-16">{locationField.value}</p>
+                                        </IonText>}
                                     </div>
-                                    {!!locationError ? (
-                                        <IonText color="danger">
-                                            <p className="settings-inline-message">{locationError}</p>
-                                        </IonText>
-                                    ) : <IonText color="secondary">
-                                        <p className="settings-inline-message margin-left-16">{locationField.value}</p>
-                                    </IonText>}
-                                </>
+                                </IonItem>
+
                             )}
                         />
                     </div>

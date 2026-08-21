@@ -50,6 +50,9 @@ const Profile: React.FC = () => {
     router.push(`/profile/${profileUserId}`, 'forward');
   };
 
+  const canSee = (visibility: 'PUBLIC' | 'FRIENDS_ONLY') =>
+    !!profile && (profile.isFriend || visibility === 'PUBLIC');
+
   useIonViewWillEnter(() => {
     void loadProfile();
   }, [userId]);
@@ -93,14 +96,14 @@ const Profile: React.FC = () => {
                   <IonText>{profile.email}</IonText>
                 </IonItem>
 
-                {profile.locationVisibility === 'PUBLIC' && (
+                {canSee(profile.locationVisibility) && (
                   <IonItem>
                     <IonLabel color="medium">Location</IonLabel>
                     <IonText slot="end">{profile.location || 'No location'}</IonText>
                   </IonItem>
                 )}
 
-                {profile.musicPreferencesVisibility === 'PUBLIC' && (
+                {canSee(profile.musicPreferencesVisibility) && (
                   <div className={profile.musicPreferences.length > 0 ? "flex-column" : "space-between"}>
                     <IonLabel className="margin-left-16" color="medium">Music preferences</IonLabel>
                     {profile.musicPreferences.length > 0 ? (<div className="profile-genre-chips">
@@ -113,7 +116,7 @@ const Profile: React.FC = () => {
                   </div>
                 )}
 
-                {profile.roomVisibility === 'PUBLIC' && (
+                {canSee(profile.roomVisibility) && (
                   <IonItem>
                     <IonLabel color="medium">Room</IonLabel>
                     <IonText slot="end">{profile.room?.name ?? 'No room'}</IonText>
@@ -121,7 +124,7 @@ const Profile: React.FC = () => {
                 )}
 
 
-                {profile.playlistsVisibility === 'PUBLIC' && (
+                {canSee(profile.playlistsVisibility) && (
                   <div className={profile.playlists.length > 0 ? "flex-column" : "space-between"}>
                     <IonLabel color="medium" className="margin-left-16">
                       Playlists
@@ -144,7 +147,7 @@ const Profile: React.FC = () => {
                   </div>
                 )}
 
-                {profile.friendsVisibility === 'PUBLIC' && (
+                {canSee(profile.friendsVisibility) && (
                   <div className={profile.friends.length > 0 ? "flex-column" : "space-between"}>
                     <IonText color="medium" className="margin-left-16">
                       Friends
