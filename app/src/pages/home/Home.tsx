@@ -26,7 +26,7 @@ import {
 } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
-import { addOutline, personCircleOutline, searchCircle, searchCircleOutline, searchOutline } from 'ionicons/icons';
+import { addOutline, searchOutline, trashOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import SearchPanel from '@components/search-panel/SearchPanel';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
@@ -35,7 +35,7 @@ import { useSpotifySession } from '@context/SpotifySessionContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
-import { listFriendships, openFriendshipStream, type Friendship } from '@services/Friendship.service';
+import { listFriendships, openFriendshipStream, removeFriendship, type Friendship } from '@services/Friendship.service';
 import { getErrorMessage } from '@services/apiFetch';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { DESKTOP_MEDIA_QUERY } from '@/shared/breakpoints';
@@ -71,6 +71,7 @@ const Home: React.FC = () => {
   const [newPlaylistIsPublic, setNewPlaylistIsPublic] = useState(true);
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
   const [createPlaylistError, setCreatePlaylistError] = useState('');
+  const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
 
   const myPlaylists = useMemo(
     () => playlists.filter((playlist) => playlist.ownerId === userId || playlist.members.some((member) => member.userId === userId)),
@@ -84,6 +85,17 @@ const Home: React.FC = () => {
         .map((friendship) => (friendship.requesterId === userId ? friendship.addressee : friendship.requester)),
     [friendships, userId]
   );
+
+  const friendshipByUserId = useMemo(() => {
+    const map = new Map<string, Friendship>();
+    friendships
+      .filter((friendship) => friendship.status === 'ACCEPTED')
+      .forEach((friendship) => {
+        const other = friendship.requesterId === userId ? friendship.addressee : friendship.requester;
+        map.set(other.id, friendship);
+      });
+    return map;
+  }, [friendships, userId]);
 
   const goToRoom = (roomId: number) => {
     (document.activeElement as HTMLElement | null)?.blur();
@@ -228,6 +240,10 @@ const Home: React.FC = () => {
       setFriendships((current) => {
         const index = current.findIndex((friendship) => friendship.id === event.friendship.id);
 
+        if (event.type === 'removed') {
+          return index === -1 ? current : current.filter((friendship) => friendship.id !== event.friendship.id);
+        }
+
         if (index === -1) {
           return [event.friendship, ...current];
         }
@@ -244,6 +260,29 @@ const Home: React.FC = () => {
   const goToProfile = (profileUserId: string) => {
     (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/profile/${profileUserId}`, 'forward');
+  };
+
+  const handleRemoveFriend = async (friendUserId: string) => {
+    const friendship = friendshipByUserId.get(friendUserId);
+    if (!friendship) {
+      return;
+    }
+
+    setRemovingFriendId(friendUserId);
+
+    try {
+      await removeFriendship(friendship.id);
+      setFriendships((current) => current.filter((existing) => existing.id !== friendship.id));
+    } catch (error) {
+      presentToast({
+        message: getErrorMessage(error, 'Unable to remove this friend right now.'),
+        duration: 2400,
+        color: 'danger',
+        position: 'bottom'
+      });
+    } finally {
+      setRemovingFriendId(null);
+    }
   };
 
   const handleCreatePlaylist = async () => {
@@ -423,13 +462,25 @@ const Home: React.FC = () => {
                   {!isLoadingFriendships && !friendshipsError && acceptedFriends.length > 0 && (
                     <IonList>
                       {acceptedFriends.map((friend) => (
-                        <>
                           <IonItem
                             key={friend.id}
                             button={true}
                             onClick={() => goToProfile(friend.id)}
-                          ><IonLabel>{friend.name || friend.email}</IonLabel></IonItem>
-                        </>
+                          >
+                            <IonLabel>{friend.name || friend.email}</IonLabel>
+                            <IonButton
+                              slot="end"
+                              fill="clear"
+                              color="danger"
+                              disabled={removingFriendId === friend.id}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handleRemoveFriend(friend.id);
+                              }}
+                            >
+                              <IonIcon icon={trashOutline} />
+                            </IonButton>
+                          </IonItem>
                       ))}
                     </IonList>
                   )}
