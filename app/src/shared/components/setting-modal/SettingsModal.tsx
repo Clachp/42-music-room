@@ -1,4 +1,4 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonCard, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonNote, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";

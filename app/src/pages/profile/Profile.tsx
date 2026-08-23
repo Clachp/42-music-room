@@ -160,11 +160,11 @@ const Profile: React.FC = () => {
     setGenresError('');
 
     getTopArtists()
-      .then(({ names }) => {
-        if (!cancelled) setAvailableGenres(names);
+      .then(({ genres }) => {
+        if (!cancelled) setAvailableGenres(genres);
       })
       .catch((err) => {
-        if (!cancelled) setGenresError(getErrorMessage(err, 'Unable to load Spotify artists.'));
+        if (!cancelled) setGenresError(getErrorMessage(err, 'Unable to load Spotify genres.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoadingGenres(false);
@@ -297,6 +297,175 @@ const Profile: React.FC = () => {
           </div>
         )}
 
+        {!isLoading && !error && profile && isEditing && (
+          <div className="profile-page">
+            <div className="profile-card">
+              <form className="profile-form" onSubmit={handleSubmit(onSubmit)}>
+                <Controller
+                  control={control}
+                  name="name"
+                  render={({ field, fieldState }) => (
+                    <div>
+                      <p>Name</p>
+                      <IonInput
+                        fill="outline"
+                        class="custom"
+                        className={fieldState.error ? 'ion-invalid ion-touched' : 'ion-valid'}
+                        value={field.value}
+                        errorText={fieldState.error?.message}
+                        onIonInput={(event) => field.onChange(event.detail.value ?? '')}
+                        onIonBlur={field.onBlur}
+                      />
+                    </div>
+                  )}
+                />
+
+                <div>
+                  <p>Location</p>
+                  <Controller
+                    control={control}
+                    name="location"
+                    render={({ field, fieldState }) => (
+                      <IonInput
+                        fill="outline"
+                        class="custom"
+                        className={fieldState.error ? 'ion-invalid ion-touched' : 'ion-valid'}
+                        value={field.value}
+                        errorText={fieldState.error?.message}
+                        onIonInput={(event) => field.onChange(event.detail.value ?? '')}
+                        onIonBlur={field.onBlur}
+                      />
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name="locationVisibility"
+                    render={({ field }) => (
+                      <div className="profile-toggle-row">
+                        <p>Public</p>
+                        <IonToggle
+                          checked={field.value === 'PUBLIC'}
+                          onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                        />
+                      </div>
+                    )}
+                  />
+                </div>
+
+                <div>
+                  <div className="profile-genre-header">
+                    <p>Music preferences</p>
+                    <Controller
+                      control={control}
+                      name="musicPreferencesVisibility"
+                      render={({ field }) => (
+                        <div className="profile-toggle-row">
+                          <p>Public</p>
+                          <IonToggle
+                            checked={field.value === 'PUBLIC'}
+                            onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                          />
+                        </div>
+                      )}
+                    />
+                  </div>
+
+                  {!spotifySession && (
+                    <p className="profile-genre-placeholder">
+                      Connect your Spotify account in User Settings to set your music preferences.
+                    </p>
+                  )}
+
+                  {!!spotifySession && isLoadingGenres && <p className="profile-inline-message">Loading genres...</p>}
+
+                  {!!spotifySession && !isLoadingGenres && !!genresError && (
+                    <IonText color="danger">
+                      <p className="profile-inline-message">{genresError}</p>
+                    </IonText>
+                  )}
+
+                  {!!spotifySession && !isLoadingGenres && !genresError && (
+                    <Controller
+                      control={control}
+                      name="musicPreferences"
+                      render={({ field, fieldState }) => (
+                        <>
+                          <GenreChipPicker
+                            availableGenres={availableGenres}
+                            selected={field.value}
+                            onChange={field.onChange}
+                          />
+                          {!!fieldState.error && (
+                            <IonText color="danger">
+                              <p className="profile-inline-message">{fieldState.error.message}</p>
+                            </IonText>
+                          )}
+                        </>
+                      )}
+                    />
+                  )}
+                </div>
+
+                <Controller
+                  control={control}
+                  name="roomVisibility"
+                  render={({ field }) => (
+                    <div className="profile-toggle-row">
+                      <p>Room</p>
+                      <IonToggle
+                        checked={field.value === 'PUBLIC'}
+                        onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                      >public</IonToggle>
+                    </div>
+                  )}
+                />
+
+                <Controller
+                  control={control}
+                  name="playlistsVisibility"
+                  render={({ field }) => (
+                    <div className="profile-toggle-row">
+                      <p>Playlists</p>
+                      <IonToggle
+                        checked={field.value === 'PUBLIC'}
+                        onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                      >public</IonToggle>
+                    </div>
+                  )}
+                />
+
+                <Controller
+                  control={control}
+                  name="friendsVisibility"
+                  render={({ field }) => (
+                    <div className="profile-toggle-row">
+                      <p>Friends</p>
+                      <IonToggle
+                        checked={field.value === 'PUBLIC'}
+                        onIonChange={(event) => field.onChange(event.detail.checked ? 'PUBLIC' : 'FRIENDS_ONLY')}
+                      >public</IonToggle>
+                    </div>
+                  )}
+                />
+
+                {!!saveError && (
+                  <IonText color="danger">
+                    <p className="profile-inline-message">{saveError}</p>
+                  </IonText>
+                )}
+
+                <div className="profile-edit-actions">
+                  <IonButton type="button" fill="outline" onClick={handleCancelEdit} disabled={isSubmitting}>
+                    Cancel
+                  </IonButton>
+                  <IonButton type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? 'Saving...' : 'Save'}
+                  </IonButton>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </IonContent>
     </IonPage>
   );

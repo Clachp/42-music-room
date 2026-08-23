@@ -81,7 +81,7 @@ const GenreChipPicker: React.FC<GenreChipPickerProps> = ({ availableGenres, sele
 };
 
 const ProfileSettings: React.FC = () => {
-    const { user, setUser } = useAuth();
+    const { user } = useAuth();
     const [formError, setFormError] = useState<string | null>(null);
     const { spotifySession } = useSpotifySession();
     const [availableGenres, setAvailableGenres] = useState<string[]>([]);
@@ -95,7 +95,7 @@ const ProfileSettings: React.FC = () => {
         control,
         handleSubmit,
         reset,
-        formState: { isSubmitting, isDirty, errors },
+        formState: { isSubmitting, isDirty },
     } = useForm<UpdateProfileInput>({
         resolver: zodResolver(profileSchemas.updateProfile) as Resolver<UpdateProfileInput>,
         mode: 'onTouched',
@@ -170,17 +170,7 @@ const ProfileSettings: React.FC = () => {
         setFormError(null);
 
         try {
-            const res = user && await updateProfile(user.id, data as UpdateProfileInput);
-            // if (res.error) {
-            //     setFormError(res.error);
-            //     presentToast({
-            //         message: formError || 'update error',
-            //         duration: 1800,
-            //         color: 'danger',
-            //         position: 'bottom',
-            //     });
-            //     return;
-            // }
+            if (user) await updateProfile(user.id, data as UpdateProfileInput);
 
             presentToast({
                 message: 'Profile updated successfully',
@@ -188,9 +178,8 @@ const ProfileSettings: React.FC = () => {
                 color: 'success',
                 position: 'bottom',
             });
-            //   setIsEdit(false);
         } catch (err) {
-            // setSaveError(getErrorMessage(err, 'Unable to save your profile right now.'));
+            setFormError(getErrorMessage(err, 'Unable to save your profile right now.'));
         }
     };
 
@@ -357,14 +346,20 @@ const ProfileSettings: React.FC = () => {
                 )}
             />
 
+            {!!formError && (
+                <IonText color="danger">
+                    <p className="profile-inline-message">{formError}</p>
+                </IonText>
+            )}
+
             <div className="button-group">
                 <IonButton fill="outline" onClick={() => {
                     reset();
                     setFormError(null)
                 }}>Cancel</IonButton>
-                <IonButton type="submit" disabled={!isDirty}>Save changes</IonButton>
-
-
+                <IonButton type="submit" disabled={!isDirty || isSubmitting}>
+                    {isSubmitting ? 'Saving...' : 'Save changes'}
+                </IonButton>
             </div>
 
         </form>
