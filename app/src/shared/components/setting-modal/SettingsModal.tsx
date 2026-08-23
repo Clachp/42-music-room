@@ -1,15 +1,17 @@
-import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonToast } from "@ionic/react";
+import { IonAccordion, IonAccordionGroup, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonInputPasswordToggle, IonItem, IonLabel, IonModal, IonTitle, IonToolbar, useIonAlert, useIonToast } from "@ionic/react";
 import SpotifyOauthSettings from '@components/oauth/SpotifyOauthSettings';
 import { SpotifySession } from "@/shared/dto";
 import { useAuth } from "@/context/AuthContext";
 import authSchema, { UpdateBody } from "@shared/validations/auth.schema";
 import { Controller, Resolver, useForm } from "react-hook-form";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateUser, deleteUser } from "@/services/User.service";
+import { getErrorMessage } from "@/services/apiFetch";
 import { useHistory } from 'react-router-dom';
-import './SettingModal.css';
+import './Settings.css';
 import ProfileSettings from "./ProfileSettings";
+
 
 type SettingsProps = {
   isModalOpen: boolean;
@@ -27,9 +29,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [isEdit, setIsEdit] = useState<boolean>(false);
   const [presentToast] = useIonToast();
+  const [presentAlert] = useIonAlert();
+  const [isProfileDirty, setIsProfileDirty] = useState(false);
+  const discardConfirmedRef = useRef(false);
 
   const [openDeleteModal, setOpenDeleteModal] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (isModalOpen) discardConfirmedRef.current = false;
+  }, [isModalOpen]);
 
   const resolver: Resolver<UpdateBody> = useCallback(
     async (values, context, options) => {
@@ -47,23 +55,45 @@ const SettingsModal: React.FC<SettingsProps> = ({
   });
   const password = watch('password');
 
+  const confirmDiscardIfNeeded = useCallback(async () => {
+    if (discardConfirmedRef.current) return true;
+    if (!isProfileDirty && !(isEdit && isDirty)) return true;
+
+    return new Promise<boolean>((resolve) => {
+      presentAlert({
+        header: 'Unsaved changes',
+        message: 'You have unsaved changes. Discard them?',
+        buttons: [
+          { text: 'Keep editing', role: 'cancel', handler: () => resolve(false) },
+          {
+            text: 'Discard changes',
+            role: 'destructive',
+            handler: () => {
+              discardConfirmedRef.current = true;
+              if (isEdit && isDirty) {
+                reset();
+                setIsEdit(false);
+                setFormError(null);
+              }
+              resolve(true);
+            }
+          }
+        ]
+      });
+    });
+  }, [isProfileDirty, isEdit, isDirty, presentAlert, reset]);
+
+  const handleCloseClick = async () => {
+    if (await confirmDiscardIfNeeded()) closeModal();
+  };
+
   const onSubmit = async (data: UpdateBody) => {
     setFormError(null);
+    if (!user) return;
+
     try {
-      const res = user && await updateUser(data as UpdateBody, user.id);
-
-      if (res.error) {
-        setFormError(res.error);
-        presentToast({
-          message: formError || 'update error',
-          duration: 1800,
-          color: 'danger',
-          position: 'bottom',
-        });
-        return;
-      }
-
-      setUser(res);
+      const updated = await updateUser(data, user.id);
+      setUser(updated);
       presentToast({
         message: 'Profile updated successfully',
         duration: 1800,
@@ -71,10 +101,11 @@ const SettingsModal: React.FC<SettingsProps> = ({
         position: 'bottom',
       });
       setIsEdit(false);
-
-    } catch {
+    } catch (err) {
+      const message = getErrorMessage(err, 'update error');
+      setFormError(message);
       presentToast({
-        message: formError || 'update error',
+        message,
         duration: 1800,
         color: 'danger',
         position: 'bottom',
@@ -82,10 +113,10 @@ const SettingsModal: React.FC<SettingsProps> = ({
     }
   };
 
-  const goToProfilePage = (edit: boolean) => {
+  const goToProfilePage = () => {
     if (!user) return;
     closeModal();
-    history.push(`/profile/${user.id}${edit ? '?edit=true' : ''}`);
+    history.push(`/profile/${user.id}`);
   };
 
   const onDelete = async () => {
@@ -105,40 +136,42 @@ const SettingsModal: React.FC<SettingsProps> = ({
 
   return (
     <>
-      <IonModal isOpen={isModalOpen} onDidDismiss={closeModal}>
+      <IonModal isOpen={isModalOpen} canDismiss={confirmDiscardIfNeeded} onDidDismiss={closeModal}>
         <IonHeader>
           <IonToolbar>
             <IonTitle>Settings</IonTitle>
             <IonButtons slot="end">
-              <IonButton onClick={closeModal}>Close</IonButton>
+              <IonButton onClick={() => void handleCloseClick()}>Close</IonButton>
             </IonButtons>
           </IonToolbar>
         </IonHeader>
         <IonContent className='ion-padding'>
           <IonAccordionGroup className='ion-margin'>
             <IonAccordion value="profile">
-              <IonItem slot="header" color="light">
+              <IonItem slot="header">
                 <IonLabel>My Profile</IonLabel>
               </IonItem>
               <div slot="content">
-                <p><strong>Manage the visibility of your profile informations</strong></p>
-                <ProfileSettings />
-                <IonButton onClick={() => goToProfilePage(false)}>View my Profile page</IonButton>
+                <ProfileSettings
+                  goToProfilePage={goToProfilePage}
+                  isModalOpen={isModalOpen}
+                  onDirtyChange={setIsProfileDirty}
+                />
               </div>
             </IonAccordion>
             <IonAccordion value="account">
-              <IonItem slot="header" color="light">
+              <IonItem slot="header">
                 <IonLabel>My Account</IonLabel>
               </IonItem>
 
-              {isEdit ? <div slot="content" className="profile-content">
-                <form className="setting-form" onSubmit={handleSubmit(onSubmit)}>
+              {isEdit ? <div slot="content" className="settings-content">
+                <form className="settings-form" onSubmit={handleSubmit(onSubmit)}>
                   <Controller
                     control={control}
                     name="username"
                     render={({ field }) => (
-                      <div>
-                        <p><strong>username</strong></p>
+                      <IonItem className="space-between">
+                        <IonLabel color="medium">username</IonLabel>
                         <IonInput
                           class="custom"
                           className={errors.username ? 'ion-invalid ion-touched' : 'ion-valid'}
@@ -148,15 +181,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
                           onIonBlur={field.onBlur}
                         />
-                      </div>
+                      </IonItem>
                     )}
                   />
                   <Controller
                     control={control}
                     name="email"
                     render={({ field }) => (
-                      <div>
-                        <p><strong>email address</strong></p>
+                      <IonItem className="space-between">
+                        <IonLabel color="medium">email address</IonLabel>
                         <IonInput
                           type="email"
                           class="custom"
@@ -166,15 +199,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           onIonInput={(e) => { field.onChange(e.detail.value); setFormError(null); }}
                           onIonBlur={field.onBlur}
                         />
-                      </div>
+                      </IonItem>
                     )}
                   />
                   <Controller
                     control={control}
                     name="password"
                     render={({ field }) => (
-                      <div>
-                        <p><strong>new password </strong><span style={{ opacity: 0.5, fontWeight: 400 }}>(optional)</span></p>
+                      <IonItem className="space-between">
+                        <IonLabel color="medium">new password<span style={{ opacity: 0.5, fontWeight: 400 }}> (optional)</span></IonLabel>
                         <IonInput
                           type="password"
                           class="custom"
@@ -186,7 +219,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         >
                           <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
                         </IonInput>
-                      </div>
+                      </IonItem>
                     )}
                   />
                   {password && (
@@ -194,8 +227,8 @@ const SettingsModal: React.FC<SettingsProps> = ({
                       control={control}
                       name="password_confirmation"
                       render={({ field }) => (
-                        <div>
-                          <p><strong>confirm new password</strong></p>
+                        <IonItem>
+                          <IonLabel color="medium">confirm new password</IonLabel>
                           <IonInput
                             type="password"
                             class="custom"
@@ -207,7 +240,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                           >
                             <IonInputPasswordToggle slot="end"></IonInputPasswordToggle>
                           </IonInput>
-                        </div>
+                        </IonItem>
                       )}
                     />
                   )}
@@ -224,15 +257,15 @@ const SettingsModal: React.FC<SettingsProps> = ({
                 </form>
                 {formError && (<p style={{ color: 'red' }}>{formError}</p>)}
               </div> :
-                <div slot="content" className="profile-content">
-                  <div>
-                    <p><strong>username</strong></p>
+                <div slot="content" className="settings-content">
+                  <IonItem className="space-between">
+                    <IonLabel color="medium">username</IonLabel>
                     <p>{user?.name ?? '—'}</p>
-                  </div>
-                  <div>
-                    <p><strong>email</strong></p>
+                  </IonItem>
+                  <IonItem className="space-between">
+                    <IonLabel color="medium">email</IonLabel>
                     <p>{user?.email ?? '—'}</p>
-                  </div>
+                  </IonItem>
                   <div className="button-group">
 
                     <IonButton onClick={() => {
@@ -243,13 +276,12 @@ const SettingsModal: React.FC<SettingsProps> = ({
                     </IonButton>
                   </div>
                 </div>
-
               }
 
 
             </IonAccordion>
             <IonAccordion value="spotify">
-              <IonItem slot="header" color="light">
+              <IonItem slot="header">
                 <IonLabel>Spotify settings</IonLabel>
               </IonItem>
               <div slot="content" className="user-settings-container">

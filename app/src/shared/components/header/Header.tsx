@@ -14,7 +14,7 @@ import {
   IonTitle,
   IonToolbar
 } from '@ionic/react';
-import { checkmarkCircleOutline, closeCircleOutline, peopleCircleOutline, personCircleOutline, searchOutline } from 'ionicons/icons';
+import { checkmarkCircleOutline, closeCircleOutline, peopleCircleOutline, personCircleOutline } from 'ionicons/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import type { MouseEvent as ReactMouseEvent } from 'react';
@@ -57,17 +57,14 @@ type HeaderProps = {
   backHref?: string;
   showBackButton?: boolean;
   title?: string;
-  /** Shows a search icon button, used on narrow screens where search moves to its own page. */
-  showSearchButton?: boolean;
-  onSearchClick?: () => void;
+  headerMessage?: string;
 };
 
 const Header: React.FC<HeaderProps> = ({
   backHref = '/home',
   showBackButton = false,
   title = 'Music Room',
-  showSearchButton = false,
-  onSearchClick
+  headerMessage = ''
 }) => {
   const history = useHistory();
   const location = useLocation();
@@ -243,14 +240,9 @@ const Header: React.FC<HeaderProps> = ({
               <IonBackButton defaultHref={backHref} />
             </IonButtons>
           )}
-          <IonTitle>{title}</IonTitle>
-          {user && (<div slot="primary"><p>Hello {user.name}</p></div>)}
-          <IonButtons slot='end'>
-            {showSearchButton && (
-              <IonButton onClick={onSearchClick} title="Search">
-                <IonIcon size='large' icon={searchOutline} slot="icon-only" />
-              </IonButton>
-            )}
+          <IonTitle slot="start">{title}</IonTitle>
+          <IonButtons slot="end">
+          {headerMessage && user && (<p>{headerMessage}</p>)}
             <IonButton onClick={openUserMenu}>
               <IonIcon size='large' icon={personCircleOutline} />
             </IonButton>

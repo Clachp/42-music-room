@@ -1,0 +1,102 @@
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    /* gap: 16px; */
+
+    ion-button, ion-input {
+        width: fit-content;
+    }
+}
+
+.settings-form .input-bottom.sc-ion-input-md {
+    padding-inline-start: unset;
+}
+
+.settings-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.settings-toggle-row p {
+    margin: 0;
+}
+
+.settings-genre-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 8px 0;
+}
+
+.settings-genre-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.settings-genre-picker {
+    margin-top: 8px;
+}
+
+.settings-genre-dropzone {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    min-height: 56px;
+    padding: 10px;
+    border: 1px dashed var(--ion-color-medium);
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+.settings-genre-available {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.settings-genre-placeholder {
+    color: var(--ion-color-medium-shade);
+    margin: 8px 0 0;
+}
+
+.settings-inline-message {
+    margin: 8px 0 0;
+}
+
+.settings-center-content {
+    display: flex;
+    justify-self: center;
+}
+
+.button-group {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-around;
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+
+.custom {
+    min-height: 40px;
+}
+
+.space-between {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.margin-left-16 {
+    margin-left: 16px;
+}
+
+.settings-location-item::part(container) {
+    flex-direction: column;
+    align-items: stretch;
+}

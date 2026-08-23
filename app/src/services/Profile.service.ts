@@ -1,5 +1,4 @@
-import { API_BASE_URL } from './types';
-import { apiFetch, RequestError } from './apiFetch';
+import { request } from './apiFetch';
 import type { UpdateProfileInput } from '@shared/validations/profile.schema';
 
 export type ProfileFieldVisibility = 'PUBLIC' | 'FRIENDS_ONLY';
@@ -17,6 +16,7 @@ export interface ProfilePlaylistSummary {
 export interface ProfileFriendSummary {
   id: string;
   name: string | null;
+  email: string | null;
 }
 
 export interface Profile {
@@ -43,18 +43,6 @@ export interface Profile {
 }
 
 export type UpdateProfilePayload = UpdateProfileInput;
-
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const res = await apiFetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-  });
-  if (!res.ok) {
-    const body = await res.json() as { error?: string; code?: string };
-    throw new RequestError(body.error ?? 'Request failed', body.code);
-  }
-  return res.json() as Promise<T>;
-};
 
 export async function getProfile(userId: string): Promise<Profile> {
   return request<Profile>(`/api/users/${userId}/profile`);

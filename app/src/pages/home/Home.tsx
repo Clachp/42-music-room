@@ -21,10 +21,12 @@ import {
   useIonToast,
   useIonRouter,
   useIonViewWillEnter,
+  IonFabButton,
+  IonFab,
 } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
-import { addOutline, personCircleOutline } from 'ionicons/icons';
+import { addOutline, searchOutline, trashOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import SearchPanel from '@components/search-panel/SearchPanel';
 import { OwnedRoomResponse, RoomSummary } from '@dto';
@@ -33,7 +35,7 @@ import { useSpotifySession } from '@context/SpotifySessionContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
-import { listFriendships, openFriendshipStream, type Friendship } from '@services/Friendship.service';
+import { listFriendships, openFriendshipStream, removeFriendship, type Friendship } from '@services/Friendship.service';
 import { getErrorMessage } from '@services/apiFetch';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { DESKTOP_MEDIA_QUERY } from '@/shared/breakpoints';
@@ -66,8 +68,10 @@ const Home: React.FC = () => {
   const [friendshipsError, setFriendshipsError] = useState('');
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [newPlaylistIsPublic, setNewPlaylistIsPublic] = useState(true);
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
   const [createPlaylistError, setCreatePlaylistError] = useState('');
+  const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
 
   const myPlaylists = useMemo(
     () => playlists.filter((playlist) => playlist.ownerId === userId || playlist.members.some((member) => member.userId === userId)),
@@ -82,11 +86,24 @@ const Home: React.FC = () => {
     [friendships, userId]
   );
 
+  const friendshipByUserId = useMemo(() => {
+    const map = new Map<string, Friendship>();
+    friendships
+      .filter((friendship) => friendship.status === 'ACCEPTED')
+      .forEach((friendship) => {
+        const other = friendship.requesterId === userId ? friendship.addressee : friendship.requester;
+        map.set(other.id, friendship);
+      });
+    return map;
+  }, [friendships, userId]);
+
   const goToRoom = (roomId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/room/${roomId}`, 'forward');
   };
 
   const goToPlaylist = (playlistId: number) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/playlist/${playlistId}`, 'forward');
   };
 
@@ -223,6 +240,10 @@ const Home: React.FC = () => {
       setFriendships((current) => {
         const index = current.findIndex((friendship) => friendship.id === event.friendship.id);
 
+        if (event.type === 'removed') {
+          return index === -1 ? current : current.filter((friendship) => friendship.id !== event.friendship.id);
+        }
+
         if (index === -1) {
           return [event.friendship, ...current];
         }
@@ -237,7 +258,31 @@ const Home: React.FC = () => {
   }, [userId]);
 
   const goToProfile = (profileUserId: string) => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push(`/profile/${profileUserId}`, 'forward');
+  };
+
+  const handleRemoveFriend = async (friendUserId: string) => {
+    const friendship = friendshipByUserId.get(friendUserId);
+    if (!friendship) {
+      return;
+    }
+
+    setRemovingFriendId(friendUserId);
+
+    try {
+      await removeFriendship(friendship.id);
+      setFriendships((current) => current.filter((existing) => existing.id !== friendship.id));
+    } catch (error) {
+      presentToast({
+        message: getErrorMessage(error, 'Unable to remove this friend right now.'),
+        duration: 2400,
+        color: 'danger',
+        position: 'bottom'
+      });
+    } finally {
+      setRemovingFriendId(null);
+    }
   };
 
   const handleCreatePlaylist = async () => {
@@ -252,9 +297,10 @@ const Home: React.FC = () => {
     setCreatePlaylistError('');
 
     try {
-      const playlist = await createPlaylist(trimmedName, true);
+      const playlist = await createPlaylist(trimmedName, newPlaylistIsPublic);
       setPlaylists((current) => [playlist, ...current]);
       setNewPlaylistName('');
+      setNewPlaylistIsPublic(true);
       setIsCreatePlaylistModalOpen(false);
       goToPlaylist(playlist.id);
     } catch (error) {
@@ -323,14 +369,24 @@ const Home: React.FC = () => {
   };
 
   const goToSearch = () => {
+    (document.activeElement as HTMLElement | null)?.blur();
     router.push('/search', 'forward');
   };
 
   return (
     <IonPage>
-      <Header showSearchButton={!isDesktop} onSearchClick={goToSearch} />
+      <Header headerMessage={user && user.name ? `Hello ${user.name}` : undefined} />
       <IonContent fullscreen className="ion-padding">
+        {!isDesktop && (
+          <IonFab slot="fixed" vertical="top" horizontal="end">
+
+            <IonFabButton size="small" onClick={goToSearch} title="Search">
+              <IonIcon icon={searchOutline} />
+            </IonFabButton>
+          </IonFab>
+        )}
         <div className='home-container'>
+
           <div className='top-home-container'>
             <IonCard>
               <IonCardHeader>
@@ -406,21 +462,25 @@ const Home: React.FC = () => {
                   {!isLoadingFriendships && !friendshipsError && acceptedFriends.length > 0 && (
                     <IonList>
                       {acceptedFriends.map((friend) => (
-                        <IonItem key={friend.id}>
-                          <IonLabel>
-                            <h2>{friend.name ?? friend.email}</h2>
-                            {friend.name && <p>{friend.email}</p>}
-                          </IonLabel>
-                          <IonButton
-                            shape="round"
-                            color="primary"
-                            fill="clear"
-                            title="View Profile"
+                          <IonItem
+                            key={friend.id}
+                            button={true}
                             onClick={() => goToProfile(friend.id)}
                           >
-                            <IonIcon size='large' icon={personCircleOutline} slot="icon-only"></IonIcon>
-                          </IonButton>
-                        </IonItem>
+                            <IonLabel>{friend.name || friend.email}</IonLabel>
+                            <IonButton
+                              slot="end"
+                              fill="clear"
+                              color="danger"
+                              disabled={removingFriendId === friend.id}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handleRemoveFriend(friend.id);
+                              }}
+                            >
+                              <IonIcon icon={trashOutline} />
+                            </IonButton>
+                          </IonItem>
                       ))}
                     </IonList>
                   )}
@@ -540,6 +600,14 @@ const Home: React.FC = () => {
                   value={newPlaylistName}
                   onIonInput={(event) => setNewPlaylistName(event.detail.value ?? '')}
                 />
+                <IonItem lines="none" className="ion-no-padding">
+                  <IonToggle
+                    checked={newPlaylistIsPublic}
+                    onIonChange={(event) => setNewPlaylistIsPublic(event.detail.checked)}
+                  >
+                    Public playlist
+                  </IonToggle>
+                </IonItem>
                 {!!createPlaylistError && (
                   <IonText color="danger">
                     <p className='home-message'>{createPlaylistError}</p>

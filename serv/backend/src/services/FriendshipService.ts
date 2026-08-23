@@ -44,26 +44,38 @@ export class FriendshipService {
       throw new NotFoundError("User");
     }
 
-    const existing = await prisma.friendship.findFirst({
-      where: {
-        OR: [
-          { requesterId, addresseeId },
-          { requesterId: addresseeId, addresseeId: requesterId },
-        ],
-        status: { in: ["PENDING", "ACCEPTED"] },
-      },
-    });
-    if (existing) {
+    const [sameDirection, opposite] = await Promise.all([
+      prisma.friendship.findUnique({
+        where: { requesterId_addresseeId: { requesterId, addresseeId } },
+      }),
+      prisma.friendship.findUnique({
+        where: { requesterId_addresseeId: { requesterId: addresseeId, addresseeId: requesterId } },
+      }),
+    ]);
+
+    if (sameDirection && sameDirection.status !== "REJECTED") {
+      throw new BadRequestError("A friend request already exists between these users");
+    }
+    if (opposite && opposite.status !== "REJECTED") {
       throw new BadRequestError("A friend request already exists between these users");
     }
 
-    const friendship = await prisma.friendship.create({
-      data: { requesterId, addresseeId, status: "PENDING" },
-      include: {
-        requester: { select: userSelect },
-        addressee: { select: userSelect },
-      },
-    });
+    const friendship = sameDirection
+      ? await prisma.friendship.update({
+          where: { id: sameDirection.id },
+          data: { status: "PENDING" },
+          include: {
+            requester: { select: userSelect },
+            addressee: { select: userSelect },
+          },
+        })
+      : await prisma.friendship.create({
+          data: { requesterId, addresseeId, status: "PENDING" },
+          include: {
+            requester: { select: userSelect },
+            addressee: { select: userSelect },
+          },
+        });
 
     this.broadcast(addresseeId, { type: "request", friendship });
 
@@ -107,5 +119,33 @@ export class FriendshipService {
     this.broadcast(updated.requesterId, { type: "response", friendship: updated });
 
     return updated;
+  }
+
+  static async removeFriendship(userId: string, friendshipId: number) {
+    const friendship = await prisma.friendship.findUnique({
+      where: { id: friendshipId },
+      include: {
+        requester: { select: userSelect },
+        addressee: { select: userSelect },
+      },
+    });
+
+    if (!friendship || (friendship.requesterId !== userId && friendship.addresseeId !== userId)) {
+      throw new NotFoundError("Friendship");
+    }
+
+    if (friendship.status !== "PENDING" && friendship.status !== "ACCEPTED") {
+      throw new BadRequestError("Only pending or accepted friendships can be removed");
+    }
+
+    await prisma.friendship.delete({ where: { id: friendshipId } });
+
+    const otherUserId = friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId;
+    const payload = { type: "removed", friendship };
+
+    this.broadcast(userId, payload);
+    this.broadcast(otherUserId, payload);
+
+    return friendship;
   }
 }
