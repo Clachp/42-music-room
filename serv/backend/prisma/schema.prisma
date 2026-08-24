@@ -18,11 +18,24 @@ model Track {
   queueItems QueueItem[]
 }
 
+enum RoomVotingMode {
+  EVERYONE
+  INVITED
+  PRESENT
+}
+
 model Room {
   id   Int    @id @default(autoincrement())
   name String
 
-  isPublic Boolean @default(true)
+  isPublic   Boolean        @default(true)
+  votingMode RoomVotingMode @default(EVERYONE)
+
+  eventLocation  String?
+  eventLatitude  Float?
+  eventLongitude Float?
+  eventStartDate DateTime?
+  eventEndDate   DateTime?
 
   spotifyAccessToken  String?
   spotifyRefreshToken String?
@@ -31,7 +44,7 @@ model Room {
   spotifyExpiresAt    DateTime?
 
   ownerId String @unique
-  owner   User   @relation(fields: [ownerId], references: [id])
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   invitedUsers User[] @relation("RoomInvitedUsers")
 
@@ -51,7 +64,7 @@ model QueueItem {
   track   Track @relation(fields: [trackId], references: [id])
 
   roomId Int
-  room   Room @relation(fields: [roomId], references: [id])
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   votes Vote[]
 }
@@ -67,13 +80,13 @@ model Vote {
   createdAt  DateTime @default(now())
 
   queueItemId Int
-  queueItem   QueueItem @relation(fields: [queueItemId], references: [id])
+  queueItem   QueueItem @relation(fields: [queueItemId], references: [id], onDelete: Cascade)
 
   roomId Int
-  room   Room @relation(fields: [roomId], references: [id])
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   userId String
-  user   User   @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 enum DelegationStatus {
@@ -115,6 +128,8 @@ model User {
   updatedAt     DateTime @default(now()) @updatedAt
 
   location                   String?
+  latitude                   Float?
+  longitude                  Float?
   musicPreferences           String[]               @default([])
   locationVisibility         ProfileFieldVisibility @default(FRIENDS_ONLY)
   musicPreferencesVisibility ProfileFieldVisibility @default(PUBLIC)
@@ -153,6 +168,7 @@ model Delegation {
   roomId     Int
   role       DelegationRole   @default(GUEST)
   status     DelegationStatus @default(PENDING)
+  isInvited  Boolean          @default(true)
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
   expiresAt  DateTime?

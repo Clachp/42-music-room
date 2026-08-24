@@ -23,3 +23,14 @@ export async function disconnectSpotifyAccount(): Promise<void> {
     throw new Error('Failed to disconnect Spotify account.');
   }
 }
+
+export async function verifySpotifyConnection(): Promise<boolean> {
+  const response = await apiFetch(`${API_BASE_URL}/oauth/spotify/verify`);
+
+  if (!response.ok) {
+    return false;
+  }
+
+  const body = (await response.json()) as { connected?: boolean };
+  return body.connected === true;
+}

@@ -37,6 +37,9 @@ type SpotifyDeviceSummary = {
   id?: string | null;
   is_active?: boolean;
   is_restricted?: boolean;
+  name?: string;
+  type?: string;
+  volume_percent?: number | null;
 };
 
 const buildSpotifyHeaders = (accessToken: string, init?: RequestInit["headers"]) => {
@@ -284,6 +287,76 @@ export class SpotifyService {
     return readSpotifyResponse(response);
   }
 
+  static async verifyConnection(userId: string): Promise<boolean> {
+    try {
+      const response = await this.fetchUserSpotify(userId, "/me");
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  static async getUserDevices(userId: string): Promise<SpotifyDeviceSummary[]> {
+    const response = await this.fetchUserSpotify(userId, "/me/player/devices");
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = (await response.json()) as { devices?: SpotifyDeviceSummary[] };
+    return data.devices ?? [];
+  }
+
+  static parseSpotifyErrorResponse(
+    status: number,
+    errorText: string,
+    fallbackAction: string
+  ): Error {
+    let message = "";
+    let reason = "";
+    try {
+      const parsed = JSON.parse(errorText) as {
+        error?: { message?: string; reason?: string; status?: number } | string;
+      };
+      if (typeof parsed.error === "string") {
+        message = parsed.error;
+      } else if (parsed.error && typeof parsed.error === "object") {
+        message = parsed.error.message ?? "";
+        reason = parsed.error.reason ?? "";
+      }
+    } catch {
+      message = errorText;
+    }
+
+    const combined = `${message} ${reason}`.toLowerCase();
+
+    if (
+      status === 404 ||
+      combined.includes("no active device") ||
+      combined.includes("no_active_device") ||
+      combined.includes("device not found") ||
+      combined.includes("no device")
+    ) {
+      return new Error("No connected Spotify device found. Please open a Spotify player.");
+    }
+
+    if (
+      status === 401 ||
+      (status === 403 && (combined.includes("token") || combined.includes("session"))) ||
+      combined.includes("not connected") ||
+      combined.includes("expired") ||
+      combined.includes("unauthorized")
+    ) {
+      return new Error("Cannot connect to Spotify API. Please check your Spotify account connection.");
+    }
+
+    if (message) {
+      return new Error(`Unable to ${fallbackAction} Spotify playback: ${message}`);
+    }
+
+    return new Error(`Unable to ${fallbackAction} Spotify playback.`);
+  }
+
   private static async getPlayableDeviceId(context: RoomSpotifyContext) {
     const response = await this.fetchRoomSpotify(context, "/me/player/devices");
 
@@ -316,15 +389,17 @@ export class SpotifyService {
 
     if (!response.ok && response.status !== 204) {
       const errorText = await response.text();
-      throw new Error(errorText || "Unable to set volume.");
+      throw this.parseSpotifyErrorResponse(response.status, errorText, "set volume on");
     }
   }
 
   static async play({ roomId, userId, positionMs, uris }: SpotifyPlayerPlayInput) {
     const deviceId = await this.getPlayableDeviceId({ roomId, userId }).catch(() => null);
-    const path = deviceId
-      ? `/me/player/play?device_id=${encodeURIComponent(deviceId)}`
-      : "/me/player/play";
+    if (!deviceId) {
+      throw new Error("No connected Spotify device found. Please open a Spotify player.");
+    }
+
+    const path = `/me/player/play?device_id=${encodeURIComponent(deviceId)}`;
 
     const response = await this.fetchRoomSpotify(
       { roomId, userId },
@@ -346,7 +421,7 @@ export class SpotifyService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(errorText || "Unable to update Spotify playback.");
+      throw this.parseSpotifyErrorResponse(response.status, errorText, "update");
     }
   }
 
@@ -357,7 +432,7 @@ export class SpotifyService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(errorText || "Unable to pause Spotify playback.");
+      throw this.parseSpotifyErrorResponse(response.status, errorText, "pause");
     }
   }
 
@@ -368,7 +443,7 @@ export class SpotifyService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(errorText || "Unable to skip Spotify playback.");
+      throw this.parseSpotifyErrorResponse(response.status, errorText, "skip");
     }
   }
 }

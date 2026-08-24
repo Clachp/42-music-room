@@ -27,6 +27,8 @@ export interface Profile {
   isFriend: boolean;
 
   location: string | null;
+  latitude: number | null;
+  longitude: number | null;
   locationVisibility: ProfileFieldVisibility;
 
   musicPreferences: string[];

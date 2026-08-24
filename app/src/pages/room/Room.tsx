@@ -11,52 +11,65 @@ import {
   IonPage,
   IonSpinner,
   IonText,
-  IonToast
-} from '@ionic/react';
-import { arrowDownOutline, arrowUpOutline, addOutline, peopleOutline } from 'ionicons/icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import './Room.css';
-import Header from '@components/header/Header';
+  IonToast,
+} from "@ionic/react";
+import {
+  arrowDownOutline,
+  arrowUpOutline,
+  addOutline,
+  settingsOutline,
+} from "ionicons/icons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import "./Room.css";
+import Header from "@components/header/Header";
 import {
   QueueVoteRequest,
   QueueVoteStatus,
   RoomLiveState,
   RoomPlaybackResponse,
-  RoomPlaybackTrack,
   RoomQueueItem,
-  SpotifyTrackSummary
-} from '@dto';
-import PlayerController from '@components/player-controller/PlayerController';
-import SongSearch from '@components/song-search/SongSearch';
-import RoomMembersModal from '@components/room-members/RoomMembersModal';
-import { useAuth } from '@context/AuthContext';
+  SpotifyTrackSummary,
+  UpdateRoomSettingsRequest,
+} from "@dto";
+import PlayerController from "@components/player-controller/PlayerController";
+import SongSearch from "@components/song-search/SongSearch";
+import RoomMembersModal from "@components/room-members/RoomMembersModal";
+import { useAuth } from "@context/AuthContext";
 import {
+  fetchRoomLiveState,
   joinRoom,
   playNextRoomTrack,
   playRoomPlayback,
   subscribeToRoomLiveState,
-  updateRoomVisibility,
-  voteOnQueueItem as voteOnQueueItemRequest
-} from '@services/Room.service';
-import { pauseSpotify, playSpotify, setSpotifyVolume } from '@services/Spotify.service';
-import { listDelegations, sendPlayerAction } from '@services/Delegation.service';
-import { API_BASE_URL } from '@services/types';
-import { apiFetch } from '@services/apiFetch';
+  updateRoomSettings,
+  voteOnQueueItem as voteOnQueueItemRequest,
+} from "@services/Room.service";
+import {
+  pauseSpotify,
+  playSpotify,
+  setSpotifyVolume,
+} from "@services/Spotify.service";
+import {
+  listDelegations,
+  sendPlayerAction,
+} from "@services/Delegation.service";
+import { API_BASE_URL } from "@services/types";
+import { apiFetch } from "@services/apiFetch";
 
 const getVoteButtonColor = (
   userVote: QueueVoteStatus | null,
-  voteStatus: QueueVoteStatus
+  voteStatus: QueueVoteStatus,
 ) => {
   if (userVote !== voteStatus) {
-    return 'medium';
+    return "medium";
   }
 
-  return voteStatus === 'upvote' ? 'success' : 'danger';
+  return voteStatus === "upvote" ? "success" : "danger";
 };
 
 const spotifyTrackPathToUri = (path: string) => {
-  if (path.startsWith('spotify:track:')) {
+  if (path.startsWith("spotify:track:")) {
     return path;
   }
 
@@ -78,40 +91,45 @@ const Room: React.FC = () => {
 
   const [liveState, setLiveState] = useState<RoomLiveState | null>(null);
   const [isRoomLoading, setIsRoomLoading] = useState(true);
-  const [roomError, setRoomError] = useState('');
+  const [roomError, setRoomError] = useState("");
   const [isSongSearchOpen, setIsSongSearchOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const closeSongSearch = useCallback(() => setIsSongSearchOpen(false), []);
   const closeMembersModal = useCallback(() => setIsMembersOpen(false), []);
-  const [isVotingQueueItemId, setIsVotingQueueItemId] = useState<number | null>(null);
-  const [activePlayerAction, setActivePlayerAction] = useState<'next' | 'pause' | 'play' | null>(
-    null
+  const [isVotingQueueItemId, setIsVotingQueueItemId] = useState<number | null>(
+    null,
   );
+  const [activePlayerAction, setActivePlayerAction] = useState<
+    "next" | "pause" | "play" | null
+  >(null);
   const [myDelegationId, setMyDelegationId] = useState<number | null>(null);
   const [hasDelegation, setHasDelegation] = useState<boolean | null>(null);
   const hasAttemptedJoinRef = useRef(false);
-  const [permissionToastMessage, setPermissionToastMessage] = useState('');
+  const [permissionToastMessage, setPermissionToastMessage] = useState("");
+  const [voteErrorMessage, setVoteErrorMessage] = useState("");
   const [progressMs, setProgressMs] = useState(0);
-  const [volumePercent, setVolumePercent] = useState<number | undefined>(undefined);
+  const [volumePercent, setVolumePercent] = useState<number | undefined>(
+    undefined,
+  );
   const hasReceivedLiveState = useRef(false);
 
   useEffect(() => {
     if (!userId) {
       setLiveState(null);
-      setRoomError('You need to be logged in to load this room.');
+      setRoomError("You need to be logged in to load this room.");
       setIsRoomLoading(false);
       return;
     }
 
     if (!roomId) {
       setLiveState(null);
-      setRoomError('Open a room from the room list to load its details.');
+      setRoomError("Open a room from the room list to load its details.");
       setIsRoomLoading(false);
       return;
     }
 
     setIsRoomLoading(true);
-    setRoomError('');
+    setRoomError("");
     hasReceivedLiveState.current = false;
 
     return subscribeToRoomLiveState(roomId, {
@@ -121,28 +139,76 @@ const Room: React.FC = () => {
         }
 
         setIsRoomLoading(false);
-        setRoomError('Unable to keep the room in sync.');
+        setRoomError("Unable to keep the room in sync.");
       },
       onState: (nextState) => {
         hasReceivedLiveState.current = true;
         setLiveState(nextState);
         setIsRoomLoading(false);
-        setRoomError('');
+        setRoomError("");
+      },
+    });
+  }, [roomId, userId]);
+
+  const refreshState = useCallback(() => {
+    if (!roomId || !userId) return;
+    void fetchRoomLiveState(roomId, userId).then((nextState) => {
+      if (nextState) {
+        setLiveState(nextState);
       }
     });
   }, [roomId, userId]);
 
-  const isRoomOwner = liveState?.ownerId === userId;
+  const scheduleRefreshState = useCallback(() => {
+    refreshState();
+    setTimeout(() => {
+      refreshState();
+    }, 1000);
+  }, [refreshState]);
 
   useEffect(() => {
-    if (!userId || !roomId || isRoomOwner) { setMyDelegationId(null); setHasDelegation(null); return; }
-    listDelegations('delegate', 'ACCEPTED', roomId)
+    if (!roomId || !userId) return;
+    const interval = setInterval(() => {
+      refreshState();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [roomId, userId, refreshState]);
+
+  const isRoomOwner = liveState?.ownerId === userId;
+
+  const voteEligibility = useMemo(() => {
+    if (!liveState || isRoomOwner) {
+      return { eligible: true, reason: "" };
+    }
+
+    if (!liveState.canVoteBase) {
+      return {
+        eligible: false,
+        reason:
+          liveState.voteIneligibleReason ||
+          "You are not allowed to vote in this room.",
+      };
+    }
+
+    return { eligible: true, reason: "" };
+  }, [liveState, isRoomOwner]);
+
+  useEffect(() => {
+    if (!userId || !roomId || isRoomOwner) {
+      setMyDelegationId(null);
+      setHasDelegation(null);
+      return;
+    }
+    listDelegations("delegate", "ACCEPTED", roomId)
       .then(({ delegations }) => {
-        const cohost = delegations.find((d) => d.role === 'COHOST');
+        const cohost = delegations.find((d) => d.role === "COHOST");
         setMyDelegationId(cohost?.id ?? null);
         setHasDelegation(delegations.length > 0);
       })
-      .catch(() => { setMyDelegationId(null); setHasDelegation(null); });
+      .catch(() => {
+        setMyDelegationId(null);
+        setHasDelegation(null);
+      });
   }, [userId, roomId, isRoomOwner]);
 
   useEffect(() => {
@@ -167,7 +233,7 @@ const Room: React.FC = () => {
     void joinRoom(roomId)
       .then((delegation) => {
         setHasDelegation(true);
-        if (delegation?.role === 'COHOST') {
+        if (delegation?.role === "COHOST") {
           setMyDelegationId(delegation.id);
         }
       })
@@ -186,7 +252,10 @@ const Room: React.FC = () => {
   useEffect(() => {
     const serverProgress = liveState?.spotifyPlayback?.progress_ms ?? 0;
     setProgressMs(serverProgress);
-  }, [liveState?.spotifyPlayback?.progress_ms, liveState?.spotifyPlayback?.item?.uri]);
+  }, [
+    liveState?.spotifyPlayback?.progress_ms,
+    liveState?.spotifyPlayback?.item?.uri,
+  ]);
 
   useEffect(() => {
     if (!isCurrentTrackPlaying) return;
@@ -200,83 +269,111 @@ const Room: React.FC = () => {
     apiFetch(`${API_BASE_URL}/spotify/playback/volume?roomId=${roomId}`)
       .then((r) => r.json())
       .then((data: { volume_percent: number | null }) => {
-        if (typeof data.volume_percent === 'number') setVolumePercent(data.volume_percent);
+        if (typeof data.volume_percent === "number")
+          setVolumePercent(data.volume_percent);
       })
       .catch(() => {});
   }, [roomId, userId]);
 
+  // Only the current track is ever handed to Spotify: the backend watches for
+  // it to end and explicitly plays the next custom-queue track itself, so votes
+  // cast after playback starts are honored instead of Spotify auto-advancing
+  // through a stale, pre-loaded list.
   const buildRoomPlaybackUris = (playback: RoomPlaybackResponse | null) => {
     if (!playback?.currentTrack) {
       return [];
     }
 
-    return [
-      playback.currentTrack.path,
-      ...playback.upcomingTracks.map((track: RoomPlaybackTrack) => track.path)
-    ]
-      .map((path) => spotifyTrackPathToUri(path))
-      .filter((uri): uri is string => Boolean(uri));
+    const uri = spotifyTrackPathToUri(playback.currentTrack.path);
+    return uri ? [uri] : [];
   };
 
-  const buildDirectPlaybackUris = (track: SpotifyTrackSummary) => [
-    track.uri,
-    ...queueTracks
-      .map((queueItem) => spotifyTrackPathToUri(queueItem.track.path))
-      .filter((uri): uri is string => Boolean(uri))
-  ];
+  const buildDirectPlaybackUris = (track: SpotifyTrackSummary) => [track.uri];
 
   const updateQueue = (queue: RoomQueueItem[]) => {
     setLiveState((currentState) =>
       currentState
         ? {
             ...currentState,
-            queue
+            queue,
           }
-        : currentState
+        : currentState,
     );
   };
 
   const voteOnQueueItem = async (
     queueItemId: number,
-    voteStatus: QueueVoteRequest['voteStatus']
+    voteStatus: QueueVoteRequest["voteStatus"],
   ) => {
     if (!userId) {
-      setRoomError('You need to be logged in to vote.');
+      setVoteErrorMessage("You need to be logged in to vote.");
       return;
     }
 
     setIsVotingQueueItemId(queueItemId);
 
     try {
-      updateQueue(
-        await voteOnQueueItemRequest({
-          queueItemId,
-          voteStatus
-        } satisfies QueueVoteRequest)
-      );
-      setRoomError('');
+      const payload: QueueVoteRequest = { queueItemId, voteStatus };
+      updateQueue(await voteOnQueueItemRequest(payload));
     } catch (error) {
       console.error(error);
-      setRoomError(error instanceof Error ? error.message : 'Unable to update the vote.');
+      setVoteErrorMessage(
+        error instanceof Error ? error.message : "Unable to update the vote.",
+      );
+      refreshState();
     } finally {
       setIsVotingQueueItemId(null);
     }
   };
 
+  const formatRoomPlaybackError = (error: unknown): string => {
+    if (!error) return "Unable to update Spotify playback.";
+    const message = error instanceof Error ? error.message : String(error);
+    const lower = message.toLowerCase();
+
+    if (
+      lower.includes("no connected spotify device") ||
+      lower.includes("no active device") ||
+      lower.includes("no_active_device") ||
+      lower.includes("device not found") ||
+      lower.includes("no device") ||
+      lower.includes("open a spotify player")
+    ) {
+      return "No connected Spotify device found. Please open a Spotify player.";
+    }
+
+    if (
+      lower.includes("cannot connect") ||
+      lower.includes("not connected") ||
+      lower.includes("session for this user has expired") ||
+      lower.includes("expired") ||
+      lower.includes("unauthorized") ||
+      lower.includes("reconnect")
+    ) {
+      return "Cannot connect to Spotify API. Please check your Spotify account connection in settings.";
+    }
+
+    if (message && message !== "Unable to update Spotify playback.") {
+      return message;
+    }
+
+    return "Unable to update Spotify playback due to an unexpected issue.";
+  };
+
   const callRoomPlaybackEndpoint = async (
-    action: 'next' | 'play',
-    endpoint: 'next' | 'play'
+    action: "next" | "play",
+    endpoint: "next" | "play",
   ) => {
     if (!userId || !roomId) {
-      setRoomError('Open a room while logged in to control room playback.');
+      setRoomError("Open a room while logged in to control room playback.");
       return;
     }
 
     setActivePlayerAction(action);
-    setRoomError('');
+    setRoomError("");
 
     try {
-      const playback = await (endpoint === 'next'
+      const playback = await (endpoint === "next"
         ? playNextRoomTrack(roomId)
         : playRoomPlayback(roomId));
       const uris = buildRoomPlaybackUris(playback);
@@ -285,65 +382,80 @@ const Room: React.FC = () => {
         await playSpotify({
           roomId,
           positionMs: 0,
-          uris
+          uris,
         });
       }
     } catch (error) {
       console.error(error);
-      setRoomError(error instanceof Error ? error.message : 'Unable to update room playback.');
+      setRoomError(formatRoomPlaybackError(error));
     } finally {
       setActivePlayerAction(null);
+      scheduleRefreshState();
     }
   };
 
   const callSpotifyPlayerEndpoint = async (
-    action: 'pause' | 'play',
-    endpoint: 'pause' | 'play'
+    action: "pause" | "play",
+    endpoint: "pause" | "play",
   ) => {
     if (!userId || !roomId) {
-      const message = 'Open a room while logged in to control Spotify playback.';
+      const message =
+        "Open a room while logged in to control Spotify playback.";
       setRoomError(message);
       throw new Error(message);
     }
 
     setActivePlayerAction(action);
-    setRoomError('');
+    setRoomError("");
 
     try {
-      await (endpoint === 'pause' ? pauseSpotify({ roomId }) : playSpotify({ roomId }));
+      await (endpoint === "pause"
+        ? pauseSpotify({ roomId })
+        : playSpotify({ roomId }));
     } catch (error) {
       console.error(error);
-      setRoomError(error instanceof Error ? error.message : 'Unable to update Spotify playback.');
+      const formatted = formatRoomPlaybackError(error);
+      setRoomError(formatted);
+      throw new Error(formatted);
     } finally {
       setActivePlayerAction(null);
+      scheduleRefreshState();
     }
   };
 
-  const callDelegatePlayerAction = async (action: 'play' | 'pause' | 'next') => {
+  const callDelegatePlayerAction = async (
+    action: "play" | "pause" | "next",
+  ) => {
     if (!myDelegationId) return;
     setActivePlayerAction(action);
-    setRoomError('');
+    setRoomError("");
     try {
       await sendPlayerAction(myDelegationId, action);
     } catch (error) {
-      setRoomError(error instanceof Error ? error.message : 'Unable to perform action.');
+      setRoomError(formatRoomPlaybackError(error));
     } finally {
       setActivePlayerAction(null);
+      scheduleRefreshState();
     }
   };
 
   const isCohostDelegate = myDelegationId !== null;
   const canControlPlayer = isRoomOwner || isCohostDelegate;
 
-  const handleVisibilityChange = useCallback((next: boolean) => {
-    if (!roomId) return;
-    void updateRoomVisibility(roomId, next).catch((error) => {
-      console.error(error);
-    });
-  }, [roomId]);
+  const handleSettingsChange = useCallback(
+    (settings: Partial<Omit<UpdateRoomSettingsRequest, "roomId">>) => {
+      if (!roomId) return;
+      void updateRoomSettings({ roomId, ...settings }).catch((error) => {
+        console.error(error);
+      });
+    },
+    [roomId],
+  );
 
   const showPlayerPermissionToast = () => {
-    setPermissionToastMessage('Only the room owner or a Co-host can control playback.');
+    setPermissionToastMessage(
+      "Only the room owner or a Co-host can control playback.",
+    );
   };
 
   const handleSearchTrackPlay = async (track: SpotifyTrackSummary) => {
@@ -353,40 +465,42 @@ const Room: React.FC = () => {
     }
 
     if (!userId || !roomId) {
-      setRoomError('Open a room while logged in to control Spotify playback.');
+      setRoomError("Open a room while logged in to control Spotify playback.");
       return;
     }
 
     const uris = buildDirectPlaybackUris(track);
 
     if (uris.length === 0) {
-      const message = 'Unable to play this track.';
+      const message = "Unable to play this track.";
       setRoomError(message);
       throw new Error(message);
     }
 
-    setActivePlayerAction('play');
-    setRoomError('');
+    setActivePlayerAction("play");
+    setRoomError("");
 
     try {
       if (isRoomOwner) {
         await playSpotify({
           roomId,
           positionMs: 0,
-          uris
+          uris,
         });
       } else if (myDelegationId) {
-        await sendPlayerAction(myDelegationId, 'play', {
+        await sendPlayerAction(myDelegationId, "play", {
           positionMs: 0,
-          uris
+          uris,
         });
       }
     } catch (error) {
       console.error(error);
-      setRoomError(error instanceof Error ? error.message : 'Unable to play this track.');
-      throw error;
+      const formatted = formatRoomPlaybackError(error);
+      setRoomError(formatted);
+      throw new Error(formatted);
     } finally {
       setActivePlayerAction(null);
+      scheduleRefreshState();
     }
   };
 
@@ -397,173 +511,239 @@ const Room: React.FC = () => {
     try {
       await setSpotifyVolume({ roomId, volumePercent: vol });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('VOLUME_CONTROL_DISALLOW')) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("VOLUME_CONTROL_DISALLOW")) {
         setVolumePercent(undefined);
       } else {
         setVolumePercent(prev);
       }
     }
   };
-  const artistNames = currentlyPlaying?.artists.map((artist) => artist.name).join(', ');
+  const artistNames = currentlyPlaying?.artists
+    .map((artist) => artist.name)
+    .join(", ");
   const coverArtUrl = currentlyPlaying?.album.images[0]?.url;
   const trackUrl = currentlyPlaying?.external_urls?.spotify;
   const hasQueuedTracks = queueTracks.length > 0;
   const nextTrackLabel = queueTracks[0]
     ? `${queueTracks[0].track.name} - ${queueTracks[0].track.artist}`
-    : '';
+    : "";
+  const eventWindowLabel = [liveState?.eventStartDate, liveState?.eventEndDate]
+    .filter((date): date is string => Boolean(date))
+    .map((date) => new Date(date).toLocaleString())
+    .join(" - ");
 
   return (
     <IonPage>
       <Header backHref="/home" showBackButton={true} />
       <IonContent fullscreen className="ion-padding">
-        <div className={`room-page-content ${!isRoomLoading ? 'room-page-content-with-player' : ''}`}>
+        <div
+          className={`room-page-content ${!isRoomLoading ? "room-page-content-with-player" : ""}`}
+        >
           {liveState?.name && (
-            <h1 className='room-title ion-text-center'>{liveState.name}</h1>
+            <h1 className="room-title ion-text-center">{liveState.name}</h1>
           )}
-          <div className='ion-display-flex ion-justify-content-center' style={{ gap: 8 }}>
+          {(liveState?.eventLocation || eventWindowLabel) && (
+            <div className="room-event-subtitle ion-text-center">
+              {liveState?.eventLocation && <div>{liveState.eventLocation}</div>}
+              {eventWindowLabel && <div>{eventWindowLabel}</div>}
+            </div>
+          )}
+          <div
+            className="ion-display-flex ion-justify-content-center"
+            style={{ gap: 8 }}
+          >
+            {voteEligibility.eligible && (
+              <IonButton
+                className="ion-padding"
+                color="warning"
+                onClick={() => setIsSongSearchOpen(true)}
+                disabled={!roomId}
+              >
+                <IonIcon icon={addOutline} className="ion-padding-end" />
+                Propose a song
+              </IonButton>
+            )}
             <IonButton
-              className='ion-padding'
-              color='warning'
-              onClick={() => setIsSongSearchOpen(true)}
-              disabled={!roomId}
-            >
-              <IonIcon icon={addOutline} className='ion-padding-end' />
-              Propose a song
-            </IonButton>
-            <IonButton
-              className='ion-padding'
-              color='medium'
+              className="ion-padding"
+              color="medium"
               onClick={() => setIsMembersOpen(true)}
               disabled={!roomId}
             >
-              <IonIcon icon={peopleOutline} className='ion-padding-end' />
-              Members
+              <IonIcon icon={settingsOutline} className="ion-padding-end" />
+              Room Settings
             </IonButton>
           </div>
           {!roomId && (
-            <IonText color='warning'>
-              <p className='room-banner-message'>Open a room from the room list to propose songs.</p>
+            <IonText color="warning">
+              <p className="room-banner-message">
+                Open a room from the room list to propose songs.
+              </p>
             </IonText>
           )}
           {(isRoomLoading || !!roomError || currentlyPlaying) && (
             <IonCard>
-              <IonCardSubtitle className='ion-padding-top ion-padding-start'>
+              <IonCardSubtitle className="ion-padding-top ion-padding-start">
                 Currently playing :
               </IonCardSubtitle>
               <IonCardContent>
                 {isRoomLoading && (
-                  <div className='currently-playing-state'>
-                    <IonSpinner name='crescent' />
+                  <div className="currently-playing-state">
+                    <IonSpinner name="crescent" />
                   </div>
                 )}
                 {!isRoomLoading && !!roomError && (
-                  <IonText color='danger'>
-                    <p className='currently-playing-state'>{roomError}</p>
+                  <IonText color="danger">
+                    <p className="currently-playing-state">{roomError}</p>
                   </IonText>
                 )}
                 {!isRoomLoading && !roomError && currentlyPlaying && (
-                <div>
-                  <div className='currently-playing-card'>
-                    {coverArtUrl && (
-                      <img
-                        src={coverArtUrl}
-                        alt={`Cover art for ${currentlyPlaying.name}`}
-                        className='currently-playing-artwork'
-                      />
-                    )}
-                    <div className='currently-playing-copy'>
-                      <div className='currently-playing-title'>{currentlyPlaying.name}</div>
-                      <div className='currently-playing-meta'>{artistNames}</div>
-                      <div className='currently-playing-meta'>{currentlyPlaying.album.name}</div>
+                  <div>
+                    <div className="currently-playing-card">
+                      {coverArtUrl && (
+                        <img
+                          src={coverArtUrl}
+                          alt={`Cover art for ${currentlyPlaying.name}`}
+                          className="currently-playing-artwork"
+                        />
+                      )}
+                      <div className="currently-playing-copy">
+                        <div className="currently-playing-title">
+                          {currentlyPlaying.name}
+                        </div>
+                        <div className="currently-playing-meta">
+                          {artistNames}
+                        </div>
+                        <div className="currently-playing-meta">
+                          {currentlyPlaying.album.name}
+                        </div>
+                      </div>
+                      {trackUrl && (
+                        <a
+                          href={trackUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="currently-playing-link"
+                        >
+                          Open in Spotify
+                        </a>
+                      )}
                     </div>
-                    {trackUrl && (
-                      <a
-                        href={trackUrl}
-                        target='_blank'
-                        rel='noreferrer'
-                        className='currently-playing-link'
-                      >
-                        Open in Spotify
-                      </a>
+                    {hasQueuedTracks && (
+                      <div className="next-track-container">
+                        Next track :
+                        <div className="next-track-label">{nextTrackLabel}</div>
+                      </div>
                     )}
                   </div>
-                  {hasQueuedTracks && (
-                    <div className='next-track-container'>
-                      Next track :
-                      <div className='next-track-label'>{nextTrackLabel}</div>
-                    </div>
-                  )}
-                </div>
                 )}
               </IonCardContent>
             </IonCard>
           )}
           {!isRoomLoading && !roomError && !currentlyPlaying && (
-            <IonText color='medium'>
-              <p className='currently-playing-state room-empty-player-message'>
+            <IonText color="medium">
+              <p className="currently-playing-state room-empty-player-message">
                 Select and play a song from the propose a song menu.
               </p>
             </IonText>
           )}
+          {!isRoomLoading && !voteEligibility.eligible && (
+            <IonText color="warning">
+              <p className="room-banner-message">{voteEligibility.reason}</p>
+            </IonText>
+          )}
           {(isRoomLoading || !!roomError || queueTracks.length > 0) && (
-          <IonList>
-            {isRoomLoading && (
-              <IonItem lines='none'>
-                <IonLabel className='queue-state'>
-                  <IonSpinner name='crescent' />
-                </IonLabel>
-              </IonItem>
-            )}
-            {!isRoomLoading && !!roomError && (
-              <IonItem lines='none'>
-                <IonLabel className='queue-state ion-text-wrap'>
-                  <IonText color='danger'>{roomError}</IonText>
-                </IonLabel>
-              </IonItem>
-            )}
-            {!isRoomLoading &&
-              !roomError &&
-              queueTracks.map((queueItem) => {
-                const upvoteColor = getVoteButtonColor(queueItem.userVote, 'upvote');
-                const downvoteColor = getVoteButtonColor(queueItem.userVote, 'downvote');
+            <IonList>
+              {isRoomLoading && (
+                <IonItem lines="none">
+                  <IonLabel className="queue-state">
+                    <IonSpinner name="crescent" />
+                  </IonLabel>
+                </IonItem>
+              )}
+              {!isRoomLoading && !!roomError && (
+                <IonItem lines="none">
+                  <IonLabel className="queue-state ion-text-wrap">
+                    <IonText color="danger">{roomError}</IonText>
+                  </IonLabel>
+                </IonItem>
+              )}
+              {!isRoomLoading &&
+                !roomError &&
+                queueTracks.map((queueItem) => {
+                  const upvoteColor = getVoteButtonColor(
+                    queueItem.userVote,
+                    "upvote",
+                  );
+                  const downvoteColor = getVoteButtonColor(
+                    queueItem.userVote,
+                    "downvote",
+                  );
 
-                return (
-                  <IonItem key={queueItem.id}>
-                    <IonLabel>
-                      <div className='list-item'>
-                        <div className='queue-track-copy'>
-                          <div className='queue-track-title'>{queueItem.track.name}</div>
-                          <div className='queue-track-artist'>{queueItem.track.artist}</div>
+                  return (
+                    <IonItem key={queueItem.id}>
+                      <IonLabel>
+                        <div className="list-item">
+                          <div className="queue-track-copy">
+                            <div className="queue-track-title">
+                              {queueItem.track.name}
+                            </div>
+                            <div className="queue-track-artist">
+                              {queueItem.track.artist}
+                            </div>
+                          </div>
+                          <div className="queue-track-actions">
+                            {voteEligibility.eligible ? (
+                              <>
+                                <IonButton
+                                  color={upvoteColor}
+                                  fill="clear"
+                                  aria-label={`Vote ${queueItem.track.name} up`}
+                                  disabled={
+                                    isVotingQueueItemId === queueItem.id
+                                  }
+                                  onClick={() =>
+                                    void voteOnQueueItem(queueItem.id, "upvote")
+                                  }
+                                >
+                                  <IonIcon icon={arrowUpOutline} />
+                                  <div className="ion-padding-start">
+                                    {queueItem.upvote}
+                                  </div>
+                                </IonButton>
+                                <IonButton
+                                  color={downvoteColor}
+                                  fill="clear"
+                                  aria-label={`Vote ${queueItem.track.name} down`}
+                                  disabled={
+                                    isVotingQueueItemId === queueItem.id
+                                  }
+                                  onClick={() =>
+                                    void voteOnQueueItem(
+                                      queueItem.id,
+                                      "downvote",
+                                    )
+                                  }
+                                >
+                                  <IonIcon icon={arrowDownOutline} />
+                                  <div className="ion-padding-start">
+                                    {queueItem.downvote}
+                                  </div>
+                                </IonButton>
+                              </>
+                            ) : (
+                              <div className="queue-track-vote-counts">
+                                <span>{queueItem.upvote} up</span>
+                                <span>{queueItem.downvote} down</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className='queue-track-actions'>
-                          <IonButton
-                            color={upvoteColor}
-                            fill='clear'
-                            aria-label={`Vote ${queueItem.track.name} up`}
-                            disabled={isVotingQueueItemId === queueItem.id}
-                            onClick={() => void voteOnQueueItem(queueItem.id, 'upvote')}
-                          >
-                            <IonIcon icon={arrowUpOutline} />
-                            <div className='ion-padding-start'>{queueItem.upvote}</div>
-                          </IonButton>
-                          <IonButton
-                            color={downvoteColor}
-                            fill='clear'
-                            aria-label={`Vote ${queueItem.track.name} down`}
-                            disabled={isVotingQueueItemId === queueItem.id}
-                            onClick={() => void voteOnQueueItem(queueItem.id, 'downvote')}
-                          >
-                            <IonIcon icon={arrowDownOutline} />
-                            <div className='ion-padding-start'>{queueItem.downvote}</div>
-                          </IonButton>
-                        </div>
-                      </div>
-                    </IonLabel>
-                  </IonItem>
-                );
-              })}
-          </IonList>
+                      </IonLabel>
+                    </IonItem>
+                  );
+                })}
+            </IonList>
           )}
         </div>
       </IonContent>
@@ -583,7 +763,7 @@ const Room: React.FC = () => {
               showPlayerPermissionToast();
               return;
             }
-            void callRoomPlaybackEndpoint('next', 'next');
+            void callRoomPlaybackEndpoint("next", "next");
           }}
           onTogglePlayback={() => {
             if (!canControlPlayer) {
@@ -592,17 +772,17 @@ const Room: React.FC = () => {
             }
             void (isCurrentTrackPlaying
               ? isRoomOwner
-                ? callSpotifyPlayerEndpoint('pause', 'pause')
-                : callDelegatePlayerAction('pause')
+                ? callSpotifyPlayerEndpoint("pause", "pause")
+                : callDelegatePlayerAction("pause")
               : currentlyPlaying
                 ? isRoomOwner
-                  ? callSpotifyPlayerEndpoint('play', 'play')
-                  : callDelegatePlayerAction('play')
+                  ? callSpotifyPlayerEndpoint("play", "play")
+                  : callDelegatePlayerAction("play")
                 : roomPlayback?.hasCustomQueue
-                  ? callRoomPlaybackEndpoint('play', 'play')
+                  ? callRoomPlaybackEndpoint("play", "play")
                   : isRoomOwner
-                    ? callSpotifyPlayerEndpoint('play', 'play')
-                    : callDelegatePlayerAction('play'));
+                    ? callSpotifyPlayerEndpoint("play", "play")
+                    : callDelegatePlayerAction("play"));
           }}
         />
       )}
@@ -614,6 +794,7 @@ const Room: React.FC = () => {
         hasCurrentTrack={Boolean(currentlyPlaying)}
         onPlayTrack={handleSearchTrackPlay}
         onPlayerPermissionDenied={showPlayerPermissionToast}
+        onTrackQueued={refreshState}
       />
       <RoomMembersModal
         isOpen={isMembersOpen}
@@ -621,15 +802,29 @@ const Room: React.FC = () => {
         roomId={roomId}
         isOwner={isRoomOwner}
         isPublic={liveState?.isPublic ?? false}
-        onVisibilityChange={handleVisibilityChange}
+        votingMode={liveState?.votingMode ?? "EVERYONE"}
+        eventLocation={liveState?.eventLocation ?? null}
+        eventLatitude={liveState?.eventLatitude ?? null}
+        eventLongitude={liveState?.eventLongitude ?? null}
+        eventStartDate={liveState?.eventStartDate ?? null}
+        eventEndDate={liveState?.eventEndDate ?? null}
+        onSettingsChange={handleSettingsChange}
       />
       <IonToast
         isOpen={Boolean(permissionToastMessage)}
-        onDidDismiss={() => setPermissionToastMessage('')}
+        onDidDismiss={() => setPermissionToastMessage("")}
         message={permissionToastMessage}
         duration={2500}
         position="bottom"
         color="warning"
+      />
+      <IonToast
+        isOpen={Boolean(voteErrorMessage)}
+        onDidDismiss={() => setVoteErrorMessage("")}
+        message={voteErrorMessage}
+        duration={2500}
+        position="bottom"
+        color="danger"
       />
     </IonPage>
   );
