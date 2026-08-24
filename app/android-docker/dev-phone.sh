@@ -145,7 +145,10 @@ docker run --rm \
 APK_PATH="$REPO_ROOT/app/android/app/build/outputs/apk/debug/app-debug.apk"
 
 # ---------------------------------------------------------------------------
-# 6. Install on the phone over USB and launch it
+# 6. Install on the phone over USB. In USB mode, don't launch it yet — the
+#    reverse tunnel (step 7) isn't up yet, so the app would just open to a
+#    dead page and need a manual relaunch. In LAN mode there's no such
+#    dependency, so install and launch happen together as before.
 # ---------------------------------------------------------------------------
 
 echo "Installing on the connected phone..."
@@ -160,18 +163,23 @@ docker run --rm \
     adb start-server
     adb wait-for-device
     adb install -r /workspace/app/android/app/build/outputs/apk/debug/app-debug.apk
-    adb shell monkey -p com.musicroom.app -c android.intent.category.LAUNCHER 1
+    if [ "'"$USB_MODE"'" != "1" ]; then
+      adb shell monkey -p com.musicroom.app -c android.intent.category.LAUNCHER 1
+    fi
   '
 
 # ---------------------------------------------------------------------------
 # 7. USB mode only: keep a reverse-tunnel container alive so the phone's
-#    localhost reaches this machine's localhost over the USB cable. Started
-#    only now, after the install step above has released the USB device.
+#    localhost reaches this machine's localhost over the USB cable, then
+#    launch the app only once the tunnel is confirmed up. A short sleep
+#    first gives the USB bus time to settle after the install container
+#    above released it — grabbing it again immediately can otherwise fail.
 # ---------------------------------------------------------------------------
 
 if [ "$USB_MODE" = "1" ]; then
   echo "Starting adb reverse tunnel..."
   docker rm -f "$ADB_REVERSE_CONTAINER" >/dev/null 2>&1 || true
+  sleep 2
   docker run -d --name "$ADB_REVERSE_CONTAINER" \
     --privileged \
     --network host \
@@ -184,6 +192,7 @@ if [ "$USB_MODE" = "1" ]; then
       adb wait-for-device
       adb reverse tcp:5173 tcp:5173
       adb reverse tcp:4000 tcp:4000
+      adb shell monkey -p com.musicroom.app -c android.intent.category.LAUNCHER 1 || true
       tail -f /dev/null
     '
 fi
