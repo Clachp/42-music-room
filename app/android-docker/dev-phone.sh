@@ -171,15 +171,15 @@ docker run --rm \
 # ---------------------------------------------------------------------------
 # 7. USB mode only: keep a reverse-tunnel container alive so the phone's
 #    localhost reaches this machine's localhost over the USB cable, then
-#    launch the app only once the tunnel is confirmed up. A short sleep
-#    first gives the USB bus time to settle after the install container
-#    above released it — grabbing it again immediately can otherwise fail.
+#    launch the app only once the tunnel is confirmed up. Grabbing the USB
+#    device again right after the install container (step 6) released it
+#    can fail transiently, so this retries for up to ~20s instead of
+#    relying on a single fixed delay.
 # ---------------------------------------------------------------------------
 
 if [ "$USB_MODE" = "1" ]; then
   echo "Starting adb reverse tunnel..."
   docker rm -f "$ADB_REVERSE_CONTAINER" >/dev/null 2>&1 || true
-  sleep 2
   docker run -d --name "$ADB_REVERSE_CONTAINER" \
     --privileged \
     --network host \
@@ -189,10 +189,21 @@ if [ "$USB_MODE" = "1" ]; then
     sh -c '
       set -e
       adb start-server
-      adb wait-for-device
-      adb reverse tcp:5173 tcp:5173
-      adb reverse tcp:4000 tcp:4000
-      adb shell monkey -p com.musicroom.app -c android.intent.category.LAUNCHER 1 || true
+      ok=0
+      for i in 1 2 3 4 5 6 7 8 9 10; do
+        if adb wait-for-device && adb reverse tcp:5173 tcp:5173 && adb reverse tcp:4000 tcp:4000; then
+          ok=1
+          break
+        fi
+        echo "USB not ready yet, retrying ($i/10)..."
+        sleep 2
+      done
+      if [ "$ok" = "1" ]; then
+        echo "Tunnel established."
+        adb shell monkey -p com.musicroom.app -c android.intent.category.LAUNCHER 1 || true
+      else
+        echo "Failed to establish the tunnel after 10 attempts."
+      fi
       tail -f /dev/null
     '
 fi
