@@ -149,7 +149,14 @@ APK_PATH="$REPO_ROOT/app/android/app/build/outputs/apk/debug/app-debug.apk"
 #    reverse tunnel (step 7) isn't up yet, so the app would just open to a
 #    dead page and need a manual relaunch. In LAN mode there's no such
 #    dependency, so install and launch happen together as before.
+#
+#    A leftover adb-reverse container from a previous run (e.g. after a
+#    partial/soft reset that didn't remove it) would still be holding the
+#    USB device, causing this step to hang the same way two containers
+#    fighting over it did before. Free it unconditionally first.
 # ---------------------------------------------------------------------------
+
+docker rm -f "$ADB_REVERSE_CONTAINER" >/dev/null 2>&1 || true
 
 echo "Installing on the connected phone..."
 docker run --rm \
