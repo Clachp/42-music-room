@@ -86,7 +86,7 @@ set_env_var() {
   file="$1"; key="$2"; value="$3"
   touch "$file"
   if grep -q "^${key}=" "$file" 2>/dev/null; then
-    awk -v k="$key" -v v="$value" -F= 'BEGIN{OFS="="} $1==k{$0=k"="v; next} {print}' "$file" > "${file}.tmp"
+    awk -v k="$key" -v v="$value" -F= 'BEGIN{OFS="="} $1==k{print k"="v; next} {print}' "$file" > "${file}.tmp"
     mv "${file}.tmp" "$file"
   else
     printf '%s=%s\n' "$key" "$value" >> "$file"
