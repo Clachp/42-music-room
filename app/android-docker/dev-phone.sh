@@ -206,10 +206,28 @@ if [ "$USB_MODE" = "1" ]; then
       fi
       tail -f /dev/null
     '
+
+  echo "Waiting for the tunnel to come up..."
+  count=0
+  while [ "$count" -lt 30 ]; do
+    if docker logs "$ADB_REVERSE_CONTAINER" 2>&1 | grep -q "Tunnel established."; then
+      break
+    fi
+    if docker logs "$ADB_REVERSE_CONTAINER" 2>&1 | grep -q "Failed to establish the tunnel"; then
+      echo "Tunnel failed to come up — check: docker logs $ADB_REVERSE_CONTAINER" >&2
+      exit 1
+    fi
+    count=$((count + 1))
+    sleep 1
+  done
+  if [ "$count" -ge 30 ]; then
+    echo "Timed out waiting for the tunnel — check: docker logs $ADB_REVERSE_CONTAINER" >&2
+    exit 1
+  fi
 fi
 
 echo
-echo "Done."
+echo "Ready to open on mobile."
 if [ "$USB_MODE" = "1" ]; then
   echo "  Phone:   live-reload app, tunneled over USB to http://localhost:5173"
   echo "  Desktop: http://localhost:5173"
