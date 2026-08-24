@@ -444,6 +444,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
         <div className='song-search-modal-body'>
           <div className={`song-search-bar-shell${shouldHideSearchBar ? ' song-search-bar-shell-hidden' : ''}`}>
             <IonSearchbar
+              color='light'
               value={query}
               onIonInput={(event) => {
                 const nextValue = event.detail.value ?? '';

@@ -570,7 +570,7 @@ const Home: React.FC = () => {
                             onClick={() => goToProfile(friend.id)}
                           >
                             <IonLabel>{friend.name || friend.email}</IonLabel>
-                            <IonButton
+                            {/* <IonButton
                               slot="end"
                               fill="clear"
                               color="danger"
@@ -581,7 +581,7 @@ const Home: React.FC = () => {
                               }}
                             >
                               <IonIcon icon={trashOutline} />
-                            </IonButton>
+                            </IonButton> */}
                           </IonItem>
                       ))}
                     </IonList>

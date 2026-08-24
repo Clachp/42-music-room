@@ -366,7 +366,7 @@ const SettingsModal: React.FC<SettingsProps> = ({
                         setIsEdit(true);
                       }}
                     >
-                      Edit profile
+                      Edit
                     </IonButton>
                   </div>
                 </div>

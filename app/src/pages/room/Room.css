@@ -77,6 +77,7 @@
 .currently-playing-card {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 16px;
     padding: 12px;
     border-radius: 16px;
