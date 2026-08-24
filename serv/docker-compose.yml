@@ -15,7 +15,7 @@ services:
       - backend_net
 
   backend:
-    build: 
+    build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: prisma_backend
@@ -52,29 +52,29 @@ services:
     networks:
       - backend_net
 
-  loadtest:
-    build:
-      context: ./loadtest
-      dockerfile: Dockerfile
-    container_name: apache_bench
-    depends_on:
-      - backend
-    networks:
-      - backend_net
+  # loadtest:
+  #   build:
+  #     context: ./loadtest
+  #     dockerfile: Dockerfile
+  #   container_name: apache_bench
+  #   depends_on:
+  #     - backend
+  #   networks:
+  #     - backend_net
 
-  ngrok:
-    image: ngrok/ngrok:latest
-    container_name: app_ngrok
-    restart: unless-stopped
-    # network_mode: host ## for linux
-    environment:
-      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
-    # command: http 5173 --url=${APP_URL} --pooling-enabled  ## for linux
-    command: http host.docker.internal:5173 ## for macOS
+  # ngrok:
+  #   image: ngrok/ngrok:latest
+  #   container_name: app_ngrok
+  #   restart: unless-stopped
+  #   # network_mode: host ## for linux
+  #   environment:
+  #     NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+  #   # command: http 5173 --url=${APP_URL} --pooling-enabled  ## for linux
+  #   command: http host.docker.internal:5173 ## for macOS
 
 volumes:
   postgres_data:
   backend_node_modules:
 
-networks: 
+networks:
   backend_net:

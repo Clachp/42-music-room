@@ -18,11 +18,24 @@ model Track {
   queueItems QueueItem[]
 }
 
+enum RoomVotingMode {
+  EVERYONE
+  INVITED
+  PRESENT
+}
+
 model Room {
   id   Int    @id @default(autoincrement())
   name String
 
-  isPublic Boolean @default(true)
+  isPublic   Boolean        @default(true)
+  votingMode RoomVotingMode @default(EVERYONE)
+
+  eventLocation  String?
+  eventLatitude  Float?
+  eventLongitude Float?
+  eventStartDate DateTime?
+  eventEndDate   DateTime?
 
   spotifyAccessToken  String?
   spotifyRefreshToken String?
@@ -115,6 +128,8 @@ model User {
   updatedAt     DateTime @default(now()) @updatedAt
 
   location                   String?
+  latitude                   Float?
+  longitude                  Float?
   musicPreferences           String[]               @default([])
   locationVisibility         ProfileFieldVisibility @default(FRIENDS_ONLY)
   musicPreferencesVisibility ProfileFieldVisibility @default(PUBLIC)
@@ -153,6 +168,7 @@ model Delegation {
   roomId     Int
   role       DelegationRole   @default(GUEST)
   status     DelegationStatus @default(PENDING)
+  isInvited  Boolean          @default(true)
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
   expiresAt  DateTime?

@@ -14,6 +14,10 @@ import {
   IonList,
   IonModal,
   IonPage,
+  IonSegment,
+  IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
   IonText,
   IonTitle,
   IonToggle,
@@ -29,12 +33,16 @@ import './Home.css';
 import { addOutline, searchOutline, trashOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import SearchPanel from '@components/search-panel/SearchPanel';
-import { OwnedRoomResponse, RoomSummary } from '@dto';
+import { OwnedRoomResponse, RoomSummary, RoomVotingMode } from '@dto';
+import { LocationAutofillInput } from '@components/location-autofill/LocationAutofillInput';
+import { fromDatetimeLocalValue, toDatetimeLocalValue } from '@/shared/utils/event';
 import { useAuth } from '@context/AuthContext';
 import { useSpotifySession } from '@context/SpotifySessionContext';
 import { useHistory, useLocation } from 'react-router-dom';
 import { createRoom, getOwnedRoom } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
+import { getSpotifyUserDevices } from '@services/Spotify.service';
+import { verifySpotifyConnection } from '@services/Oauth.service';
 import { listFriendships, openFriendshipStream, removeFriendship, type Friendship } from '@services/Friendship.service';
 import { getErrorMessage } from '@services/apiFetch';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
@@ -43,6 +51,17 @@ import { DESKTOP_MEDIA_QUERY } from '@/shared/breakpoints';
 const SPOTIFY_CONNECTION_REQUIRED_MESSAGE =
   'Connect your Spotify account in User Settings before creating or joining your room.';
 
+const ROOM_DEFAULT_DURATION_MS = 4 * 60 * 60 * 1000;
+
+const getDefaultRoomWindow = () => {
+  const start = new Date();
+  const end = new Date(start.getTime() + ROOM_DEFAULT_DURATION_MS);
+  return {
+    start: toDatetimeLocalValue(start.toISOString()),
+    end: toDatetimeLocalValue(end.toISOString())
+  };
+};
+
 const Home: React.FC = () => {
   const router = useIonRouter();
   const history = useHistory();
@@ -50,12 +69,18 @@ const Home: React.FC = () => {
   const [presentToast] = useIonToast();
   const { user } = useAuth();
   const userId = user?.id;
-  const { spotifySession } = useSpotifySession();
+  const { spotifySession, disconnectSpotifySession, setAuthError } = useSpotifySession();
   const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY);
   const [ownedRoom, setOwnedRoom] = useState<RoomSummary | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
   const [newRoomIsPublic, setNewRoomIsPublic] = useState(true);
+  const [newRoomVotingMode, setNewRoomVotingMode] = useState<RoomVotingMode>('EVERYONE');
+  const [newRoomLocation, setNewRoomLocation] = useState('');
+  const [newRoomLat, setNewRoomLat] = useState<number | null>(null);
+  const [newRoomLon, setNewRoomLon] = useState<number | null>(null);
+  const [newRoomStartDate, setNewRoomStartDate] = useState(() => getDefaultRoomWindow().start);
+  const [newRoomEndDate, setNewRoomEndDate] = useState(() => getDefaultRoomWindow().end);
   const [isLoadingOwnedRoom, setIsLoadingOwnedRoom] = useState(true);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [ownedRoomError, setOwnedRoomError] = useState('');
@@ -127,6 +152,15 @@ const Home: React.FC = () => {
     });
   };
 
+  const presentNoSpotifyDeviceToast = () => {
+    presentToast({
+      message: 'You need to open a spotify player in order to create a room',
+      duration: 2400,
+      color: 'warning',
+      position: 'bottom'
+    });
+  };
+
   const canUseOwnRoomActions = () => {
     if (spotifySession) {
       return true;
@@ -169,6 +203,33 @@ const Home: React.FC = () => {
     };
 
     void fetchOwnedRoom();
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !spotifySession) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const reverifySpotifyConnection = async () => {
+      try {
+        const connected = await verifySpotifyConnection();
+        if (!cancelled && !connected) {
+          disconnectSpotifySession();
+          setAuthError('Your Spotify session is no longer valid. Please reconnect.');
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    void reverifySpotifyConnection();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const fetchPlaylists = useCallback(async () => {
@@ -310,7 +371,7 @@ const Home: React.FC = () => {
     }
   };
 
-  const handleMyRoomCardClick = () => {
+  const handleMyRoomCardClick = async () => {
     if (!canUseOwnRoomActions()) {
       return;
     }
@@ -320,6 +381,21 @@ const Home: React.FC = () => {
       return;
     }
 
+    if (userId) {
+      try {
+        const { devices } = await getSpotifyUserDevices();
+        if (!devices || devices.length === 0) {
+          presentNoSpotifyDeviceToast();
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    const defaultWindow = getDefaultRoomWindow();
+    setNewRoomStartDate(defaultWindow.start);
+    setNewRoomEndDate(defaultWindow.end);
     setCreateRoomError('');
     setIsCreateModalOpen(true);
   };
@@ -349,20 +425,46 @@ const Home: React.FC = () => {
     setCreateRoomError('');
 
     try {
+      const { devices } = await getSpotifyUserDevices();
+      if (!devices || devices.length === 0) {
+        presentNoSpotifyDeviceToast();
+        setCreateRoomError('You need to open a spotify player in order to create a room');
+        setIsCreateModalOpen(false);
+        return;
+      }
+
       const room: RoomSummary = await createRoom({
         name: trimmedName,
         isPublic: newRoomIsPublic,
+        votingMode: newRoomVotingMode,
+        eventLocation: newRoomLocation || null,
+        eventLatitude: newRoomLat,
+        eventLongitude: newRoomLon,
+        eventStartDate: fromDatetimeLocalValue(newRoomStartDate),
+        eventEndDate: fromDatetimeLocalValue(newRoomEndDate),
         spotifySession
       });
 
       setOwnedRoom(room);
       setNewRoomName('');
       setNewRoomIsPublic(true);
+      setNewRoomVotingMode('EVERYONE');
+      setNewRoomLocation('');
+      setNewRoomLat(null);
+      setNewRoomLon(null);
+      const defaultWindow = getDefaultRoomWindow();
+      setNewRoomStartDate(defaultWindow.start);
+      setNewRoomEndDate(defaultWindow.end);
       setIsCreateModalOpen(false);
       goToRoom(room.id);
     } catch (error) {
       console.error(error);
-      setCreateRoomError('Unable to create the room right now.');
+      const message = error instanceof Error ? error.message : 'Unable to create the room right now.';
+      if (message.includes('open a spotify player') || message.includes('NO_CONNECTED_DEVICE') || message.includes('device')) {
+        presentNoSpotifyDeviceToast();
+        setIsCreateModalOpen(false);
+      }
+      setCreateRoomError(message);
     } finally {
       setIsCreatingRoom(false);
     }
@@ -554,13 +656,70 @@ const Home: React.FC = () => {
                   onIonInput={(event) => setNewRoomName(event.detail.value ?? '')}
                 />
                 <IonItem lines="none" className="ion-no-padding">
-                  <IonToggle
-                    checked={newRoomIsPublic}
-                    onIonChange={(event) => setNewRoomIsPublic(event.detail.checked)}
-                  >
-                    Public room
-                  </IonToggle>
+                  <IonLabel>Room visibility</IonLabel>
                 </IonItem>
+                <IonSegment
+                  value={newRoomIsPublic ? 'public' : 'private'}
+                  onIonChange={(event) => setNewRoomIsPublic(event.detail.value === 'public')}
+                >
+                  <IonSegmentButton value="public">
+                    <IonLabel>Public</IonLabel>
+                  </IonSegmentButton>
+                  <IonSegmentButton value="private">
+                    <IonLabel>Private</IonLabel>
+                  </IonSegmentButton>
+                </IonSegment>
+
+                <IonItem lines="none" className="ion-no-padding">
+                  <IonSelect
+                    label="Who can vote"
+                    labelPlacement="stacked"
+                    value={newRoomVotingMode}
+                    onIonChange={(event) => setNewRoomVotingMode(event.detail.value as RoomVotingMode)}
+                  >
+                    <IonSelectOption value="EVERYONE">Everyone</IonSelectOption>
+                    <IonSelectOption value="INVITED">Invited</IonSelectOption>
+                    <IonSelectOption value="PRESENT">Present at event</IonSelectOption>
+                  </IonSelect>
+                </IonItem>
+                {newRoomVotingMode === 'INVITED' && !newRoomIsPublic && (
+                  <IonText color="medium">
+                    <p className='home-message'>
+                      "Invited" has no effect on private rooms: every member is already invited.
+                    </p>
+                  </IonText>
+                )}
+
+                <LocationAutofillInput
+                  value={newRoomLocation}
+                  label="Event location"
+                  onSelectLocation={(location, latitude, longitude) => {
+                    setNewRoomLocation(location);
+                    setNewRoomLat(latitude);
+                    setNewRoomLon(longitude);
+                  }}
+                  onClearLocation={() => {
+                    setNewRoomLocation('');
+                    setNewRoomLat(null);
+                    setNewRoomLon(null);
+                  }}
+                />
+
+                <IonInput
+                  label="Event start"
+                  labelPlacement="stacked"
+                  type="datetime-local"
+                  value={newRoomStartDate}
+                  onIonInput={(event) => setNewRoomStartDate(event.detail.value ?? '')}
+                />
+                <IonInput
+                  label="Event end"
+                  labelPlacement="stacked"
+                  type="datetime-local"
+                  value={newRoomEndDate}
+                  onIonInput={(event) => setNewRoomEndDate(event.detail.value ?? '')}
+                />
+
                 {!!createRoomError && (
                   <IonText color="danger">
                     <p className='home-message'>{createRoomError}</p>

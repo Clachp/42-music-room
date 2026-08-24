@@ -4,3 +4,11 @@
     width: 100%;
     padding-top: 24px;
 }
+
+.spotify-devices {
+    width: 100%;
+}
+
+.spotify-devices-text {
+    font-size: 0.85rem;
+}

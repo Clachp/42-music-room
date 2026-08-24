@@ -31,6 +31,13 @@ export class RoomHandler {
     await RoomService.broadcastRoomState(roomId);
   }
 
+  private static broadcastPlaybackUpdate(roomId: number) {
+    void this.broadcastRoomState(roomId, 0);
+    void this.broadcastRoomState(roomId, 1000);
+    void this.broadcastRoomState(roomId, 2500);
+    void this.broadcastRoomState(roomId, 4000);
+  }
+
   static createRoom = async (req: Request, _params: Record<string, string>) => {
     try {
       const user = getUser(req);
@@ -42,6 +49,15 @@ export class RoomHandler {
       const name = typeof body.name === "string" ? body.name : "";
       const ownerId = user.id;
       const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : true;
+      const votingMode = (body.votingMode === "EVERYONE" || body.votingMode === "INVITED" || body.votingMode === "PRESENT")
+        ? body.votingMode
+        : "EVERYONE";
+      const eventLocation = typeof body.eventLocation === "string" ? body.eventLocation : null;
+      const eventLatitude = typeof body.eventLatitude === "number" ? body.eventLatitude : null;
+      const eventLongitude = typeof body.eventLongitude === "number" ? body.eventLongitude : null;
+      const eventStartDate = typeof body.eventStartDate === "string" ? body.eventStartDate : null;
+      const eventEndDate = typeof body.eventEndDate === "string" ? body.eventEndDate : null;
+
       const spotifySession =
         body.spotifySession && typeof body.spotifySession === "object"
           ? body.spotifySession as Record<string, unknown>
@@ -58,10 +74,24 @@ export class RoomHandler {
         return jsonResponse({ error: "Missing fields" }, { status: 400 });
       }
 
+      const devices = await SpotifyService.getUserDevices(ownerId).catch(() => []);
+      if (!devices || devices.length === 0) {
+        return jsonResponse(
+          { error: "You need to open a spotify player in order to create a room", code: "NO_CONNECTED_DEVICE" },
+          { status: 400 }
+        );
+      }
+
       const room = await RoomService.createRoom({
         name,
         ownerId,
         isPublic,
+        votingMode,
+        eventLocation,
+        eventLatitude,
+        eventLongitude,
+        eventStartDate,
+        eventEndDate,
         spotifySession: {
           accessToken: spotifySession.accessToken,
           expiresAt: spotifySession.expiresAt,
@@ -76,6 +106,24 @@ export class RoomHandler {
     } catch (error) {
       console.error(error);
       return jsonResponse({ error: "Failed to create room" }, { status: 500 });
+    }
+  };
+
+  static getSpotifyUserDevices = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const user = getUser(req);
+      if (!user) {
+        return jsonResponse({ error: "Unauthorized" }, { status: 401 });
+      }
+
+      const devices = await SpotifyService.getUserDevices(user.id);
+      return jsonResponse({ devices });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse(
+        { error: error instanceof Error ? error.message : "Failed to fetch Spotify devices" },
+        { status: 500 }
+      );
     }
   };
 
@@ -115,7 +163,7 @@ export class RoomHandler {
     }
   };
 
-  static updateVisibility = async (req: Request, _params: Record<string, string>) => {
+  static updateSettings = async (req: Request, _params: Record<string, string>) => {
     try {
       const user = getUser(req);
       if (!user) {
@@ -124,17 +172,38 @@ export class RoomHandler {
 
       const body = await req.json() as Record<string, unknown>;
       const roomId = Number(body.roomId);
-      const isPublic = body.isPublic;
-      if (!roomId || Number.isNaN(roomId) || typeof isPublic !== "boolean") {
-        return jsonResponse({ error: "Missing roomId or isPublic" }, { status: 400 });
+      if (!roomId || Number.isNaN(roomId)) {
+        return jsonResponse({ error: "Missing roomId" }, { status: 400 });
       }
 
-      const room = await RoomService.updateRoomVisibility(user.id, roomId, isPublic);
+      const isPublic = typeof body.isPublic === "boolean" ? body.isPublic : undefined;
+      const votingMode = (body.votingMode === "EVERYONE" || body.votingMode === "INVITED" || body.votingMode === "PRESENT")
+        ? body.votingMode
+        : undefined;
+      const eventLocation = typeof body.eventLocation === "string" || body.eventLocation === null ? body.eventLocation : undefined;
+      const eventLatitude = typeof body.eventLatitude === "number" || body.eventLatitude === null ? body.eventLatitude : undefined;
+      const eventLongitude = typeof body.eventLongitude === "number" || body.eventLongitude === null ? body.eventLongitude : undefined;
+      const eventStartDate = typeof body.eventStartDate === "string" || body.eventStartDate === null ? body.eventStartDate : undefined;
+      const eventEndDate = typeof body.eventEndDate === "string" || body.eventEndDate === null ? body.eventEndDate : undefined;
+
+      const room = await RoomService.updateRoomSettings(user.id, roomId, {
+        isPublic,
+        votingMode,
+        eventLocation,
+        eventLatitude,
+        eventLongitude,
+        eventStartDate,
+        eventEndDate
+      });
       await this.broadcastRoomState(roomId);
       return jsonResponse(room);
     } catch (error) {
       return handleError(error);
     }
+  };
+
+  static updateVisibility = async (req: Request, params: Record<string, string>) => {
+    return this.updateSettings(req, params);
   };
 
   static getRoom = async (req: Request, _params: Record<string, string>) => {
@@ -147,6 +216,17 @@ export class RoomHandler {
       const url = new URL(req.url);
       const rawRoomId = url.searchParams.get("roomId");
       const roomId = rawRoomId ? Number(rawRoomId) : undefined;
+
+      if (!user.id) {
+        return jsonResponse({ error: "Missing userId" }, { status: 400 });
+      }
+
+      if (roomId && user.id) {
+        const liveState = await RoomService.getRoomLiveState(roomId, user.id);
+        if (liveState) {
+          return jsonResponse(liveState);
+        }
+      }
 
       const room = await RoomService.getRoomDetails(user.id, roomId);
 
@@ -261,7 +341,8 @@ export class RoomHandler {
       return jsonResponse(queueItem, { status: 201 });
     } catch (error) {
       console.error(error);
-      return jsonResponse({ error: "Failed to add track to queue" }, { status: 500 });
+      const message = error instanceof Error ? error.message : "Failed to add track to queue";
+      return jsonResponse({ error: message }, { status: 400 });
     }
   };
 
@@ -352,7 +433,7 @@ export class RoomHandler {
         return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
       }
 
-      await this.broadcastRoomState(roomId);
+      this.broadcastPlaybackUpdate(roomId);
       return jsonResponse(playback);
     } catch (error) {
       console.error(error);
@@ -383,7 +464,7 @@ export class RoomHandler {
         return jsonResponse({ error: "Room not found or access denied" }, { status: 404 });
       }
 
-      await this.broadcastRoomState(roomId);
+      this.broadcastPlaybackUpdate(roomId);
       return jsonResponse(playback);
     } catch (error) {
       console.error(error);
@@ -424,7 +505,8 @@ export class RoomHandler {
       return jsonResponse(queue);
     } catch (error) {
       console.error(error);
-      return jsonResponse({ error: "Failed to vote on queue item" }, { status: 500 });
+      const message = error instanceof Error ? error.message : "Failed to vote on queue item";
+      return jsonResponse({ error: message }, { status: 400 });
     }
   };
 
@@ -582,8 +664,13 @@ export class RoomHandler {
         ...(typeof positionMs === "number" ? { positionMs } : {}),
         ...(uris ? { uris } : {})
       });
-      await this.broadcastRoomState(roomId);
-      await this.broadcastRoomState(roomId, 1_000);
+
+      const firstUri = uris?.[0];
+      if (firstUri) {
+        RoomService.registerActiveTrack(roomId, firstUri);
+      }
+
+      this.broadcastPlaybackUpdate(roomId);
       return jsonResponse({ ok: true });
     } catch (error) {
       console.error(error);
@@ -613,6 +700,7 @@ export class RoomHandler {
       }
 
       await SpotifyService.pause({ roomId, userId: user.id });
+      this.broadcastPlaybackUpdate(roomId);
       await this.broadcastRoomState(roomId);
       await this.broadcastRoomState(roomId, 1_000);
       return jsonResponse({ ok: true });
@@ -692,6 +780,7 @@ export class RoomHandler {
       }
 
       await SpotifyService.next({ roomId, userId: user.id });
+      this.broadcastPlaybackUpdate(roomId);
       await this.broadcastRoomState(roomId);
       await this.broadcastRoomState(roomId, 1_000);
       return jsonResponse({ ok: true });

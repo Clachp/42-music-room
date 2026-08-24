@@ -8,6 +8,10 @@
     }
 }
 
+.margin-elements {
+    margin-top: 12px;
+}
+
 .settings-form .input-bottom.sc-ion-input-md {
     padding-inline-start: unset;
 }

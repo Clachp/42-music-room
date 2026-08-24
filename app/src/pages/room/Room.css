@@ -12,6 +12,20 @@
     font-weight: 600;
 }
 
+.room-event-subtitle {
+    margin: -12px 0 16px;
+    font-size: 0.85rem;
+    color: var(--ion-color-medium);
+}
+
+.queue-track-vote-counts {
+    display: flex;
+    gap: 12px;
+    font-size: 0.85rem;
+    color: var(--ion-color-medium);
+    white-space: nowrap;
+}
+
 .list-item {
     display: flex;
     width: 100%;

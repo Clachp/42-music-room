@@ -1,5 +1,6 @@
 import { OauthService } from "@services/OauthService";
 import AuthService from "@services/AuthService";
+import { SpotifyService } from "@services/SpotifyService";
 import { SpotifyUserTokenService, getUserIdFromRequestCookie } from "@services/SpotifyUserTokenService";
 import { prisma } from "@lib/prisma";
 import authSchema from "@shared/validations/auth.schema";
@@ -57,6 +58,24 @@ export class OauthHandler {
     } catch (error) {
       console.error(error);
       return jsonResponse({ error: "Failed to start Spotify OAuth flow" }, { status: 500 });
+    }
+  };
+
+  static verifySpotifyConnection = async (request: Request, _params: Record<string, string>) => {
+    try {
+      const user = getUser(request);
+      if (!user) throw new AuthenticationError();
+
+      const connected = await SpotifyService.verifyConnection(user.id);
+
+      if (!connected) {
+        await SpotifyUserTokenService.clearTokens(user.id);
+      }
+
+      return json({ connected });
+    } catch (error) {
+      console.error(error);
+      return handleError(error);
     }
   };
 

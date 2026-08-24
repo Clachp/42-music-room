@@ -79,7 +79,7 @@ export class DelegationService {
     }
 
     return prisma.delegation.create({
-      data: { ownerId, delegateId, roomId, role, status: "ACCEPTED" },
+      data: { ownerId, delegateId, roomId, role, status: "ACCEPTED", isInvited: true },
       include: {
         owner: { select: userSelect },
         delegate: { select: userSelect },
@@ -113,7 +113,7 @@ export class DelegationService {
     }
 
     return prisma.delegation.create({
-      data: { ownerId: room.ownerId, delegateId: userId, roomId, role: "GUEST", status: "ACCEPTED" },
+      data: { ownerId: room.ownerId, delegateId: userId, roomId, role: "GUEST", status: "ACCEPTED", isInvited: false },
       include: {
         owner: { select: userSelect },
         delegate: { select: userSelect },
