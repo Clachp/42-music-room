@@ -1,16 +1,23 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+// Set by app/android-docker/dev-phone.sh for live-reload builds (the app's WebView
+// loads the Vite dev server at this IP instead of bundling its own assets). Leave
+// unset for a standalone build (app/android-docker/build-apk.sh) — no server block,
+// assets are bundled from webDir as normal.
+const devHostIp = process.env.DEV_HOST_IP;
+
 const config: CapacitorConfig = {
   appId: 'com.musicroom.app',
   appName: 'Music Room',
   webDir: 'dist',
-  // DEV ONLY — live reload from the Vite dev server. Comment this out (or revert
-  // this file) before doing a real/production build, otherwise the app ships
-  // pointing at your dev machine instead of bundling its own assets.
-  server: {
-    url: 'http://10.19.229.1:5173',
-    cleartext: true
-  }
+  ...(devHostIp
+    ? {
+        server: {
+          url: `http://${devHostIp}:5173`,
+          cleartext: true
+        }
+      }
+    : {})
 };
 
 export default config;
