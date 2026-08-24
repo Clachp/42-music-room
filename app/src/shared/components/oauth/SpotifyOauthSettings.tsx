@@ -10,6 +10,7 @@ import {
 } from "@ionic/react";
 import "./SpotifyOauthSettings.css";
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { SpotifyOauthConfiguration, SpotifySession } from "@dto";
 import { buildSpotifyOauthLoginUrl, getSpotifyOauthConfiguration } from "@services/Oauth.service";
 
@@ -48,7 +49,9 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
   }, []);
 
   const handleConnect = () => {
-    const redirectTo = `${window.location.origin}/home?modal=user-settings`;
+    const redirectTo = Capacitor.isNativePlatform()
+      ? "musicroom://oauth-callback"
+      : `${window.location.origin}/home?modal=user-settings`;
     const authorizationUrl = buildSpotifyOauthLoginUrl(redirectTo);
     window.location.assign(authorizationUrl);
   };
