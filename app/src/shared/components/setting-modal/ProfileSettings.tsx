@@ -24,11 +24,7 @@ import {
 import profileSchemas, {
   UpdateProfileInput,
 } from "@shared/validations/profile.schema";
-import {
-  closeCircleOutline,
-  locateOutline,
-  personCircleOutline,
-} from "ionicons/icons";
+import { closeCircleOutline } from "ionicons/icons";
 import { useEffect, useState, type DragEvent } from "react";
 import { Controller, Resolver, useForm } from "react-hook-form";
 import { LocationAutofillInput } from "@components/location-autofill/LocationAutofillInput";

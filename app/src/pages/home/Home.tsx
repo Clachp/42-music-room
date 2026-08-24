@@ -30,7 +30,7 @@ import {
 } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './Home.css';
-import { addOutline, searchOutline, trashOutline } from 'ionicons/icons';
+import { addOutline, searchOutline } from 'ionicons/icons';
 import Header from '@components/header/Header';
 import SearchPanel from '@components/search-panel/SearchPanel';
 import { OwnedRoomResponse, RoomSummary, RoomVotingMode } from '@dto';
@@ -43,7 +43,7 @@ import { createRoom, getOwnedRoom } from '@services/Room.service';
 import { createPlaylist, listPlaylists, type Playlist } from '@services/Playlist.service';
 import { getSpotifyUserDevices } from '@services/Spotify.service';
 import { verifySpotifyConnection } from '@services/Oauth.service';
-import { listFriendships, openFriendshipStream, removeFriendship, type Friendship } from '@services/Friendship.service';
+import { listFriendships, openFriendshipStream, type Friendship } from '@services/Friendship.service';
 import { getErrorMessage } from '@services/apiFetch';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { DESKTOP_MEDIA_QUERY } from '@/shared/breakpoints';
@@ -96,7 +96,7 @@ const Home: React.FC = () => {
   const [newPlaylistIsPublic, setNewPlaylistIsPublic] = useState(true);
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
   const [createPlaylistError, setCreatePlaylistError] = useState('');
-  const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
+  // const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
 
   const myPlaylists = useMemo(
     () => playlists.filter((playlist) => playlist.ownerId === userId || playlist.members.some((member) => member.userId === userId)),
@@ -111,16 +111,16 @@ const Home: React.FC = () => {
     [friendships, userId]
   );
 
-  const friendshipByUserId = useMemo(() => {
-    const map = new Map<string, Friendship>();
-    friendships
-      .filter((friendship) => friendship.status === 'ACCEPTED')
-      .forEach((friendship) => {
-        const other = friendship.requesterId === userId ? friendship.addressee : friendship.requester;
-        map.set(other.id, friendship);
-      });
-    return map;
-  }, [friendships, userId]);
+  // const friendshipByUserId = useMemo(() => {
+  //   const map = new Map<string, Friendship>();
+  //   friendships
+  //     .filter((friendship) => friendship.status === 'ACCEPTED')
+  //     .forEach((friendship) => {
+  //       const other = friendship.requesterId === userId ? friendship.addressee : friendship.requester;
+  //       map.set(other.id, friendship);
+  //     });
+  //   return map;
+  // }, [friendships, userId]);
 
   const goToRoom = (roomId: number) => {
     (document.activeElement as HTMLElement | null)?.blur();
@@ -323,28 +323,28 @@ const Home: React.FC = () => {
     router.push(`/profile/${profileUserId}`, 'forward');
   };
 
-  const handleRemoveFriend = async (friendUserId: string) => {
-    const friendship = friendshipByUserId.get(friendUserId);
-    if (!friendship) {
-      return;
-    }
-
-    setRemovingFriendId(friendUserId);
-
-    try {
-      await removeFriendship(friendship.id);
-      setFriendships((current) => current.filter((existing) => existing.id !== friendship.id));
-    } catch (error) {
-      presentToast({
-        message: getErrorMessage(error, 'Unable to remove this friend right now.'),
-        duration: 2400,
-        color: 'danger',
-        position: 'bottom'
-      });
-    } finally {
-      setRemovingFriendId(null);
-    }
-  };
+  // const handleRemoveFriend = async (friendUserId: string) => {
+  //   const friendship = friendshipByUserId.get(friendUserId);
+  //   if (!friendship) {
+  //     return;
+  //   }
+  //
+  //   setRemovingFriendId(friendUserId);
+  //
+  //   try {
+  //     await removeFriendship(friendship.id);
+  //     setFriendships((current) => current.filter((existing) => existing.id !== friendship.id));
+  //   } catch (error) {
+  //     presentToast({
+  //       message: getErrorMessage(error, 'Unable to remove this friend right now.'),
+  //       duration: 2400,
+  //       color: 'danger',
+  //       position: 'bottom'
+  //     });
+  //   } finally {
+  //     setRemovingFriendId(null);
+  //   }
+  // };
 
   const handleCreatePlaylist = async () => {
     const trimmedName = newPlaylistName.trim();
