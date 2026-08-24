@@ -7,17 +7,33 @@
 # .env-writing steps also run on macOS for local development of this script, but the
 # networking/USB steps are Linux-only.
 #
-# Usage: app/android-docker/dev-phone.sh
+# Usage: app/android-docker/dev-phone.sh [--usb]
+#
+#   --usb   Skip LAN-IP detection entirely and tunnel everything over the USB
+#           cable instead (adb reverse), rather than the phone's WiFi. Use this
+#           when the phone and this machine can't reach each other directly —
+#           e.g. a school network that puts WiFi and wired clients on separate
+#           subnets/VLANs. The phone must stay plugged in by USB the whole time.
 set -e
+
+USB_MODE=0
+for arg in "$@"; do
+  case "$arg" in
+    --usb) USB_MODE=1 ;;
+  esac
+done
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
 IMAGE=music-room-android-build
 VITE_CONTAINER=music-room-vite-dev
 ADB_KEYS_VOLUME=music-room-adb-keys
+ADB_REVERSE_CONTAINER=music-room-adb-reverse
 
 # ---------------------------------------------------------------------------
-# 1. Detect the LAN IP and confirm it with the user
+# 1. Detect the LAN IP and confirm it with the user (--usb skips this: the
+#    phone reaches this machine over the USB cable instead of the LAN, so
+#    DEV_HOST_IP is just "localhost")
 # ---------------------------------------------------------------------------
 
 detect_ip() {
@@ -28,30 +44,35 @@ detect_ip() {
   fi
 }
 
-DETECTED_IP=$(detect_ip || true)
-
-if [ -z "$DETECTED_IP" ]; then
-  echo "Could not auto-detect a LAN IP."
-  printf "Enter it manually: "
-  read -r DEV_HOST_IP
+if [ "$USB_MODE" = "1" ]; then
+  DEV_HOST_IP=localhost
+  echo "USB mode: DEV_HOST_IP=localhost (keep the phone plugged in by USB the whole time)"
 else
-  echo "Detected LAN IP: $DETECTED_IP"
-  echo
-  echo "This will be used for:"
-  echo "  - the app's dev server:  http://$DETECTED_IP:5173"
-  echo "  - the backend API:       http://$DETECTED_IP:4000"
-  echo "  - Google OAuth callback: http://$DETECTED_IP:4000/oauth/google/callback"
-  echo "    (must be added to https://console.cloud.google.com/apis/credentials"
-  echo "    if it isn't there already — Google rejects unregistered redirect URIs)"
-  echo
-  printf "Press Enter to use this IP, or type a different one: "
-  read -r INPUT_IP
-  DEV_HOST_IP=${INPUT_IP:-$DETECTED_IP}
-fi
+  DETECTED_IP=$(detect_ip || true)
 
-if [ -z "$DEV_HOST_IP" ]; then
-  echo "No IP provided, aborting." >&2
-  exit 1
+  if [ -z "$DETECTED_IP" ]; then
+    echo "Could not auto-detect a LAN IP."
+    printf "Enter it manually: "
+    read -r DEV_HOST_IP
+  else
+    echo "Detected LAN IP: $DETECTED_IP"
+    echo
+    echo "This will be used for:"
+    echo "  - the app's dev server:  http://$DETECTED_IP:5173"
+    echo "  - the backend API:       http://$DETECTED_IP:4000"
+    echo "  - Google OAuth callback: http://$DETECTED_IP:4000/oauth/google/callback"
+    echo "    (must be added to https://console.cloud.google.com/apis/credentials"
+    echo "    if it isn't there already — Google rejects unregistered redirect URIs)"
+    echo
+    printf "Press Enter to use this IP, or type a different one: "
+    read -r INPUT_IP
+    DEV_HOST_IP=${INPUT_IP:-$DETECTED_IP}
+  fi
+
+  if [ -z "$DEV_HOST_IP" ]; then
+    echo "No IP provided, aborting." >&2
+    exit 1
+  fi
 fi
 
 echo "Using DEV_HOST_IP=$DEV_HOST_IP"
@@ -142,12 +163,47 @@ docker run --rm \
     adb shell monkey -p com.musicroom.app -c android.intent.category.LAUNCHER 1
   '
 
+# ---------------------------------------------------------------------------
+# 7. USB mode only: keep a reverse-tunnel container alive so the phone's
+#    localhost reaches this machine's localhost over the USB cable. Started
+#    only now, after the install step above has released the USB device.
+# ---------------------------------------------------------------------------
+
+if [ "$USB_MODE" = "1" ]; then
+  echo "Starting adb reverse tunnel..."
+  docker rm -f "$ADB_REVERSE_CONTAINER" >/dev/null 2>&1 || true
+  docker run -d --name "$ADB_REVERSE_CONTAINER" \
+    --privileged \
+    --network host \
+    --device=/dev/bus/usb:/dev/bus/usb \
+    -v "$ADB_KEYS_VOLUME:/root/.android" \
+    "$IMAGE" \
+    sh -c '
+      set -e
+      adb start-server
+      adb wait-for-device
+      adb reverse tcp:5173 tcp:5173
+      adb reverse tcp:4000 tcp:4000
+      tail -f /dev/null
+    '
+fi
+
 echo
 echo "Done."
-echo "  Phone:   live-reload app, connected to http://$DEV_HOST_IP:5173"
-echo "  Desktop: http://localhost:5173"
-echo "  Both hit the same backend at http://$DEV_HOST_IP:4000 — same accounts, same rooms, live."
-echo
-echo "If this is a new IP and you use Google login, add this redirect URI in the"
-echo "Google Cloud Console before testing login on the phone:"
-echo "  http://$DEV_HOST_IP:4000/oauth/google/callback"
+if [ "$USB_MODE" = "1" ]; then
+  echo "  Phone:   live-reload app, tunneled over USB to http://localhost:5173"
+  echo "  Desktop: http://localhost:5173"
+  echo "  Both hit the same backend at http://localhost:4000 — same accounts, same rooms, live."
+  echo
+  echo "  Keep the phone plugged in by USB — the tunnel container '$ADB_REVERSE_CONTAINER' must"
+  echo "  keep running for the phone to reach this machine. Stop it with:"
+  echo "    docker rm -f $ADB_REVERSE_CONTAINER"
+else
+  echo "  Phone:   live-reload app, connected to http://$DEV_HOST_IP:5173"
+  echo "  Desktop: http://localhost:5173"
+  echo "  Both hit the same backend at http://$DEV_HOST_IP:4000 — same accounts, same rooms, live."
+  echo
+  echo "If this is a new IP and you use Google login, add this redirect URI in the"
+  echo "Google Cloud Console before testing login on the phone:"
+  echo "  http://$DEV_HOST_IP:4000/oauth/google/callback"
+fi
