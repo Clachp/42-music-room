@@ -3,8 +3,30 @@ import { OauthService } from "./OauthService.js";
 import { SpotifyService } from "./SpotifyService.js";
 import { NotFoundError } from "@lib/errors";
 
+type RoomVotingMode = "EVERYONE" | "INVITED" | "PRESENT";
+
+function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 type CreateRoomInput = {
   isPublic?: boolean;
+  votingMode?: RoomVotingMode;
+  eventLocation?: string | null;
+  eventLatitude?: number | null;
+  eventLongitude?: number | null;
+  eventStartDate?: Date | string | null;
+  eventEndDate?: Date | string | null;
   name: string;
   ownerId: string;
   spotifySession: {
@@ -14,6 +36,16 @@ type CreateRoomInput = {
     scope: string;
     tokenType: string;
   };
+};
+
+type UpdateRoomSettingsInput = {
+  isPublic?: boolean | undefined;
+  votingMode?: RoomVotingMode | undefined;
+  eventLocation?: string | null | undefined;
+  eventLatitude?: number | null | undefined;
+  eventLongitude?: number | null | undefined;
+  eventStartDate?: Date | string | null | undefined;
+  eventEndDate?: Date | string | null | undefined;
 };
 
 type AddTrackToQueueInput = {
@@ -54,6 +86,15 @@ type RoomPlaybackTrack = {
 
 type RoomPlaybackState = {
   currentTrack: RoomPlaybackTrack | null;
+  expectedUri: string | null;
+  trackStartedAt: number;
+  isAdvancing: boolean;
+};
+
+type RoomSpotifyPlaybackSnapshot = {
+  is_playing?: boolean;
+  item?: { uri?: string; duration_ms?: number } | null;
+  progress_ms?: number;
 };
 
 type RoomQueueSnapshotItem = {
@@ -77,6 +118,14 @@ type RoomLiveState = {
   name: string | null;
   ownerId: string | null;
   isPublic: boolean | null;
+  votingMode: RoomVotingMode | null;
+  eventLocation: string | null;
+  eventLatitude: number | null;
+  eventLongitude: number | null;
+  eventStartDate: string | null;
+  eventEndDate: string | null;
+  canVoteBase: boolean;
+  voteIneligibleReason: string | null;
   queue: RoomQueueSnapshotItem[];
   roomId: number | null;
   roomPlayback: {
@@ -143,7 +192,90 @@ export class RoomService {
       userId: string;
     }>
   >();
+  private static broadcastInterval: ReturnType<typeof setInterval> | null = null;
   private static readonly spotifyExpiryBufferMs = 60_000;
+  // How long to wait after a track starts before trusting Spotify's playback
+  // state as evidence the track ended, so a fresh play() call has time to land.
+  private static readonly trackEndGraceMs = 3_000;
+  // How close to the end of the track we treat a paused/stalled state as "finished".
+  private static readonly trackEndToleranceMs = 1_500;
+
+  private static ensureBroadcastInterval() {
+    if (this.broadcastInterval) {
+      return;
+    }
+
+    this.broadcastInterval = setInterval(() => {
+      for (const roomId of this.roomSubscribers.keys()) {
+        void this.broadcastRoomState(roomId);
+      }
+    }, 4000);
+  }
+
+  // Returns null when the user is allowed to vote / propose songs in the room,
+  // otherwise a human-readable reason for the rejection. PRESENT-mode location
+  // proximity is evaluated against the user's saved profile location, not a
+  // live browser position, since the server never receives one.
+  private static async getVoteIneligibilityReason(
+    db: Pick<typeof prisma, "delegation" | "room" | "user">,
+    room: {
+      id: number;
+      ownerId: string;
+      votingMode: RoomVotingMode | null;
+      eventLatitude: number | null;
+      eventLongitude: number | null;
+      eventStartDate: Date | string | null;
+      eventEndDate: Date | string | null;
+    },
+    userId: string
+  ): Promise<string | null> {
+    if (room.ownerId === userId) {
+      return null;
+    }
+
+    if (room.votingMode === "INVITED") {
+      const delegation = await db.delegation.findFirst({
+        where: {
+          roomId: room.id,
+          delegateId: userId,
+          status: "ACCEPTED",
+          isInvited: true
+        }
+      });
+      const isInvitedUser = await db.room.findFirst({
+        where: { id: room.id, invitedUsers: { some: { id: userId } } }
+      });
+      if (!delegation && !isInvitedUser) {
+        return "Only invited users are allowed to vote in this room.";
+      }
+    } else if (room.votingMode === "PRESENT") {
+      const now = new Date();
+      const startDate = room.eventStartDate ? new Date(room.eventStartDate) : null;
+      const endDate = room.eventEndDate ? new Date(room.eventEndDate) : null;
+
+      if (startDate && now < startDate) {
+        return "Voting is not open yet for this event.";
+      }
+      if (endDate && now > endDate) {
+        return "Voting has closed for this event.";
+      }
+      if (room.eventLatitude != null && room.eventLongitude != null) {
+        const profileUser = await db.user.findUnique({
+          where: { id: userId },
+          select: { latitude: true, longitude: true }
+        });
+        if (profileUser?.latitude == null || profileUser?.longitude == null) {
+          return "Set your location in your profile settings to vote in Present mode.";
+        }
+        const dist = calculateDistanceKm(profileUser.latitude, profileUser.longitude, room.eventLatitude, room.eventLongitude);
+        if (dist > 1.0) {
+          return "You must be within 1km of the event location to vote.";
+        }
+      }
+    }
+
+    return null;
+  }
 
   private static withUserVote<
     T extends {
@@ -166,7 +298,10 @@ export class RoomService {
     }
 
     const nextState: RoomPlaybackState = {
-      currentTrack: null
+      currentTrack: null,
+      expectedUri: null,
+      trackStartedAt: 0,
+      isAdvancing: false
     };
 
     this.roomPlaybackStates.set(roomId, nextState);
@@ -351,20 +486,40 @@ export class RoomService {
         return null;
       }
 
-      await tx.vote.deleteMany({
-        where: { queueItemId: nextQueueItem.id }
-      });
-
-      await tx.queueItem.delete({
-        where: { id: nextQueueItem.id }
-      });
-
-      await tx.track.delete({
-        where: { id: nextQueueItem.trackId }
-      });
-
-      await this.normalizeQueuePositions(tx, roomId);
+      await this.removeQueueItemInTransaction(tx, roomId, nextQueueItem.id, nextQueueItem.trackId);
       return this.toPlaybackTrack(nextQueueItem.track);
+    });
+  }
+
+  private static async removeQueueItemInTransaction(
+    tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+    roomId: number,
+    queueItemId: number,
+    trackId: number
+  ) {
+    await tx.vote.deleteMany({
+      where: { queueItemId }
+    });
+
+    await tx.queueItem.delete({
+      where: { id: queueItemId }
+    });
+
+    await tx.track.delete({
+      where: { id: trackId }
+    });
+
+    await this.normalizeQueuePositions(tx, roomId);
+  }
+
+  // Looks up the next queue track without removing it, so callers that must
+  // confirm Spotify actually started playback before committing to it (the
+  // auto-advance watcher) don't silently drop tracks when that call fails.
+  private static peekNextQueueTrack(roomId: number) {
+    return prisma.queueItem.findFirst({
+      where: { roomId },
+      include: { track: true },
+      orderBy: [{ position: "asc" }, { id: "asc" }]
     });
   }
 
@@ -385,11 +540,28 @@ export class RoomService {
     };
   }
 
-  static createRoom({ name, ownerId, isPublic = true, spotifySession }: CreateRoomInput) {
+  static createRoom({
+    name,
+    ownerId,
+    isPublic = true,
+    votingMode = "EVERYONE",
+    eventLocation,
+    eventLatitude,
+    eventLongitude,
+    eventStartDate,
+    eventEndDate,
+    spotifySession
+  }: CreateRoomInput) {
     return prisma.room.create({
       data: {
         name,
         isPublic,
+        votingMode,
+        eventLocation: eventLocation ?? null,
+        eventLatitude: typeof eventLatitude === "number" ? eventLatitude : null,
+        eventLongitude: typeof eventLongitude === "number" ? eventLongitude : null,
+        eventStartDate: eventStartDate ? new Date(eventStartDate) : null,
+        eventEndDate: eventEndDate ? new Date(eventEndDate) : null,
         spotifyAccessToken: spotifySession.accessToken,
         spotifyExpiresAt: new Date(spotifySession.expiresAt),
         spotifyRefreshToken: spotifySession.refreshToken ?? null,
@@ -405,16 +577,33 @@ export class RoomService {
     });
   }
 
-  static async updateRoomVisibility(userId: string, roomId: number, isPublic: boolean) {
+  static async updateRoomSettings(userId: string, roomId: number, settings: UpdateRoomSettingsInput) {
     const room = await prisma.room.findUnique({ where: { id: roomId } });
     if (!room || room.ownerId !== userId) {
       throw new NotFoundError("Room");
     }
 
+    const data: Record<string, unknown> = {};
+    if (typeof settings.isPublic === "boolean") data.isPublic = settings.isPublic;
+    if (settings.votingMode) data.votingMode = settings.votingMode;
+    if (settings.eventLocation !== undefined) data.eventLocation = settings.eventLocation;
+    if (settings.eventLatitude !== undefined) data.eventLatitude = settings.eventLatitude;
+    if (settings.eventLongitude !== undefined) data.eventLongitude = settings.eventLongitude;
+    if (settings.eventStartDate !== undefined) {
+      data.eventStartDate = settings.eventStartDate ? new Date(settings.eventStartDate) : null;
+    }
+    if (settings.eventEndDate !== undefined) {
+      data.eventEndDate = settings.eventEndDate ? new Date(settings.eventEndDate) : null;
+    }
+
     return prisma.room.update({
       where: { id: roomId },
-      data: { isPublic }
+      data
     });
+  }
+
+  static async updateRoomVisibility(userId: string, roomId: number, isPublic: boolean) {
+    return this.updateRoomSettings(userId, roomId, { isPublic });
   }
 
   static getRoomsForUser(userId: string) {
@@ -431,6 +620,12 @@ export class RoomService {
         id: true,
         name: true,
         isPublic: true,
+        votingMode: true,
+        eventLocation: true,
+        eventLatitude: true,
+        eventLongitude: true,
+        eventStartDate: true,
+        eventEndDate: true,
         ownerId: true,
         owner: {
           select: { id: true, name: true, email: true }
@@ -454,6 +649,12 @@ export class RoomService {
           roomId: null,
           name: null,
           isPublic: null,
+          votingMode: null,
+          eventLocation: null,
+          eventLatitude: null,
+          eventLongitude: null,
+          eventStartDate: null,
+          eventEndDate: null,
           queue: []
         };
       }
@@ -467,7 +668,13 @@ export class RoomService {
         id: true,
         name: true,
         ownerId: true,
-        isPublic: true
+        isPublic: true,
+        votingMode: true,
+        eventLocation: true,
+        eventLatitude: true,
+        eventLongitude: true,
+        eventStartDate: true,
+        eventEndDate: true
       }
     });
 
@@ -480,6 +687,12 @@ export class RoomService {
       roomId: room.id,
       name: room.name,
       isPublic: room.isPublic,
+      votingMode: room.votingMode,
+      eventLocation: room.eventLocation,
+      eventLatitude: room.eventLatitude,
+      eventLongitude: room.eventLongitude,
+      eventStartDate: room.eventStartDate ? room.eventStartDate.toISOString() : null,
+      eventEndDate: room.eventEndDate ? room.eventEndDate.toISOString() : null,
       queue: await this.getQueue(resolvedRoomId, userId)
     };
   }
@@ -523,7 +736,15 @@ export class RoomService {
       }),
       prisma.room.findFirst({
         where: accessibleRoomWhere(roomId, userId),
-        select: { id: true }
+        select: {
+          id: true,
+          ownerId: true,
+          votingMode: true,
+          eventLatitude: true,
+          eventLongitude: true,
+          eventStartDate: true,
+          eventEndDate: true
+        }
       }),
       prisma.queueItem.findFirst({
         where: { roomId },
@@ -540,6 +761,11 @@ export class RoomService {
 
     if (!room) {
       throw new Error("Room not found or access denied");
+    }
+
+    const ineligibilityReason = await this.getVoteIneligibilityReason(prisma, room, userId);
+    if (ineligibilityReason) {
+      throw new Error(ineligibilityReason);
     }
 
     const nextPosition = (lastQueueItem?.position ?? 0) + 1;
@@ -589,11 +815,26 @@ export class RoomService {
 
       const room = await tx.room.findFirst({
         where: accessibleRoomWhere(queueItem.roomId, userId),
-        select: { id: true }
+        select: {
+          id: true,
+          ownerId: true,
+          isPublic: true,
+          votingMode: true,
+          eventLocation: true,
+          eventLatitude: true,
+          eventLongitude: true,
+          eventStartDate: true,
+          eventEndDate: true
+        }
       });
 
       if (!room) {
         return null;
+      }
+
+      const ineligibilityReason = await this.getVoteIneligibilityReason(tx, room, userId);
+      if (ineligibilityReason) {
+        throw new Error(ineligibilityReason);
       }
 
       const existingVote = await tx.vote.findFirst({
@@ -757,6 +998,8 @@ export class RoomService {
       return null;
     }
 
+    await this.checkAndAdvanceIfEnded(roomId);
+
     let spotifyPlayback: RoomLiveState["spotifyPlayback"] = null;
 
     try {
@@ -768,10 +1011,32 @@ export class RoomService {
       console.error(error);
     }
 
+    const voteIneligibleReason = await this.getVoteIneligibilityReason(
+      prisma,
+      {
+        id: room.roomId,
+        ownerId: room.ownerId ?? "",
+        votingMode: room.votingMode,
+        eventLatitude: room.eventLatitude,
+        eventLongitude: room.eventLongitude,
+        eventStartDate: room.eventStartDate,
+        eventEndDate: room.eventEndDate
+      },
+      userId
+    );
+
     return {
       name: room.name,
       ownerId: room.ownerId,
       isPublic: room.isPublic,
+      votingMode: room.votingMode,
+      eventLocation: room.eventLocation,
+      eventLatitude: room.eventLatitude,
+      eventLongitude: room.eventLongitude,
+      eventStartDate: room.eventStartDate,
+      eventEndDate: room.eventEndDate,
+      canVoteBase: voteIneligibleReason === null,
+      voteIneligibleReason,
       queue: room.queue ?? [],
       roomId: room.roomId,
       roomPlayback: await this.getRoomPlayback({ roomId, userId }),
@@ -791,6 +1056,7 @@ export class RoomService {
     const subscriber = { send, userId };
     roomSubscribers.add(subscriber);
     this.roomSubscribers.set(roomId, roomSubscribers);
+    this.ensureBroadcastInterval();
 
     return () => {
       const currentSubscribers = this.roomSubscribers.get(roomId);
@@ -803,6 +1069,11 @@ export class RoomService {
 
       if (currentSubscribers.size === 0) {
         this.roomSubscribers.delete(roomId);
+      }
+
+      if (this.roomSubscribers.size === 0 && this.broadcastInterval) {
+        clearInterval(this.broadcastInterval);
+        this.broadcastInterval = null;
       }
     };
   }
@@ -836,6 +1107,7 @@ export class RoomService {
 
     if (!playbackState.currentTrack) {
       playbackState.currentTrack = await this.consumeNextQueueTrack(roomId);
+      this.markTrackStarted(roomId, playbackState.currentTrack);
     }
 
     return this.buildRoomPlaybackResponse(roomId, userId);
@@ -851,8 +1123,114 @@ export class RoomService {
 
     if (nextTrack) {
       playbackState.currentTrack = nextTrack;
+      this.markTrackStarted(roomId, nextTrack);
     }
 
     return this.buildRoomPlaybackResponse(roomId, userId);
+  }
+
+  // Called once the frontend actually issues the Spotify play() call so the
+  // auto-advance watcher tracks the URI Spotify is really being told to play,
+  // regardless of whether it came from the custom queue or a direct search play.
+  static registerActiveTrack(roomId: number, uri: string) {
+    const state = this.getPlaybackState(roomId);
+    state.expectedUri = uri;
+    state.trackStartedAt = Date.now();
+  }
+
+  private static markTrackStarted(roomId: number, track: RoomPlaybackTrack | null) {
+    const state = this.getPlaybackState(roomId);
+    state.expectedUri = track?.path ?? null;
+    state.trackStartedAt = Date.now();
+  }
+
+  // Polls the room's real Spotify playback state and, once the track we last told
+  // Spotify to play has finished, pops the next track off the custom queue and
+  // explicitly tells Spotify to play it -- instead of relying on Spotify's own
+  // queue continuation (which ignores votes added after playback started) or
+  // leaving playback stalled once nothing is queued on the device anymore.
+  private static async checkAndAdvanceIfEnded(roomId: number) {
+    const state = this.getPlaybackState(roomId);
+
+    if (!state.expectedUri || state.isAdvancing) {
+      return;
+    }
+
+    if (Date.now() - state.trackStartedAt < this.trackEndGraceMs) {
+      return;
+    }
+
+    state.isAdvancing = true;
+
+    try {
+      const room = await prisma.room.findUnique({
+        where: { id: roomId },
+        select: { ownerId: true }
+      });
+
+      if (!room?.ownerId) {
+        return;
+      }
+
+      let playback: RoomSpotifyPlaybackSnapshot | null = null;
+
+      try {
+        playback = (await SpotifyService.getCurrentlyPlaying({
+          roomId,
+          userId: room.ownerId
+        })) as RoomSpotifyPlaybackSnapshot;
+      } catch (error) {
+        console.error(error);
+        return;
+      }
+
+      const item = playback?.item ?? null;
+      const isPlaying = Boolean(playback?.is_playing);
+      const progressMs = playback?.progress_ms ?? 0;
+      const matchesExpected = item?.uri === state.expectedUri;
+      const nearEnd =
+        matchesExpected &&
+        typeof item?.duration_ms === "number" &&
+        item.duration_ms > 0 &&
+        progressMs >= item.duration_ms - this.trackEndToleranceMs;
+      const stoppedAtStart = matchesExpected && !isPlaying && progressMs === 0;
+      const trackEnded = !item || (matchesExpected && !isPlaying && (nearEnd || stoppedAtStart));
+
+      if (!trackEnded) {
+        return;
+      }
+
+      const nextQueueItem = await this.peekNextQueueTrack(roomId);
+
+      if (!nextQueueItem) {
+        state.currentTrack = null;
+        state.expectedUri = null;
+        return;
+      }
+
+      const nextTrack = this.toPlaybackTrack(nextQueueItem.track);
+
+      // Only remove the track from the queue once Spotify has actually accepted
+      // it, so a failed play() (e.g. no connected device) doesn't silently drain
+      // the rest of the queue on the next poll -- it just retries this track.
+      await SpotifyService.play({
+        roomId,
+        userId: room.ownerId,
+        positionMs: 0,
+        uris: [nextTrack.path]
+      });
+
+      await prisma.$transaction((tx: any) =>
+        this.removeQueueItemInTransaction(tx, roomId, nextQueueItem.id, nextQueueItem.trackId)
+      );
+
+      state.currentTrack = nextTrack;
+      state.expectedUri = nextTrack.path;
+      state.trackStartedAt = Date.now();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      state.isAdvancing = false;
+    }
   }
 }

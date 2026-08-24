@@ -5,16 +5,18 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
+  IonInput,
   IonItem,
   IonLabel,
   IonList,
   IonModal,
   IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
   IonSelect,
   IonSelectOption,
   IonText,
   IonTitle,
-  IonToggle,
   IonToolbar,
 } from '@ionic/react';
 import { close, personCircleOutline } from 'ionicons/icons';
@@ -27,6 +29,11 @@ import {
   createDelegation,
 } from '@services/Delegation.service';
 import { API_BASE_URL } from '@services/types';
+import type { RoomVotingMode, UpdateRoomSettingsRequest } from '@dto';
+import { LocationAutofillInput } from '@components/location-autofill/LocationAutofillInput';
+import { toDatetimeLocalValue, fromDatetimeLocalValue } from '@/shared/utils/event';
+
+type RoomSettingsPatch = Partial<Omit<UpdateRoomSettingsRequest, 'roomId'>>;
 
 interface Props {
   isOpen: boolean;
@@ -34,7 +41,13 @@ interface Props {
   roomId: number;
   isOwner: boolean;
   isPublic: boolean;
-  onVisibilityChange: (next: boolean) => void;
+  votingMode: RoomVotingMode;
+  eventLocation: string | null;
+  eventLatitude: number | null;
+  eventLongitude: number | null;
+  eventStartDate: string | null;
+  eventEndDate: string | null;
+  onSettingsChange: (settings: RoomSettingsPatch) => void;
 }
 
 interface UserResult {
@@ -44,7 +57,20 @@ interface UserResult {
 }
 
 
-const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwner, isPublic, onVisibilityChange }) => {
+const RoomMembersModal: React.FC<Props> = memo(({
+  isOpen,
+  onClose,
+  roomId,
+  isOwner,
+  isPublic,
+  votingMode,
+  eventLocation,
+  eventLatitude,
+  eventLongitude,
+  eventStartDate,
+  eventEndDate,
+  onSettingsChange,
+}) => {
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [error, setError] = useState('');
   const [showInvite, setShowInvite] = useState(false);
@@ -52,7 +78,39 @@ const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwn
   const [searchResults, setSearchResults] = useState<UserResult[]>([]);
   const [inviteRole, setInviteRole] = useState<DelegationRole>('GUEST');
   const [inviteLoading, setInviteLoading] = useState(false);
+
+  const [locationDraft, setLocationDraft] = useState(eventLocation ?? '');
+  const [latDraft, setLatDraft] = useState<number | null>(eventLatitude);
+  const [lonDraft, setLonDraft] = useState<number | null>(eventLongitude);
+  const [startDraft, setStartDraft] = useState(toDatetimeLocalValue(eventStartDate));
+  const [endDraft, setEndDraft] = useState(toDatetimeLocalValue(eventEndDate));
   // const modal = useRef<HTMLIonModalElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setLocationDraft(eventLocation ?? '');
+    setLatDraft(eventLatitude);
+    setLonDraft(eventLongitude);
+    setStartDraft(toDatetimeLocalValue(eventStartDate));
+    setEndDraft(toDatetimeLocalValue(eventEndDate));
+  }, [isOpen, eventLocation, eventLatitude, eventLongitude, eventStartDate, eventEndDate]);
+
+  const hasEventDraftChanges =
+    locationDraft !== (eventLocation ?? '') ||
+    latDraft !== eventLatitude ||
+    lonDraft !== eventLongitude ||
+    startDraft !== toDatetimeLocalValue(eventStartDate) ||
+    endDraft !== toDatetimeLocalValue(eventEndDate);
+
+  const saveEventDetails = () => {
+    onSettingsChange({
+      eventLocation: locationDraft || null,
+      eventLatitude: latDraft,
+      eventLongitude: lonDraft,
+      eventStartDate: fromDatetimeLocalValue(startDraft),
+      eventEndDate: fromDatetimeLocalValue(endDraft),
+    });
+  };
 
   const load = useCallback(async () => {
     try {
@@ -144,20 +202,79 @@ const RoomMembersModal: React.FC<Props> = memo(({ isOpen, onClose, roomId, isOwn
         {!showInvite ? (
           <>
             {isOwner && (
-              <IonItem lines="full">
-                <IonToggle
-                  checked={isPublic}
-                  onIonChange={(e) => onVisibilityChange(e.detail.checked)}
+              <>
+                <IonItem lines="none">
+                  <IonLabel>Room visibility</IonLabel>
+                </IonItem>
+                <IonSegment
+                  value={isPublic ? 'public' : 'private'}
+                  onIonChange={(e) => onSettingsChange({ isPublic: e.detail.value === 'public' })}
                 >
-                  Public room
-                </IonToggle>
-              </IonItem>
-            )}
+                  <IonSegmentButton value="public">
+                    <IonLabel>Public</IonLabel>
+                  </IonSegmentButton>
+                  <IonSegmentButton value="private">
+                    <IonLabel>Private</IonLabel>
+                  </IonSegmentButton>
+                </IonSegment>
 
-            {isOwner && (
-              <IonButton expand="block" style={{ marginTop: 16, marginBottom: 16 }} onClick={() => setShowInvite(true)}>
-                + Add a member
-              </IonButton>
+                <IonItem lines="full" style={{ marginTop: 8 }}>
+                  <IonSelect
+                    label="Who can vote"
+                    labelPlacement="stacked"
+                    value={votingMode}
+                    onIonChange={(e) => onSettingsChange({ votingMode: e.detail.value as RoomVotingMode })}
+                  >
+                    <IonSelectOption value="EVERYONE">Everyone</IonSelectOption>
+                    <IonSelectOption value="INVITED">Invited</IonSelectOption>
+                    <IonSelectOption value="PRESENT">Present at event</IonSelectOption>
+                  </IonSelect>
+                </IonItem>
+
+                <LocationAutofillInput
+                  value={locationDraft}
+                  label="Event location"
+                  onSelectLocation={(location, latitude, longitude) => {
+                    setLocationDraft(location);
+                    setLatDraft(latitude);
+                    setLonDraft(longitude);
+                  }}
+                  onClearLocation={() => {
+                    setLocationDraft('');
+                    setLatDraft(null);
+                    setLonDraft(null);
+                  }}
+                />
+
+                <IonInput
+                  label="Event start"
+                  labelPlacement="stacked"
+                  type="datetime-local"
+                  value={startDraft}
+                  onIonInput={(e) => setStartDraft(e.detail.value ?? '')}
+                />
+                <IonInput
+                  label="Event end"
+                  labelPlacement="stacked"
+                  type="datetime-local"
+                  value={endDraft}
+                  onIonInput={(e) => setEndDraft(e.detail.value ?? '')}
+                />
+
+                <IonButton
+                  expand="block"
+                  fill="outline"
+                  style={{ marginTop: 12 }}
+                  disabled={!hasEventDraftChanges}
+                  onClick={saveEventDetails}
+                >
+                  Save event details
+                </IonButton>
+
+                <IonButton expand="block" style={{ marginTop: 16, marginBottom: 16 }} onClick={() => setShowInvite(true)}>
+                  + Add a member
+                </IonButton>
+              </>
             )}
 
             <IonList>

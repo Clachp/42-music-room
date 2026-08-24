@@ -6,7 +6,8 @@ import type {
   RoomLiveState,
   RoomPlaybackResponse,
   RoomQueueItem,
-  RoomSummary
+  RoomSummary,
+  UpdateRoomSettingsRequest
 } from '@dto';
 import type { Delegation } from '@services/Delegation.service';
 import { API_BASE_URL } from './types';
@@ -14,7 +15,12 @@ import { apiFetch } from './apiFetch';
 
 const readJson = async <T,>(response: Response, fallbackMessage: string): Promise<T> => {
   if (!response.ok) {
-    throw new Error(fallbackMessage);
+    let serverMessage: string | undefined;
+    try {
+      const body = (await response.json()) as { error?: string; message?: string };
+      serverMessage = body.error || body.message;
+    } catch {}
+    throw new Error(serverMessage || fallbackMessage);
   }
 
   return response.json() as Promise<T>;
@@ -43,15 +49,19 @@ export async function joinRoom(roomId: number): Promise<Delegation | null> {
 }
 
 export async function updateRoomVisibility(roomId: number, isPublic: boolean): Promise<RoomSummary> {
-  const response = await apiFetch(`${API_BASE_URL}/room/visibility`, {
+  return updateRoomSettings({ roomId, isPublic });
+}
+
+export async function updateRoomSettings(payload: UpdateRoomSettingsRequest): Promise<RoomSummary> {
+  const response = await apiFetch(`${API_BASE_URL}/room/settings`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ roomId, isPublic })
+    body: JSON.stringify(payload)
   });
 
-  return readJson(response, 'Failed to update room visibility.');
+  return readJson(response, 'Failed to update room settings.');
 }
 
 export async function createRoom(payload: CreateRoomRequest): Promise<RoomSummary> {
@@ -66,6 +76,25 @@ export async function createRoom(payload: CreateRoomRequest): Promise<RoomSummar
   return readJson(response, 'Failed to create room.');
 }
 
+export async function fetchRoomLiveState(
+  roomId: number,
+  userId: string
+): Promise<RoomLiveState | null> {
+  const params = new URLSearchParams({
+    roomId: String(roomId),
+    userId
+  });
+  const response = await fetch(`${API_BASE_URL}/room?${params.toString()}`, {
+    credentials: 'include'
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  return response.json() as Promise<RoomLiveState>;
+}
+
 export function subscribeToRoomLiveState(
   roomId: number,
   handlers: {
@@ -73,20 +102,47 @@ export function subscribeToRoomLiveState(
     onState: (state: RoomLiveState) => void;
   }
 ) {
-  const params = new URLSearchParams({
-    roomId: String(roomId)
-  });
-  const stream = new EventSource(`${API_BASE_URL}/room/stream?${params.toString()}`, { withCredentials: true });
+  let isClosed = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let stream: any = null;
 
-  stream.onmessage = (event) => {
-    handlers.onState(JSON.parse(event.data) as RoomLiveState);
+  const connect = () => {
+    if (isClosed) return;
+
+    const params = new URLSearchParams({
+      roomId: String(roomId)
+    });
+
+    stream = new EventSource(`${API_BASE_URL}/room/stream?${params.toString()}`, { withCredentials: true });
+
+    stream.onmessage = (event :any) => {
+      if (isClosed) return;
+      try {
+        const state = JSON.parse(event.data) as RoomLiveState;
+        handlers.onState(state);
+      } catch (err) {
+        console.error('Failed to parse SSE payload:', err);
+      }
+    };
+
+    stream.onerror = () => {
+      if (isClosed) return;
+      handlers.onError?.();
+
+      if (stream && stream.readyState === EventSource.CLOSED) {
+        stream.close();
+        stream = null;
+        retryTimer = setTimeout(connect, 2000);
+      }
+    };
   };
-  stream.onerror = () => {
-    handlers.onError?.();
-  };
+
+  connect();
 
   return () => {
-    stream.close();
+    isClosed = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    if (stream) stream.close();
   };
 }
 
@@ -99,9 +155,7 @@ export async function queueTrack(payload: QueueTrackRequest): Promise<void> {
     body: JSON.stringify(payload)
   });
 
-  if (!response.ok) {
-    throw new Error('Failed to queue track.');
-  }
+  await readJson(response, 'Failed to queue track.');
 }
 
 export async function voteOnQueueItem(payload: QueueVoteRequest): Promise<RoomQueueItem[]> {

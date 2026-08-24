@@ -28,6 +28,7 @@ import {
   SpotifyTrackSummary
 } from '@dto';
 import './SongSearch.css';
+import { getErrorMessage } from '@services/apiFetch';
 import { queueTrack as queueTrackInRoom } from '@services/Room.service';
 import { getSpotifyAlbumTracks, searchSpotify } from '@services/Spotify.service';
 import { addTrackToPlaylist, getPlaylistAlbumTracks, getPlaylistTracks, searchPlaylistTracks } from '@services/Playlist.service';
@@ -37,6 +38,7 @@ const SEARCH_RESULT_LIMIT = 10;
 type SongSearchProps = {
   isOpen: boolean;
   onClose: () => void;
+  onTrackQueued?: () => void;
 
   // Room mode
   roomId?: number;
@@ -99,6 +101,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
   onClose,
   onPlayTrack,
   onPlayerPermissionDenied,
+  onTrackQueued,
   roomId,
   playlistId
 }) => {
@@ -320,6 +323,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
 
     try {
       await queueTrackInRoom(payload);
+      onTrackQueued?.();
       onClose();
 
       await presentToast({
@@ -332,7 +336,7 @@ const SongSearch: React.FC<SongSearchProps> = memo(({
       console.error(error);
       await presentToast({
         duration: 2200,
-        message: 'Unable to add this track to the queue',
+        message: getErrorMessage(error, 'Unable to add this track to the queue'),
         position: 'bottom',
         color: 'danger'
       });

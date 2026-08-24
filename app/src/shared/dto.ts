@@ -7,10 +7,18 @@ export type AuthUser = {
   emailVerified: boolean;
 };
 
+export type RoomVotingMode = "EVERYONE" | "INVITED" | "PRESENT";
+
 export type RoomSummary = {
   id: number;
   name: string;
   isPublic?: boolean;
+  votingMode?: RoomVotingMode;
+  eventLocation?: string | null;
+  eventLatitude?: number | null;
+  eventLongitude?: number | null;
+  eventStartDate?: string | null;
+  eventEndDate?: string | null;
   owner?: {
     id: number;
     name?: string | null;
@@ -20,8 +28,25 @@ export type RoomSummary = {
 
 export type CreateRoomRequest = {
   isPublic?: boolean;
+  votingMode?: RoomVotingMode;
+  eventLocation?: string | null;
+  eventLatitude?: number | null;
+  eventLongitude?: number | null;
+  eventStartDate?: string | null;
+  eventEndDate?: string | null;
   name: string;
   spotifySession: SpotifySession;
+};
+
+export type UpdateRoomSettingsRequest = {
+  roomId: number;
+  isPublic?: boolean;
+  votingMode?: RoomVotingMode;
+  eventLocation?: string | null;
+  eventLatitude?: number | null;
+  eventLongitude?: number | null;
+  eventStartDate?: string | null;
+  eventEndDate?: string | null;
 };
 
 export type OwnedRoomResponse = {
@@ -172,6 +197,14 @@ export type RoomLiveState = {
   name: string | null;
   ownerId: string | null;
   isPublic: boolean | null;
+  votingMode: RoomVotingMode | null;
+  eventLocation: string | null;
+  eventLatitude: number | null;
+  eventLongitude: number | null;
+  eventStartDate: string | null;
+  eventEndDate: string | null;
+  canVoteBase: boolean;
+  voteIneligibleReason: string | null;
   queue: RoomQueueItem[];
   roomId: number | null;
   roomPlayback: RoomPlaybackResponse | null;

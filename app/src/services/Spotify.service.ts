@@ -63,6 +63,33 @@ export async function getSpotifyCurrentPlayback(
   return readJson(response, 'Unable to load the current Spotify track.');
 }
 
+export type SpotifyDevice = {
+  id?: string;
+  is_active?: boolean;
+  is_restricted?: boolean;
+  name?: string;
+  type?: string;
+  volume_percent?: number | null;
+};
+
+export async function getSpotifyUserDevices() {
+  const response = await apiFetch(`${API_BASE_URL}/spotify/user-devices`);
+  return readJson<{ devices: SpotifyDevice[] }>(response, 'Failed to fetch Spotify devices.');
+}
+
+const extractErrorMessage = async (response: Response, fallbackMessage: string): Promise<string> => {
+  try {
+    const body = (await response.json()) as { error?: string; message?: string };
+    if (typeof body.error === 'string' && body.error) {
+      return body.error;
+    }
+    if (typeof body.message === 'string' && body.message) {
+      return body.message;
+    }
+  } catch {}
+  return fallbackMessage;
+};
+
 export async function playSpotify(payload: SpotifyPlaybackPlayRequest): Promise<void> {
   const response = await apiFetch(`${API_BASE_URL}/spotify/playback/play`, {
     method: 'POST',
@@ -73,7 +100,8 @@ export async function playSpotify(payload: SpotifyPlaybackPlayRequest): Promise<
   });
 
   if (!response.ok) {
-    throw new Error('Unable to update Spotify playback.');
+    const errorMessage = await extractErrorMessage(response, 'Unable to update Spotify playback.');
+    throw new Error(errorMessage);
   }
 }
 
@@ -87,7 +115,8 @@ const postSpotifyPlaybackAction = async (endpoint: 'next' | 'pause', payload: Ro
   });
 
   if (!response.ok) {
-    throw new Error('Unable to update Spotify playback.');
+    const errorMessage = await extractErrorMessage(response, 'Unable to update Spotify playback.');
+    throw new Error(errorMessage);
   }
 };
 
@@ -109,7 +138,7 @@ export async function setSpotifyVolume(
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { error?: string };
-    throw new Error(body.error ?? 'Unable to set volume.');
+    const errorMessage = await extractErrorMessage(response, 'Unable to set volume.');
+    throw new Error(errorMessage);
   }
 }

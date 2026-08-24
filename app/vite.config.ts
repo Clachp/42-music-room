@@ -3,6 +3,19 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import path from 'path';
 
+// Helper for proxy routes that may overlap with client-side SPA navigation routes
+const htmlBypassProxy = (target: string) => ({
+  target,
+  bypass(req: import('http').IncomingMessage) {
+    // Une vraie navigation navigateur (reload sur /room/:roomId, /playlist/:id, etc.)
+    // doit recevoir l'app React (index.html), pas la réponse JSON de l'API.
+    // Seuls les appels fetch() / API (sans "text/html" dans Accept) doivent être proxyfiés.
+    if (req.headers.accept?.includes('text/html')) {
+      return '/index.html';
+    }
+  }
+});
+
 // https://vitejs.dev/config/
 export default defineConfig({
   server: {
@@ -10,26 +23,16 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:4000',
       '/oauth': 'http://localhost:4000',
-      '/room': 'http://localhost:4000',
-      '/rooms': 'http://localhost:4000',
+      '/room': htmlBypassProxy('http://localhost:4000'),
+      '/rooms': htmlBypassProxy('http://localhost:4000'),
       '/queue': 'http://localhost:4000',
       '/playback': 'http://localhost:4000',
       '/spotify': 'http://127.0.0.1:4000',
       '/vote': 'http://localhost:4000',
-      '/delegation': 'http://localhost:4000',
-      '/delegations': 'http://localhost:4000',
-      '/playlist': {
-        target: 'http://localhost:4000',
-        bypass(req) {
-          // Une vraie navigation navigateur (reload sur /playlist/:id) doit
-          // recevoir l'app React, pas la réponse JSON de l'API — seuls les
-          // appels fetch() (sans "text/html" dans Accept) doivent être proxyfiés.
-          if (req.headers.accept?.includes('text/html')) {
-            return '/index.html';
-          }
-        }
-      },
-      '/playlists': 'http://localhost:4000',
+      '/delegation': htmlBypassProxy('http://localhost:4000'),
+      '/delegations': htmlBypassProxy('http://localhost:4000'),
+      '/playlist': htmlBypassProxy('http://localhost:4000'),
+      '/playlists': htmlBypassProxy('http://localhost:4000'),
     },
   },
   resolve: {
