@@ -44,7 +44,7 @@ model Room {
   spotifyExpiresAt    DateTime?
 
   ownerId String @unique
-  owner   User   @relation(fields: [ownerId], references: [id])
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   invitedUsers User[] @relation("RoomInvitedUsers")
 
@@ -64,7 +64,7 @@ model QueueItem {
   track   Track @relation(fields: [trackId], references: [id])
 
   roomId Int
-  room   Room @relation(fields: [roomId], references: [id])
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   votes Vote[]
 }
@@ -80,13 +80,13 @@ model Vote {
   createdAt  DateTime @default(now())
 
   queueItemId Int
-  queueItem   QueueItem @relation(fields: [queueItemId], references: [id])
+  queueItem   QueueItem @relation(fields: [queueItemId], references: [id], onDelete: Cascade)
 
   roomId Int
-  room   Room @relation(fields: [roomId], references: [id])
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   userId String
-  user   User   @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 enum DelegationStatus {
