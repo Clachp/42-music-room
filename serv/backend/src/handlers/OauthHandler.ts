@@ -1,7 +1,7 @@
 import { OauthService } from "@services/OauthService";
 import AuthService from "@services/AuthService";
 import { SpotifyService } from "@services/SpotifyService";
-import { SpotifyUserTokenService, getUserIdFromRequestCookie } from "@services/SpotifyUserTokenService";
+import { SpotifyUserTokenService, getUserIdFromRequest } from "@services/SpotifyUserTokenService";
 import { prisma } from "@lib/prisma";
 import authSchema from "@shared/validations/auth.schema";
 import { getUser } from "@middlewares/auth.middleware";
@@ -51,7 +51,7 @@ export class OauthHandler {
     try {
       const url = new URL(request.url);
       const redirectTo = url.searchParams.get("redirectTo") ?? undefined;
-      const userId = getUserIdFromRequestCookie(request);
+      const userId = getUserIdFromRequest(request);
       const authorizationUrl = OauthService.buildSpotifyAuthorizationUrl(redirectTo, userId);
 
       return Response.redirect(authorizationUrl, 302);

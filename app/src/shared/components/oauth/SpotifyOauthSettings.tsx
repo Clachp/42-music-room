@@ -14,6 +14,7 @@ import { Capacitor } from "@capacitor/core";
 import { SpotifyOauthConfiguration, SpotifySession } from "@dto";
 import { buildSpotifyOauthLoginUrl, getSpotifyOauthConfiguration } from "@services/Oauth.service";
 import { getSpotifyUserDevices, SpotifyDevice } from "@services/Spotify.service";
+import { readStoredAuthSession } from "@/shared/authSessionStorage";
 
 type SpotifyOauthSettingsProps = {
   authError: string;
@@ -78,10 +79,12 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
   }, [session]);
 
   const handleConnect = () => {
-    const redirectTo = Capacitor.isNativePlatform()
+    const isNative = Capacitor.isNativePlatform();
+    const redirectTo = isNative
       ? "musicroom://oauth-callback"
       : `${window.location.origin}/home?modal=user-settings`;
-    const authorizationUrl = buildSpotifyOauthLoginUrl(redirectTo);
+    const appAccessToken = isNative ? readStoredAuthSession()?.accessToken : undefined;
+    const authorizationUrl = buildSpotifyOauthLoginUrl(redirectTo, appAccessToken);
     window.location.assign(authorizationUrl);
   };
 
