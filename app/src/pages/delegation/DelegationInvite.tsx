@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { createDelegation, type DelegationRole } from '@services/Delegation.service';
 import { API_BASE_URL } from '@services/types';
+import { apiFetch } from '@services/apiFetch';
 import { useAuth } from '@context/AuthContext';
 
 interface UserResult {
@@ -47,7 +48,7 @@ const DelegationInvite: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    fetch(`${API_BASE_URL}/rooms?userId=${user.id}`, { credentials: 'include' })
+    apiFetch(`${API_BASE_URL}/rooms?userId=${user.id}`)
       .then((r) => r.json())
       .then((data: unknown) => {
         const rooms = data as RoomResult[];
@@ -60,9 +61,16 @@ const DelegationInvite: React.FC = () => {
     setSearchQuery(query);
     if (query.length < 2) { setSearchResults([]); return; }
     try {
-      const res = await fetch(`${API_BASE_URL}/users?search=${encodeURIComponent(query)}`, { credentials: 'include' });
+      // No server-side search endpoint - /api/users returns everyone and we
+      // filter client-side, same as RoomMembersModal.tsx.
+      const res = await apiFetch(`${API_BASE_URL}/api/users`);
       const data = await res.json() as UserResult[];
-      setSearchResults(data.filter((u) => u.id !== user?.id));
+      const q = query.toLowerCase();
+      setSearchResults(
+        data.filter((u) =>
+          u.id !== user?.id && (u.name?.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+        )
+      );
     } catch {
       setSearchResults([]);
     }

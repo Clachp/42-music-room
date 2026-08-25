@@ -3,7 +3,7 @@ import { API_BASE_URL } from './types';
 import { apiFetch } from './apiFetch';
 
 export async function getSpotifyOauthConfiguration(): Promise<SpotifyOauthConfiguration> {
-  const response = await fetch(`${API_BASE_URL}/oauth/spotify/config`);
+  const response = await apiFetch(`${API_BASE_URL}/oauth/spotify/config`);
 
   if (!response.ok) {
     throw new Error('Failed to load Spotify OAuth configuration.');

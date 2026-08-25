@@ -25,6 +25,29 @@ export default tseslint.config(
       ],
       'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
       'no-debugger': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.name='fetch']",
+          message:
+            "Use apiFetch()/request() from '@services/apiFetch' instead of the raw fetch(). " +
+            'Native (Capacitor) sessions authenticate via a Bearer token that raw fetch() ' +
+            "never attaches - only apiFetch() does, alongside 401 refresh handling.",
+        },
+      ],
+    },
+  },
+  {
+    // Raw fetch() is legitimate here: apiFetch.ts *is* the wrapper, these
+    // Authentication.service.ts calls run before any session/token exists,
+    // and LocationAutofillInput.tsx calls a public third-party API, not ours.
+    files: [
+      'src/services/apiFetch.ts',
+      'src/services/Authentication.service.ts',
+      'src/shared/components/location-autofill/LocationAutofillInput.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
 )
