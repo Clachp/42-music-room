@@ -26,8 +26,17 @@ function getCookieValue(request: Request, name: string): string | undefined {
   return undefined;
 }
 
+function getBearerToken(request: Request): string | undefined {
+  const header = request.headers.get('Authorization') ?? '';
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  return match?.[1];
+}
+
 export const authMiddleware: MiddlewareHandler = async (request, next): Promise<Response> => {
-  const token = getCookieValue(request, 'accessToken');
+  // Web clients authenticate via the HttpOnly accessToken cookie. Native
+  // (Capacitor) clients can't rely on that cookie across the WebView's
+  // origin, so they send the token as a Bearer header instead.
+  const token = getCookieValue(request, 'accessToken') ?? getBearerToken(request);
 
   if (!token) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {

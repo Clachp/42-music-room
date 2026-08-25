@@ -175,7 +175,19 @@ static sanitizeUsername(raw: string, emailLocalPart: string): string {
       const accessToken = authService.createAccessToken(user.id);
       const refreshToken = await authService.createRefreshToken(user.id);
 
-      return sessionRedirect(redirectTo, accessToken, refreshToken);
+      // Web redirects (http/https) keep using HttpOnly cookies. A native
+      // app's custom-scheme redirect (e.g. musicroom://oauth-callback) can't
+      // receive those cookies in its WebView, so it gets the tokens embedded
+      // in the redirect URL instead - see buildGoogleSuccessRedirect.
+      const redirectProtocol = new URL(redirectTo).protocol;
+      if (redirectProtocol === "http:" || redirectProtocol === "https:") {
+        return sessionRedirect(redirectTo, accessToken, refreshToken);
+      }
+
+      return Response.redirect(
+        OauthService.buildGoogleSuccessRedirect(redirectTo, accessToken, refreshToken),
+        302
+      );
     } catch (callbackError) {
       console.error(callbackError);
       return Response.redirect(

@@ -22,9 +22,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep link used to return from the Spotify OAuth flow (opened in an
-                 external browser) back into this app. See SpotifyOauthSettings.tsx
-                 and SpotifySessionContext.tsx. -->
+            <!-- Deep link used to return from the Spotify and Google OAuth flows
+                 (opened in an external browser) back into this app. See
+                 SpotifyOauthSettings.tsx/SpotifySessionContext.tsx and
+                 Authentication.service.ts/AuthContext.tsx. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

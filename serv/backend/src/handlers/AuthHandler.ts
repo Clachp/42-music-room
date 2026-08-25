@@ -26,6 +26,14 @@ export function getCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
+// Native clients don't get the HttpOnly refreshToken cookie (cross-origin
+// WebView), so they send it via a dedicated header instead. This is kept
+// separate from `Authorization`, which already carries the access token for
+// authMiddleware on routes (like logout) that require both.
+function getRefreshToken(req: Request): string | undefined {
+  return getCookie(req, 'refreshToken') ?? req.headers.get('X-Refresh-Token') ?? undefined;
+}
+
 export function setHeader(accessToken: string | null, refreshToken: string | null, accessTokkenMaxAge: number, refreshTokenMaxAge: number): Headers {
   const headers = new Headers({ 'Content-Type': 'application/json' });
 
@@ -141,7 +149,7 @@ export class AuthHandler {
 
   static logout = async (req: Request, _params: Record<string, string>): Promise<Response> => {
     try {
-      const token = getCookie(req, 'refreshToken');
+      const token = getRefreshToken(req);
       if (token) {
         await prisma.refreshToken.updateMany({
           where: { token },
@@ -162,7 +170,7 @@ export class AuthHandler {
 
   static refreshToken = async (req: Request, _params: Record<string, string>): Promise<Response> => {
     try {
-      const token = getCookie(req, 'refreshToken');
+      const token = getRefreshToken(req);
       if (!token) return handleError(new AuthenticationError('No refresh token'));
 
       const stored = await prisma.refreshToken.findUnique({ where: { token } });
@@ -185,8 +193,10 @@ export class AuthHandler {
       const headers = new Headers({ 'Content-Type': 'application/json' });
       headers.append('Set-Cookie', `accessToken=${accessToken}; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_TOKEN_MAX_AGE}; Path=/`);
 
+      // Native clients can't read the HttpOnly cookie, so the token also
+      // rides in the body for them to store and send back as a Bearer header.
       return new Response(
-        JSON.stringify({ message: 'Token refreshed' }),
+        JSON.stringify({ message: 'Token refreshed', accessToken, expiresIn: ACCESS_TOKEN_MAX_AGE }),
         { status: 200, headers }
       );
     } catch (err) {

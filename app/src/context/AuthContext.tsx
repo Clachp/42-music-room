@@ -1,6 +1,9 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { getMe, logoutUser } from '@services/Authentication.service';
 import type { AuthUser } from '@dto';
+import { persistAuthSession } from '@/shared/authSessionStorage';
 
 type AuthContextType = {
   user: AuthUser | null;
@@ -11,6 +14,19 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// Mirrors Header.tsx's parseSpotifySessionFromHash, but for the tokens
+// buildGoogleSuccessRedirect embeds in the musicroom://oauth-callback hash.
+function parseGoogleSessionFromHash(hash: string) {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  const expiresIn = Number(params.get('expires_in'));
+
+  if (!accessToken || !refreshToken || !expiresIn) return null;
+
+  return { accessToken, refreshToken, expiresAt: Date.now() + expiresIn * 1000 };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -20,6 +36,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     .then(data => setUser(data))
     .catch(() => {})
     .finally(() => setLoading(false))
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const listenerPromise = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      const parsed = new URL(url);
+      const googleResult = parsed.searchParams.get('google');
+      if (!googleResult) return;
+
+      if (googleResult === 'success') {
+        const session = parseGoogleSessionFromHash(parsed.hash);
+        if (!session) return;
+
+        persistAuthSession(session);
+        getMe().then(data => setUser(data)).catch(() => {});
+      } else if (googleResult === 'error') {
+        console.error(`Google sign-in failed: ${parsed.searchParams.get('reason') ?? 'unknown reason'}`);
+      }
+    });
+
+    return () => { void listenerPromise.then((listener) => listener.remove()); };
   }, []);
 
   const logout = async () => {

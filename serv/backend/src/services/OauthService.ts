@@ -15,6 +15,7 @@ const DEFAULT_SCOPES = [
   "user-read-playback-state",
   "user-modify-playback-state"
 ].join(" ");
+const ACCESS_TOKEN_MAX_AGE = 15 * 60; // 15 minutes (seconds), mirrors AuthService/AuthHandler
 const DEFAULT_FRONTEND_REDIRECT_URI = "http://localhost:5173/home?modal=user-settings";
 const DEFAULT_GOOGLE_FRONTEND_REDIRECT_URI = "http://localhost:5173/home";
 const DEFAULT_GOOGLE_SCOPES = "openid email profile";
@@ -183,6 +184,25 @@ export class OauthService {
     const url = new URL(redirectTo);
     url.searchParams.set("google", "error");
     url.searchParams.set("reason", reason);
+    return url.toString();
+  }
+
+  // Used when redirectTo is the app's custom scheme (native/Capacitor) rather
+  // than an http(s) origin: the session cookies set for the web flow can't
+  // reach the app's WebView, so the tokens ride in the redirect URL hash
+  // instead, mirroring buildSpotifySuccessRedirect.
+  static buildGoogleSuccessRedirect(redirectTo: string, accessToken: string, refreshToken: string) {
+    const url = new URL(redirectTo);
+    url.searchParams.set("google", "success");
+
+    const hashParams = new URLSearchParams({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_in: String(ACCESS_TOKEN_MAX_AGE),
+      token_type: "Bearer"
+    });
+
+    url.hash = hashParams.toString();
     return url.toString();
   }
 
