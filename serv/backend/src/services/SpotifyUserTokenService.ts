@@ -10,6 +10,15 @@ type SpotifyTokenResponse = {
   token_type: string;
 };
 
+function getUserIdFromAccessToken(token: string): string | undefined {
+  try {
+    const payload = jwt.verify(token, authConfig.secret) as JwtPayload;
+    return payload["userId"];
+  } catch {
+    return undefined;
+  }
+}
+
 export function getUserIdFromRequestCookie(request: Request): string | undefined {
   const header = request.headers.get("Cookie") ?? "";
   const cookie = header
@@ -19,14 +28,20 @@ export function getUserIdFromRequestCookie(request: Request): string | undefined
 
   if (!cookie) return undefined;
 
-  const token = cookie.slice("accessToken=".length);
+  return getUserIdFromAccessToken(cookie.slice("accessToken=".length));
+}
 
-  try {
-    const payload = jwt.verify(token, authConfig.secret) as JwtPayload;
-    return payload["userId"];
-  } catch {
-    return undefined;
-  }
+// Native (Capacitor) callers don't have the accessToken cookie, and starting
+// this flow is a full-page navigation (window.location.assign), so it can't
+// carry an Authorization header either. The app instead passes its own
+// short-lived access token as a query param, verified the same way as the
+// cookie above.
+export function getUserIdFromRequest(request: Request): string | undefined {
+  const cookieUserId = getUserIdFromRequestCookie(request);
+  if (cookieUserId) return cookieUserId;
+
+  const token = new URL(request.url).searchParams.get("token");
+  return token ? getUserIdFromAccessToken(token) : undefined;
 }
 
 export class SpotifyUserTokenService {

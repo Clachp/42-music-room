@@ -29,7 +29,7 @@ import { listFriendships, openFriendshipStream, respondFriendRequest, type Frien
 
 const USER_SETTINGS_MODAL = 'user-settings';
 
-const parseSpotifySessionFromHash = (hash: string) => {
+export const parseSpotifySessionFromHash = (hash: string) => {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const accessToken = params.get('access_token');
   const expiresIn = Number(params.get('expires_in'));

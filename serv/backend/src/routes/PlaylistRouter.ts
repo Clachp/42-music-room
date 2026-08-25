@@ -1,11 +1,11 @@
 import { PlaylistHandler } from "../handlers/PlaylistHandler.js";
 import { router } from "./router";
-import { withAuth } from "../middlewares/auth.middleware.js";
+import { withAuth, withStreamAuth } from "../middlewares/auth.middleware.js";
 
 router.post("/playlist", withAuth(PlaylistHandler.create));
 router.get("/playlists", withAuth(PlaylistHandler.list));
 router.get("/playlist/:id", withAuth(PlaylistHandler.get));
-router.get("/playlist/:id/stream", withAuth(PlaylistHandler.stream));
+router.get("/playlist/:id/stream", withStreamAuth(PlaylistHandler.stream));
 router.patch("/playlist/:id", withAuth(PlaylistHandler.update));
 router.delete("/playlist/:id", withAuth(PlaylistHandler.remove));
 router.post("/playlist/:id/join", withAuth(PlaylistHandler.join));

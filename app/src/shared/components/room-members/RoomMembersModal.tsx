@@ -29,6 +29,7 @@ import {
   createDelegation,
 } from '@services/Delegation.service';
 import { API_BASE_URL } from '@services/types';
+import { apiFetch } from '@services/apiFetch';
 import type { RoomVotingMode, UpdateRoomSettingsRequest } from '@dto';
 import { LocationAutofillInput } from '@components/location-autofill/LocationAutofillInput';
 import { toDatetimeLocalValue, fromDatetimeLocalValue } from '@/shared/utils/event';
@@ -114,7 +115,7 @@ const RoomMembersModal: React.FC<Props> = memo(({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/room/${roomId}/members`, { credentials: 'include' });
+      const res = await apiFetch(`${API_BASE_URL}/room/${roomId}/members`);
       if (!res.ok) {
         const body = await res.json() as { error?: string };
         throw new Error(body.error ?? 'Failed to load members');
@@ -134,7 +135,7 @@ const RoomMembersModal: React.FC<Props> = memo(({
     setSearchQuery(query);
     if (query.length < 2) { setSearchResults([]); return; }
     try {
-      const res = await fetch(`${API_BASE_URL}/api/users`, { credentials: 'include' });
+      const res = await apiFetch(`${API_BASE_URL}/api/users`);
       if (!res.ok) { setSearchResults([]); return; }
       const data = await res.json() as UserResult[];
       const q = query.toLowerCase();

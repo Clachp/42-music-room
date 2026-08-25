@@ -1,5 +1,5 @@
 import { RoomHandler } from "../handlers/RoomHandler.js";
-import { withAuth } from "@middlewares/auth.middleware";
+import { withAuth, withStreamAuth } from "@middlewares/auth.middleware";
 import { router } from "./router";
 
 router.post("/room", withAuth(RoomHandler.createRoom));
@@ -8,7 +8,7 @@ router.post("/room/join", withAuth(RoomHandler.joinRoom));
 router.patch("/room/visibility", withAuth(RoomHandler.updateVisibility));
 router.patch("/room/settings", withAuth(RoomHandler.updateSettings));
 router.get("/room", withAuth(RoomHandler.getRoom));
-router.get("/room/stream", withAuth(RoomHandler.getRoomStream));
+router.get("/room/stream", withStreamAuth(RoomHandler.getRoomStream));
 router.post("/queue", withAuth(RoomHandler.addTrackToQueue));
 router.get("/queue", withAuth(RoomHandler.getQueue));
 router.get("/playback", withAuth(RoomHandler.getRoomPlayback));

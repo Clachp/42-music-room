@@ -1,6 +1,10 @@
+import { Capacitor } from '@capacitor/core';
 import type { AuthUser } from '@dto';
 import { API_BASE_URL, type LoginPayload, type SignupPayload } from './types';
 import { apiFetch } from './apiFetch';
+import { clearStoredAuthSession, readStoredAuthSession } from '@/shared/authSessionStorage';
+
+const GOOGLE_OAUTH_CALLBACK_URL = 'musicroom://oauth-callback';
 
 type AuthErrorBody = { error?: string; errors?: Record<string, string[]> };
 
@@ -54,15 +58,30 @@ export async function getMe(): Promise<AuthUser | null> {
 }
 
 export async function logoutUser() {
-  return apiFetch(`${API_BASE_URL}/api/logout`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-  }).then(res => res.json());
+  // apiFetch attaches the native Authorization: Bearer <accessToken> header
+  // needed to pass authMiddleware; the refresh token (to revoke server-side)
+  // rides separately so it doesn't collide with that header.
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+
+  if (Capacitor.isNativePlatform()) {
+    const session = readStoredAuthSession();
+    if (session) headers['X-Refresh-Token'] = session.refreshToken;
+  }
+
+  return apiFetch(`${API_BASE_URL}/api/logout`, { method: 'POST', headers })
+    .then(res => res.json())
+    .finally(() => clearStoredAuthSession());
 }
 
-export function buildGoogleOauthUrl(redirectPath = 'home') {
+  export function buildGoogleOauthUrl(redirectPath = '/home') {
   const base = import.meta.env.BASE_URL;
-  const redirectTo = new URL(`${base}${redirectPath.replace(/^\//, '')}`, window.location.origin).toString();
+  // On native, the WebView can't receive the HttpOnly session cookies the
+  // web flow relies on, so the backend needs to hand the app its own
+  // custom-scheme deep link instead of an http(s) URL - same pattern as
+  // buildSpotifyOauthLoginUrl / SpotifyOauthSettings.tsx's handleConnect.
+  const redirectTo = Capacitor.isNativePlatform()
+    ? GOOGLE_OAUTH_CALLBACK_URL
+    : new URL(`${base}${redirectPath.replace(/^\//, '')}`, window.location.origin).toString();
   const params = new URLSearchParams({ redirectTo });
 
   return `${API_BASE_URL}/oauth/google/login?${params.toString()}`;

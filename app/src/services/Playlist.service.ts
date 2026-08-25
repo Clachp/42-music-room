@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './types';
 import { apiFetch, RequestError } from './apiFetch';
+import { createAuthedEventSource } from './eventSource';
 import type { SpotifyAlbumSummary, SpotifyArtistSummary, SpotifyTrackSummary } from '@dto';
 
 export type SpotifySearchType = 'artist' | 'album' | 'track';
@@ -171,7 +172,7 @@ export function openPlaylistStream(
   onEvent: (event: PlaylistStreamEvent) => void
 ): () => void {
   const url = `${API_BASE_URL}/playlist/${id}/stream`;
-  const source = new EventSource(url, { withCredentials: true });
+  const source = createAuthedEventSource(url);
   source.onmessage = (e) => {
     try {
       onEvent(JSON.parse(e.data as string) as PlaylistStreamEvent);

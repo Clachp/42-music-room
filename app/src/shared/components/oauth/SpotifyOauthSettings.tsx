@@ -6,13 +6,21 @@ import {
   IonCardSubtitle,
   IonCardTitle,
   IonSpinner,
-  IonText
+  IonText,
 } from "@ionic/react";
 import "./SpotifyOauthSettings.css";
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { SpotifyOauthConfiguration, SpotifySession } from "@dto";
-import { buildSpotifyOauthLoginUrl, getSpotifyOauthConfiguration } from "@services/Oauth.service";
-import { getSpotifyUserDevices, SpotifyDevice } from "@services/Spotify.service";
+import {
+  buildSpotifyOauthLoginUrl,
+  getSpotifyOauthConfiguration,
+} from "@services/Oauth.service";
+import {
+  getSpotifyUserDevices,
+  SpotifyDevice,
+} from "@services/Spotify.service";
+import { readStoredAuthSession } from "@/shared/authSessionStorage";
 
 type SpotifyOauthSettingsProps = {
   authError: string;
@@ -23,9 +31,10 @@ type SpotifyOauthSettingsProps = {
 const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
   authError,
   onDisconnect,
-  session
+  session,
 }) => {
-  const [configuration, setConfiguration] = useState<SpotifyOauthConfiguration | null>(null);
+  const [configuration, setConfiguration] =
+    useState<SpotifyOauthConfiguration | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [configError, setConfigError] = useState("");
   const [devices, setDevices] = useState<SpotifyDevice[]>([]);
@@ -38,7 +47,8 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
       setConfigError("");
 
       try {
-        const config: SpotifyOauthConfiguration = await getSpotifyOauthConfiguration();
+        const config: SpotifyOauthConfiguration =
+          await getSpotifyOauthConfiguration();
         setConfiguration(config);
       } catch (configError) {
         console.error(configError);
@@ -77,8 +87,17 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
   }, [session]);
 
   const handleConnect = () => {
-    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}home?modal=user-settings`;
-    const authorizationUrl = buildSpotifyOauthLoginUrl(redirectTo);
+    const isNative = Capacitor.isNativePlatform();
+    const redirectTo = isNative
+      ? "musicroom://oauth-callback"
+      : `${window.location.origin}${import.meta.env.BASE_URL}home?modal=user-settings`;
+    const appAccessToken = isNative
+      ? readStoredAuthSession()?.accessToken
+      : undefined;
+    const authorizationUrl = buildSpotifyOauthLoginUrl(
+      redirectTo,
+      appAccessToken,
+    );
     window.location.assign(authorizationUrl);
   };
 
@@ -108,7 +127,7 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
                 : "Spotify OAuth is not configured yet on the backend."}
             </p>
             {session ? (
-              <div className='connection-button-container'>
+              <div className="connection-button-container">
                 <p>
                   Connected as <strong>{session.user}</strong>
                   {session.email ? ` (${session.email})` : ""}.
@@ -139,7 +158,10 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
               </div>
             ) : (
               <div className="connection-button-container">
-                <IonButton disabled={!configuration.isConfigured} onClick={handleConnect}>
+                <IonButton
+                  disabled={!configuration.isConfigured}
+                  onClick={handleConnect}
+                >
                   Connect Spotify
                 </IonButton>
               </div>

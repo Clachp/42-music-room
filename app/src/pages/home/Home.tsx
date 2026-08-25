@@ -114,6 +114,7 @@ const Home: React.FC = () => {
   const [newPlaylistIsPublic, setNewPlaylistIsPublic] = useState(true);
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
   const [createPlaylistError, setCreatePlaylistError] = useState("");
+  // const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
 
   const myPlaylists = useMemo(
     () =>

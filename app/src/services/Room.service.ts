@@ -12,6 +12,7 @@ import type {
 import type { Delegation } from '@services/Delegation.service';
 import { API_BASE_URL } from './types';
 import { apiFetch } from './apiFetch';
+import { createAuthedEventSource } from './eventSource';
 
 const readJson = async <T,>(response: Response, fallbackMessage: string): Promise<T> => {
   if (!response.ok) {
@@ -84,9 +85,7 @@ export async function fetchRoomLiveState(
     roomId: String(roomId),
     userId
   });
-  const response = await fetch(`${API_BASE_URL}/room?${params.toString()}`, {
-    credentials: 'include'
-  });
+  const response = await apiFetch(`${API_BASE_URL}/room?${params.toString()}`);
 
   if (!response.ok) {
     return null;
@@ -113,7 +112,7 @@ export function subscribeToRoomLiveState(
       roomId: String(roomId)
     });
 
-    stream = new EventSource(`${API_BASE_URL}/room/stream?${params.toString()}`, { withCredentials: true });
+    stream = createAuthedEventSource(`${API_BASE_URL}/room/stream?${params.toString()}`);
 
     stream.onmessage = (event :any) => {
       if (isClosed) return;

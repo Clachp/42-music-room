@@ -19,7 +19,7 @@ middlewareChain.use(
   createCorsMiddleware({
     origins: [Bun.env.APP_URL || "http://localhost:5173", "https://example.com"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    headers: ["Content-Type", "Authorization"],
+    headers: ["Content-Type", "Authorization", "X-Refresh-Token"],
   })
 );
 
