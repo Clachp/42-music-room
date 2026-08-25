@@ -170,6 +170,18 @@ export async function voteOnQueueItem(payload: QueueVoteRequest): Promise<RoomQu
   return readJson(response, 'Unable to update the vote.');
 }
 
+export async function updateLiveLocation(latitude: number, longitude: number): Promise<void> {
+  const response = await apiFetch(`${API_BASE_URL}/room/location`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ latitude, longitude })
+  });
+
+  await readJson(response, 'Unable to update your live location.');
+}
+
 export async function playRoomPlayback(roomId: number): Promise<RoomPlaybackResponse> {
   const response = await apiFetch(`${API_BASE_URL}/playback/play`, {
     method: 'POST',

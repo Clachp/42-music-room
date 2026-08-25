@@ -200,6 +200,31 @@ export class RoomService {
   // How close to the end of the track we treat a paused/stalled state as "finished".
   private static readonly trackEndToleranceMs = 1_500;
 
+  // Most recent browser-reported position per user, pushed by the client while
+  // it holds a PRESENT-mode room open. Used instead of the (rarely updated)
+  // profile location so proximity checks reflect where the user actually is.
+  private static liveLocations = new Map<
+    string,
+    { latitude: number; longitude: number; updatedAt: number }
+  >();
+  private static readonly liveLocationMaxAgeMs = 3 * 60_000;
+
+  static setLiveLocation(userId: string, latitude: number, longitude: number) {
+    this.liveLocations.set(userId, { latitude, longitude, updatedAt: Date.now() });
+  }
+
+  private static getFreshLiveLocation(userId: string) {
+    const location = this.liveLocations.get(userId);
+    if (!location) {
+      return null;
+    }
+    if (Date.now() - location.updatedAt > this.liveLocationMaxAgeMs) {
+      this.liveLocations.delete(userId);
+      return null;
+    }
+    return location;
+  }
+
   private static ensureBroadcastInterval() {
     if (this.broadcastInterval) {
       return;
@@ -214,8 +239,9 @@ export class RoomService {
 
   // Returns null when the user is allowed to vote / propose songs in the room,
   // otherwise a human-readable reason for the rejection. PRESENT-mode location
-  // proximity is evaluated against the user's saved profile location, not a
-  // live browser position, since the server never receives one.
+  // proximity is evaluated against the user's most recent live position when
+  // available (see liveLocations above), falling back to their saved profile
+  // location otherwise.
   private static async getVoteIneligibilityReason(
     db: Pick<typeof prisma, "delegation" | "room" | "user">,
     room: {
@@ -260,14 +286,25 @@ export class RoomService {
         return "Voting has closed for this event.";
       }
       if (room.eventLatitude != null && room.eventLongitude != null) {
-        const profileUser = await db.user.findUnique({
-          where: { id: userId },
-          select: { latitude: true, longitude: true }
-        });
-        if (profileUser?.latitude == null || profileUser?.longitude == null) {
-          return "Set your location in your profile settings to vote in Present mode.";
+        const liveLocation = this.getFreshLiveLocation(userId);
+
+        let userLatitude = liveLocation?.latitude;
+        let userLongitude = liveLocation?.longitude;
+
+        if (userLatitude == null || userLongitude == null) {
+          const profileUser = await db.user.findUnique({
+            where: { id: userId },
+            select: { latitude: true, longitude: true }
+          });
+          userLatitude = profileUser?.latitude ?? undefined;
+          userLongitude = profileUser?.longitude ?? undefined;
         }
-        const dist = calculateDistanceKm(profileUser.latitude, profileUser.longitude, room.eventLatitude, room.eventLongitude);
+
+        if (userLatitude == null || userLongitude == null) {
+          return "Enable location sharing (or set your location in your profile settings) to vote in Present mode.";
+        }
+
+        const dist = calculateDistanceKm(userLatitude, userLongitude, room.eventLatitude, room.eventLongitude);
         if (dist > 1.0) {
           return "You must be within 1km of the event location to vote.";
         }

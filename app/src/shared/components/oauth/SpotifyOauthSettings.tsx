@@ -77,7 +77,7 @@ const SpotifyOauthSettings: React.FC<SpotifyOauthSettingsProps> = ({
   }, [session]);
 
   const handleConnect = () => {
-    const redirectTo = `${window.location.origin}/home?modal=user-settings`;
+    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}home?modal=user-settings`;
     const authorizationUrl = buildSpotifyOauthLoginUrl(redirectTo);
     window.location.assign(authorizationUrl);
   };

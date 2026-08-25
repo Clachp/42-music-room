@@ -510,6 +510,30 @@ export class RoomHandler {
     }
   };
 
+  static updateLiveLocation = async (req: Request, _params: Record<string, string>) => {
+    try {
+      const user = getUser(req);
+      if (!user) {
+        return jsonResponse({ error: "Unauthorized" }, { status: 401 });
+      }
+
+      const body = await req.json() as Record<string, unknown>;
+      const latitude = Number(body.latitude);
+      const longitude = Number(body.longitude);
+
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        return jsonResponse({ error: "Missing fields" }, { status: 400 });
+      }
+
+      RoomService.setLiveLocation(user.id, latitude, longitude);
+
+      return jsonResponse({ ok: true });
+    } catch (error) {
+      console.error(error);
+      return jsonResponse({ error: "Failed to update live location" }, { status: 400 });
+    }
+  };
+
   static removeQueueItem = async (req: Request, _params: Record<string, string>) => {
     try {
       const user = getUser(req);

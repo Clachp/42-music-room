@@ -25,3 +25,4 @@ router.put("/spotify/playback/volume", withAuth(RoomHandler.setVolumeSpotify));
 router.get("/spotify/user-devices", withAuth(RoomHandler.getSpotifyUserDevices));
 router.post("/queue/remove", withAuth(RoomHandler.removeQueueItem));
 router.post("/vote", withAuth(RoomHandler.voteOnQueueItem));
+router.post("/room/location", withAuth(RoomHandler.updateLiveLocation));

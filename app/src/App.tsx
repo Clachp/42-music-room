@@ -115,7 +115,7 @@ function AppRoutes() {
 }
 
 const App: React.FC = () => (
-  <IonReactRouter>
+  <IonReactRouter basename={import.meta.env.BASE_URL}>
     <IonApp>
       <AuthProvider>
         <SpotifySessionProvider>

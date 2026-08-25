@@ -42,9 +42,11 @@ import {
   playNextRoomTrack,
   playRoomPlayback,
   subscribeToRoomLiveState,
+  updateLiveLocation,
   updateRoomSettings,
   voteOnQueueItem as voteOnQueueItemRequest,
 } from "@services/Room.service";
+import { watchCurrentCoordinates } from "@services/geolocation";
 import {
   pauseSpotify,
   playSpotify,
@@ -192,6 +194,47 @@ const Room: React.FC = () => {
 
     return { eligible: true, reason: "" };
   }, [liveState, isRoomOwner]);
+
+  const votingMode = liveState?.votingMode;
+  const hasWarnedAboutLocationRef = useRef(false);
+
+  // In PRESENT-mode rooms, non-owners must be near the event to vote. Stream
+  // the device's live position to the server (instead of relying on a
+  // possibly-stale profile location) so that check reflects where the user
+  // actually is right now.
+  useEffect(() => {
+    hasWarnedAboutLocationRef.current = false;
+
+    if (!userId || !roomId || isRoomOwner || votingMode !== "PRESENT") {
+      return;
+    }
+
+    let lastSentAt = 0;
+    const minIntervalMs = 20_000;
+
+    const stopWatching = watchCurrentCoordinates(
+      ({ latitude, longitude }) => {
+        const now = Date.now();
+        if (now - lastSentAt < minIntervalMs) {
+          return;
+        }
+        lastSentAt = now;
+        void updateLiveLocation(latitude, longitude).catch(() => {
+          // Best-effort: the periodic room refresh will retry on the next fix.
+        });
+      },
+      () => {
+        if (!hasWarnedAboutLocationRef.current) {
+          hasWarnedAboutLocationRef.current = true;
+          setVoteErrorMessage(
+            "Enable location access so we can confirm you're at the event to vote.",
+          );
+        }
+      },
+    );
+
+    return stopWatching;
+  }, [userId, roomId, isRoomOwner, votingMode]);
 
   useEffect(() => {
     if (!userId || !roomId || isRoomOwner) {

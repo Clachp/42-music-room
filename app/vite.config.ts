@@ -1,7 +1,14 @@
 import legacy from '@vitejs/plugin-legacy'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path';
+
+// The app is deployed as a static bundle under mydomain.com/music-room/, behind
+// an nginx alias (see CONFIG_VPS.md), while the backend API lives under
+// mydomain.com/api/music-room/. Locally both are served from the root so the
+// existing dev proxy setup below keeps working unchanged.
+const BASE_PATH = '/music-room/';
 
 // Helper for proxy routes that may overlap with client-side SPA navigation routes
 const htmlBypassProxy = (target: string) => ({
@@ -17,7 +24,8 @@ const htmlBypassProxy = (target: string) => ({
 });
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? BASE_PATH : '/',
   server: {
     allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app'],
     proxy: {
@@ -50,6 +58,37 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    legacy()
+    legacy(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'vinyle-icon.svg'],
+      manifest: {
+        id: BASE_PATH,
+        name: 'Music Room',
+        short_name: 'Music Room',
+        description: 'Vote on and control the music playing in your room, together.',
+        start_url: BASE_PATH,
+        scope: BASE_PATH,
+        display: 'standalone',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Never let the API (auth, rooms, votes, playback...) be served from
+        // the precache/runtime cache: this is a live, collaborative app.
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            handler: 'NetworkOnly',
+          },
+        ],
+      },
+    }),
   ]
-})
+}))

@@ -60,8 +60,9 @@ export async function logoutUser() {
   }).then(res => res.json());
 }
 
-export function buildGoogleOauthUrl(redirectPath = '/home') {
-  const redirectTo = new URL(redirectPath, window.location.origin).toString();
+export function buildGoogleOauthUrl(redirectPath = 'home') {
+  const base = import.meta.env.BASE_URL;
+  const redirectTo = new URL(`${base}${redirectPath.replace(/^\//, '')}`, window.location.origin).toString();
   const params = new URLSearchParams({ redirectTo });
 
   return `${API_BASE_URL}/oauth/google/login?${params.toString()}`;
