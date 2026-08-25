@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { useHistory } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { getMe, logoutUser } from '@services/Authentication.service';
@@ -30,6 +31,7 @@ function parseGoogleSessionFromHash(hash: string) {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const history = useHistory();
 
   useEffect(() => {
     getMe()
@@ -51,14 +53,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!session) return;
 
         persistAuthSession(session);
-        getMe().then(data => setUser(data)).catch(() => {});
+        // Unlike the web flow (whose redirectTo *is* /home, so the page
+        // reload lands there directly), the native deep link only carries
+        // tokens - the SPA is still wherever it was (usually /login), so we
+        // have to navigate there ourselves once the session is confirmed.
+        getMe()
+          .then(data => {
+            setUser(data);
+            if (data) history.replace('/home');
+          })
+          .catch(() => {});
       } else if (googleResult === 'error') {
         console.error(`Google sign-in failed: ${parsed.searchParams.get('reason') ?? 'unknown reason'}`);
       }
     });
 
     return () => { void listenerPromise.then((listener) => listener.remove()); };
-  }, []);
+  }, [history]);
 
   const logout = async () => {
     await logoutUser();
