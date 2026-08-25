@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './types';
 import { apiFetch } from './apiFetch';
+import { createAuthedEventSource } from './eventSource';
 
 export type DelegationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'REVOKED';
 
@@ -99,7 +100,7 @@ export function openDelegationStream(
   onEvent: (data: unknown) => void
 ): () => void {
   const url = `${API_BASE_URL}/delegation/${id}/stream`;
-  const source = new EventSource(url, { withCredentials: true });
+  const source = createAuthedEventSource(url);
   source.onmessage = (e) => {
     try {
       onEvent(JSON.parse(e.data as string));

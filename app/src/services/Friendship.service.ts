@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './types';
 import { apiFetch } from './apiFetch';
+import { createAuthedEventSource } from './eventSource';
 
 export type FriendshipStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
@@ -63,7 +64,7 @@ export type FriendshipStreamEvent =
 
 export function openFriendshipStream(onEvent: (data: FriendshipStreamEvent) => void): () => void {
   const url = `${API_BASE_URL}/api/friends/stream`;
-  const source = new EventSource(url, { withCredentials: true });
+  const source = createAuthedEventSource(url);
   source.onmessage = (e) => {
     try {
       onEvent(JSON.parse(e.data as string) as FriendshipStreamEvent);
