@@ -1,13 +1,20 @@
 # App
 app/.vscode
 app/.env
+app/.env*
+!app/.env.production
+!app/.env-example
 app/node_modules
 app/dist
 app/bun.lock
 
 # Backend
 serv/.env
+serv/.env*
+!serv/.env-example
 serv/backend/.env
+serv/backend/.env*
+!serv/backend/.env-example
 serv/backend/node_modules
 serv/backend/prisma/generated
 serv/backend/bun.lock
