@@ -1,13 +1,12 @@
 #!/bin/sh
 set -e
 
-# bun install
-# bunx prisma generate
-# bunx prisma db push
+echo "Applying pending Prisma migrations..."
+./node_modules/.bin/prisma migrate deploy
 
-# Install deps into the container-owned node_modules volume (Linux),
-# avoiding the EDEADLK from reading the host's macOS node_modules over the bind mount.
-bun install
-bunx prisma generate
-
-bun run dev
+if [ "$#" -gt 0 ]; then
+  exec "$@"
+else
+  echo "Starting Music Room backend API..."
+  exec bun run start
+fi

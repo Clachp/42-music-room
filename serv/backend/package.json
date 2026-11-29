@@ -3,9 +3,15 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "bun --env-file ../.env dist/index.js",
+    "build": "bun build src/index.ts --outdir dist --target bun",
+    "start": "bun dist/index.js",
     "dev": "bun --env-file ../.env --watch src/index.ts",
-    "studio": "bunx prisma studio --browser none --port 5555"
+    "db:generate": "./node_modules/.bin/prisma generate",
+    "db:migrate:dev": "./node_modules/.bin/prisma migrate dev",
+    "db:migrate:deploy": "./node_modules/.bin/prisma migrate deploy",
+    "db:status": "./node_modules/.bin/prisma migrate status",
+    "studio": "./node_modules/.bin/prisma studio --browser none --port 5555",
+    "reload-packages": "rm -rf dist node_modules bun.lock && bun pm cache rm && bun install && bun run db:generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.3.0",

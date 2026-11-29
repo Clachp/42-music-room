@@ -9,13 +9,16 @@ datasource db {
 }
 
 model Track {
-  id     Int    @id @default(autoincrement())
-  name   String
-  artist String
-  album  String
-  path   String
+  id         Int     @id @default(autoincrement())
+  spotifyUri String? @unique // Nullable to preserve backward compatibility with Room/QueueItem
+  name       String
+  artist     String
+  album      String
+  path       String  @default("")
+  durationMs Int     @default(0)
 
-  queueItems QueueItem[]
+  queueItems     QueueItem[]
+  playlistTracks PlaylistTrack[]
 }
 
 enum RoomVotingMode {
@@ -156,6 +159,7 @@ model User {
 
   ownedPlaylists      Playlist[]
   playlistMemberships PlaylistMember[]
+  addedTracks         PlaylistTrack[]
 
   sentFriendRequests     Friendship[] @relation("FriendRequestsSent")
   receivedFriendRequests Friendship[] @relation("FriendRequestsReceived")
@@ -201,16 +205,43 @@ model RefreshToken {
   revoked   Boolean  @default(false)
 }
 
+// ==============================
+// DOMAIN: MUSIC PLAYLIST EDITOR
+// ==============================
+
+enum PlaylistVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum PlaylistEditPolicy {
+  EVERYONE
+  INVITED_ONLY
+}
+
+enum PlaylistRole {
+  VIEWER
+  EDITOR
+}
+
 model Playlist {
-  id                Int      @id @default(autoincrement())
+  id                Int                @id @default(autoincrement())
   name              String
+  description       String?
   spotifyPlaylistId String
-  isPublic          Boolean  @default(true)
-  createdAt         DateTime @default(now())
+  visibility        PlaylistVisibility @default(PUBLIC)
+  editPolicy        PlaylistEditPolicy @default(EVERYONE)
+  version           Int                @default(1) // Optimistic concurrency lock
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
   ownerId String
   owner   User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   members PlaylistMember[]
+  tracks  PlaylistTrack[]
+
+  @@index([visibility])
+  @@index([ownerId])
 }
 
 model PlaylistMember {
@@ -218,14 +249,27 @@ model PlaylistMember {
   userId     String
   playlistId Int
   role       PlaylistRole @default(VIEWER)
+  joinedAt   DateTime     @default(now())
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
 
   @@unique([userId, playlistId])
+  @@index([playlistId])
 }
 
-enum PlaylistRole {
-  VIEWER
-  EDITOR
+model PlaylistTrack {
+  id         Int      @id @default(autoincrement())
+  playlistId Int
+  trackId    Int
+  addedById  String
+  position   Float    // Fractional indexing to reorder tracks without full table rewrites
+  addedAt    DateTime @default(now())
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track    Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  addedBy  User     @relation(fields: [addedById], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, trackId]) // Business rule: prevent duplicate tracks in the same playlist
+  @@index([playlistId, position]) // Optimize ordered retrieval and prevent N+1 queries
 }
