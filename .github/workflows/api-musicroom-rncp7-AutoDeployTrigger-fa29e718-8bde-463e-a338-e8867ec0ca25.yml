@@ -8,7 +8,7 @@ on:
       [ feat/playlist-editor-rncp7 ]
     paths:
     - '**'
-    - '.github/workflows/api-musicroom-rncp7-AutoDeployTrigger-d424e83d-4953-4ccf-bd64-8640c79ab1b2.yml'
+    - '.github/workflows/api-musicroom-rncp7-AutoDeployTrigger-fa29e718-8bde-463e-a338-e8867ec0ca25.yml'
 
   # Allow manual trigger 
   workflow_dispatch:      
