@@ -13,12 +13,13 @@ ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 RUN ./node_modules/.bin/prisma generate
 
 # Copy shared folder (resolves @shared/* alias from tsconfig.json)
-COPY backend/shared ./shared
+COPY shared ./shared
 
 # Copy application source code and compile production bundle
 COPY backend/src ./src
 COPY backend/tsconfig.json ./
 RUN bun run build
+RUN cp -r src/* dist/ 2>/dev/null || true
 
 # Copy and configure production entrypoint from backend/
 COPY backend/entrypoint.sh ./entrypoint.sh
