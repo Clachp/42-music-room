@@ -37,7 +37,7 @@ jobs:
           appSourcePath: ${{ github.workspace }}/serv/backend
           _dockerfilePathKey_: _dockerfilePath_
           _targetLabelKey_: _targetLabel_
-          registryUrl: ghcr.io/clachp
+          registryUrl: ghcr.io
           registryUsername: ${{ secrets.APIMUSICROOMRNCP7_REGISTRY_USERNAME }}
           registryPassword: ${{ secrets.APIMUSICROOMRNCP7_REGISTRY_PASSWORD }}
           containerAppName: api-musicroom-rncp7
