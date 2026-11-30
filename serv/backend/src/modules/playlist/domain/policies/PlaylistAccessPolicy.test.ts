@@ -73,6 +73,16 @@ describe("PlaylistAccessPolicy", () => {
       };
       expect(PlaylistAccessPolicy.canAddTrack(ctx)).toBe(true);
     });
+
+     test("allows a VIEWER when visibility is PRIVATE and editPolicy is EVERYONE", () => {
+      const ctx: PlaylistAccessContext = {
+        playlist: { ...basePlaylist, visibility: "PRIVATE", editPolicy: "EVERYONE" },
+        requesterId: "user-viewer",
+      };
+      expect(PlaylistAccessPolicy.canAddTrack(ctx)).toBe(true);
+    });
+
+
   });
 
   describe("canRemoveOrReorderTrack", () => {
