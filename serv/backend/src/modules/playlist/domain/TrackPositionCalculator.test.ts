@@ -33,4 +33,13 @@ describe("TrackPositionCalculator", () => {
     });
     expect(result.needsRebalance).toBe(true);
   });
+
+  test("flags needsRebalance when moving to the start repeatedly shrinks the position below threshold", () => {
+      const result = TrackPositionCalculator.computeMovePosition({
+        prevPosition: null,
+        nextPosition: 0.001,
+      });
+      expect(result.position).toBe(0.0005);
+      expect(result.needsRebalance).toBe(true);
+    });
 });

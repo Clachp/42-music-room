@@ -1,4 +1,4 @@
-export class TrackPositionCalculator { 
+export class TrackPositionCalculator {
     static computeAppendPosition(existingPositions: number[]): number {
         if (existingPositions.length === 0) {
             return 1000; // Initial step position
@@ -13,8 +13,8 @@ export class TrackPositionCalculator {
         }
 
         if (prevPosition === null) {
-            // Moving to the start of the list
-            return { position: nextPosition! / 2, needsRebalance: false };
+            const position = nextPosition! / 2;
+            return { position, needsRebalance: position < 0.001 };
         }
 
         if (nextPosition === null) {
