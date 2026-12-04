@@ -44,7 +44,7 @@ describe("RemoveTrack", () => {
         requesterId: "user-editor",
         expectedVersion: 5,
       })
-    ).rejects.toThrow("FORBIDDEN");
+    ).rejects.toThrow("You are not allowed to remove tracks from this playlist");
   });
 
   test("removes track and increments version when requester is OWNER", async () => {

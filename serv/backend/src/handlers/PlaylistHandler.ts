@@ -236,6 +236,7 @@ export class PlaylistHandler {
         requesterId: user.id,
         ...payload,
       });
+      PlaylistService.broadcast(id, { type: "tracks_updated", version: result.newVersion });
 
       return json(result, 201);
     } catch (err) {
@@ -254,7 +255,8 @@ export class PlaylistHandler {
         requesterId: user.id,
         ...payload,
       });
-
+      PlaylistService.broadcast(id, { type: "tracks_updated", version: result.newVersion });
+      
       return json(result);
     } catch (err) {
       return handleError(err);
@@ -272,7 +274,8 @@ export class PlaylistHandler {
         requesterId: user.id,
         ...payload,
       });
-
+      PlaylistService.broadcast(id, { type: "tracks_updated", version: result.newVersion });
+      
       return json(result);
     } catch (err) {
       return handleError(err);

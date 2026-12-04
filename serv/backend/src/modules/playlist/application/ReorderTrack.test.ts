@@ -50,7 +50,7 @@ describe("ReorderTrack", () => {
         prevTrackId: 10,
         nextTrackId: 20,
       })
-    ).rejects.toThrow("NOT_FOUND");
+    ).rejects.toThrow("Playlist not found");
   });
 
   test("throws FORBIDDEN when an EDITOR tries to reorder a track", async () => {
@@ -66,7 +66,7 @@ describe("ReorderTrack", () => {
         prevTrackId: 10,
         nextTrackId: 20,
       })
-    ).rejects.toThrow("FORBIDDEN");
+    ).rejects.toThrow("You are not allowed to reorder tracks in this playlist");
   });
 
   test("throws CONFLICT when expectedVersion does not match current playlist version", async () => {
@@ -82,7 +82,7 @@ describe("ReorderTrack", () => {
         prevTrackId: 10,
         nextTrackId: 20,
       })
-    ).rejects.toThrow("CONFLICT");
+    ).rejects.toThrow("Playlist version is outdated");
   });
 
   test("reorders track between two neighbors and increments version when requester is OWNER", async () => {

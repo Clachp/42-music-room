@@ -50,7 +50,7 @@ describe("AddTrackToPlaylist", () => {
         requesterId: "user-viewer",
         expectedVersion: 2,
       })
-    ).rejects.toThrow("FORBIDDEN");
+    ).rejects.toThrow("You are not allowed to add tracks to this playlist");
   });
 
   test("throws DUPLICATE_TRACK when trackId is already in the playlist", async () => {
@@ -64,7 +64,7 @@ describe("AddTrackToPlaylist", () => {
         requesterId: "user-editor",
         expectedVersion: 2,
       })
-    ).rejects.toThrow("DUPLICATE_TRACK");
+    ).rejects.toThrow("Track is already in the playlist");
   });
 
   test("throws CONFLICT when expectedVersion is stale", async () => {
@@ -78,7 +78,7 @@ describe("AddTrackToPlaylist", () => {
         requesterId: "user-editor",
         expectedVersion: 1,
       })
-    ).rejects.toThrow("CONFLICT");
+    ).rejects.toThrow("Playlist version is outdated");
   });
 
   test("appends track at next fractional position (3000) when requester is EDITOR", async () => {
