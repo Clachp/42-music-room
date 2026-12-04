@@ -1,4 +1,5 @@
 import { PlaylistAccessPolicy } from "../domain/PlaylistAccessPolicy";
+import { PlaylistDomainError } from "../domain/PlaylistErrors";
 import { TrackPositionCalculator } from "../domain/TrackPositionCalculator";
 import type { IPlaylistRepository } from "./IPlaylistRepository";
 
@@ -22,7 +23,7 @@ export class ReorderTrack {
   async execute(input: ReorderTrackInput): Promise<ReorderTrackOutput> {
     const playlist = await this.repository.findById(input.playlistId);
     if (!playlist) {
-      throw new Error("NOT_FOUND");
+      throw new PlaylistDomainError("PLAYLIST_NOT_FOUND", "Playlist not found");
     }
 
     const canReorder = PlaylistAccessPolicy.canRemoveOrReorderTrack({
@@ -30,16 +31,16 @@ export class ReorderTrack {
       requesterId: input.requesterId,
     });
     if (!canReorder) {
-      throw new Error("FORBIDDEN");
+      throw new PlaylistDomainError("FORBIDDEN", "You are not allowed to reorder tracks in this playlist");
     }
 
     if (playlist.version !== input.expectedVersion) {
-      throw new Error("CONFLICT");
+      throw new PlaylistDomainError("CONFLICT", "Playlist version is outdated");
     }
 
     const trackToMove = playlist.tracks.find((t) => t.id === input.playlistTrackId);
     if (!trackToMove) {
-      throw new Error("TRACK_NOT_FOUND");
+      throw new PlaylistDomainError("TRACK_NOT_FOUND", "Track not found in playlist");
     }
 
     const prevTrack =

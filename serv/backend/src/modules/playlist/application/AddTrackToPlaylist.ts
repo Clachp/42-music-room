@@ -1,4 +1,5 @@
 import { PlaylistAccessPolicy } from "../domain/PlaylistAccessPolicy";
+import { PlaylistDomainError } from "../domain/PlaylistErrors";
 import { TrackPositionCalculator } from "../domain/TrackPositionCalculator";
 import type { IPlaylistRepository } from "./IPlaylistRepository";
 
@@ -21,7 +22,7 @@ export class AddTrackToPlaylist {
   async execute(input: AddTrackInput): Promise<AddTrackOutput> {
     const playlist = await this.repository.findById(input.playlistId);
     if (!playlist) {
-      throw new Error("NOT_FOUND");
+      throw new PlaylistDomainError("PLAYLIST_NOT_FOUND", "Playlist not found");
     }
 
     const canAdd = PlaylistAccessPolicy.canAddTrack({
@@ -29,16 +30,16 @@ export class AddTrackToPlaylist {
       requesterId: input.requesterId,
     });
     if (!canAdd) {
-      throw new Error("FORBIDDEN");
+      throw new PlaylistDomainError("FORBIDDEN", "You are not allowed to add tracks to this playlist");
     }
 
     if (playlist.version !== input.expectedVersion) {
-      throw new Error("CONFLICT");
+      throw new PlaylistDomainError("CONFLICT", "Playlist version is outdated");
     }
 
     const isDuplicate = playlist.tracks.some((t) => t.trackId === input.trackId);
     if (isDuplicate) {
-      throw new Error("DUPLICATE_TRACK");
+      throw new PlaylistDomainError("DUPLICATE_TRACK", "Track is already in the playlist");
     }
 
     const position = TrackPositionCalculator.computeAppendPosition(

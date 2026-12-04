@@ -1,4 +1,6 @@
-import { json } from "@lib/response"
+import { ZodError } from "zod";
+import { json } from "@lib/response";
+import { PlaylistDomainError } from "../modules/playlist/domain/PlaylistErrors";
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +41,13 @@ export class ForbiddenError extends ApiError {
   }
 }
 
+export class ConflictError extends ApiError {
+  constructor(message: string = "Resource version conflict", code: string = "CONFLICT") {
+    super(message, 409, code);
+    this.name = "ConflictError";
+  }
+}
+
 export class BadRequestError extends ApiError {
   constructor(message: string = "Bad request") {
     super(message, 400, "BAD_REQUEST");
@@ -60,9 +69,40 @@ export class SpotifyNotConnectedError extends ApiError {
   }
 }
 
+const mapPlaylistDomainError = (err: PlaylistDomainError): ApiError => {
+  switch (err.code) {
+    case "PLAYLIST_NOT_FOUND":
+    case "TRACK_NOT_FOUND":
+      return new NotFoundError(err.code === "PLAYLIST_NOT_FOUND" ? "Playlist" : "Track");
+    case "FORBIDDEN":
+      return new ForbiddenError(err.message);
+    case "CONFLICT":
+    case "DUPLICATE_TRACK":
+      return new ConflictError(err.message, err.code);
+  }
+};
+
 export const handleError = (err: unknown): Response => {
-  if (err instanceof ApiError)
+  if (err instanceof PlaylistDomainError) {
+    const apiErr = mapPlaylistDomainError(err);
+    return json({ error: apiErr.message, code: apiErr.code }, apiErr.statusCode);
+  }
+
+  if (err instanceof ZodError) {
+    return json(
+      {
+        error: "Validation failed",
+        code: "VALIDATION_ERROR",
+        details: err.flatten().fieldErrors,
+      },
+      400
+    );
+  }
+
+  if (err instanceof ApiError) {
     return json({ error: err.message, code: err.code }, err.statusCode);
+  }
+
   console.error(err);
-  return json({ error: 'Internal Server Error', code: 'INTERNAL_SERVER_ERROR' }, 500);
+  return json({ error: "Internal Server Error", code: "INTERNAL_SERVER_ERROR" }, 500);
 };

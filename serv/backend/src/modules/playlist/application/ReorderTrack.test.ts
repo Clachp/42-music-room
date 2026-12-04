@@ -8,9 +8,15 @@ function createFakeRepo(playlist: PlaylistAggregate | null): IPlaylistRepository
     async findById() {
       return playlist;
     },
+    async addTrack() {
+      return { playlistTrackId: 1, newVersion: 1 };
+    },
     async updateTrackPosition(params: Parameters<IPlaylistRepository["updateTrackPosition"]>[0]) {
       repo.lastUpdate = params;
       return { newVersion: params.expectedVersion + 1 };
+    },
+    async removeTrack() {
+      return { newVersion: 1 };
     },
   };
   return repo;

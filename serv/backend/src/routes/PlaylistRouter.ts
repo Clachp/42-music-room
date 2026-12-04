@@ -18,3 +18,4 @@ router.get("/playlist/:id/tracks/search", withAuth(PlaylistHandler.searchTracks)
 router.get("/playlist/:id/tracks/albums/:albumId", withAuth(PlaylistHandler.getAlbumTracks));
 router.post("/playlist/:id/tracks", withAuth(PlaylistHandler.addTrack));
 router.delete("/playlist/:id/tracks", withAuth(PlaylistHandler.removeTrack));
+router.patch("/playlist/:id/tracks/reorder", withAuth(PlaylistHandler.reorderTrack));
