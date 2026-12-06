@@ -3,7 +3,7 @@ FROM oven/bun:1-alpine
 WORKDIR /app
 
 # 1. Manifests et configuration Prisma (contexte de build = serv/)
-COPY package.json backend/bun.lock* ./
+COPY package.json bun.lock* ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 
