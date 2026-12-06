@@ -42,7 +42,7 @@ jobs:
           registryPassword: ${{ secrets.APIMUSICROOMRNCP7_REGISTRY_PASSWORD }}
           containerAppName: api-musicroom-rncp7
           resourceGroup: rg-musicroom-rncp7
-          imageToBuild: ghcr.io/api-musicroom-rncp7:${{ github.sha }}
+          imageToBuild: ghcr.io/clachp/api-musicroom-rncp7:${{ github.sha }}
           _buildArgumentsKey_: |
             _buildArgumentsValues_
 
